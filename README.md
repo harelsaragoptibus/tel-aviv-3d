@@ -148,3 +148,14 @@ and [Pandan configurations](https://www.pandan.co.il/models/) informed the scale
 and door layout. The exact rear and door configuration of 12094 are unconfirmed.
 The [public vehicle register](https://data.gov.il/he/datasets/ministry_of_transport/kli_rechev_ciburiim)
 identifies the model from the plate, not the complete body specification.
+
+### Mediterranean surface
+
+`coast.js` generates a seeded 128 × 128 RGBA noise texture at runtime with
+mipmaps for distant ripples. This is original procedural material supplied
+with the code. It requires no external texture, attribution or download.
+The existing shoreline and exposure survey control the surf, and its sand
+mask limits the wet film. Sun and sky colors follow the scene. Night glints
+sample the existing local lamp field and approximate the distant skyline.
+The ten-second wave cycle uses two unequal run-ups. The sand remembers
+the preceding high-water mark analytically, without a history buffer.

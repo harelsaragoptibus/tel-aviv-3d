@@ -1,3 +1,4 @@
+import { lampU } from './light.js?v=5';
 import { fixtureTiles } from './fixture-tiles.mjs?v=1';
 import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // The shoreline: water with surf, wet sand, breakwaters of heaped stone, lifeguard stations, parasols, the promenade, the
@@ -78,55 +79,186 @@ export function shoreLookup(C) {
     float cH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1., 0.)), f.x), mix(cH(i + vec2(0., 1.)), cH(i + vec2(1., 1.)), f.x), f.y); }
     float lace(vec2 p){ float a = 1.0 - abs(cN(p) * 2.0 - 1.0), b = 1.0 - abs(cN(p * 2.3 + 7.0) * 2.0 - 1.0); return clamp(a * a * 0.75 + b * b * 0.45, 0.0, 1.0); }
-    // breakers: q is the place across the wave (0 at the crest, negative on the steep face towards the beach), a its strength, b how much of it has broken
-    vec3 breaker(vec2 p, float dS, float open){ float wob = (cN(p * 0.045) - 0.5) * 13.0 + (cN(p * 0.16 + 9.0) - 0.5) * 3.0, w = (dS + wob) / 17.0 + uT / 7.0, n = floor(w + 0.3), q = w - n;
-      float zone = smoothstep(56.0, 22.0, dS) * smoothstep(0.5, 6.0, dS) * open, run = smoothstep(0.54, 0.72, cN(vec2(p.y * 0.034 + n * 5.7, n * 2.3)) + 0.16 * (1.0 - smoothstep(8.0, 30.0, dS)));
-      return vec3(q, zone, run); }
-    float ridge(vec2 p){ vec3 S = shoreAt(p); if (S.x < 0.0 || S.x > 70.0) return 0.0; vec3 b = breaker(p, S.x, S.z); float h = b.x < 0.0 ? smoothstep(-0.16, 0.0, b.x) : 1.0 - smoothstep(0.0, 0.36, b.x); return h * b.y * (0.30 + 0.70 * b.z) * (0.25 + 0.65 * smoothstep(3.0, 26.0, S.x)); }
-    // how far the last wave has run up the sand, in metres past the still edge
-    float swash(vec2 p, float open){ float s = cN(vec2(p.y * 0.06, floor(uT / 7.0) * 3.1)), t = fract(uT / 7.0 + cN(vec2(p.y * 0.021, 4.0))); return (0.6 + 2.6 * s) * (0.35 + 0.65 * open) * smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.3, 1.0, t)); }`;
+    // The cycle index changes only in the quiet interval between crests.
+    float phaseOffset(vec2 p) {
+      return .43*(cN(p*.034)-.5) + .13*(cN(p*.13+9.)-.5);
+    }
+    vec3 breaker(vec2 p, float dS, float open) {
+      float w = dS/14. + phaseOffset(p) + uT*.2;
+      float n = floor(w+.3), q = w-n;
+      float beach = 1.-smoothstep(54.,130.,shXc(p.y)-p.x);
+      float zone = (1.-smoothstep(19.,55.,dS))*smoothstep(.4,5.,dS)*open*beach;
+      float patchiness = cN(vec2(p.y*.046,mod(n,2.)*5.7));
+      float run = smoothstep(.31,.71,patchiness+.21*(1.-smoothstep(5.,28.,dS)));
+      return vec3(q,zone,run);
+    }
+    float ridge(vec2 p) {
+      vec3 S = shoreAt(p);
+      if (S.x<0. || S.x>60.) return 0.;
+      vec3 b = breaker(p,S.x,S.z);
+      float h = smoothstep(-.16,0.,b.x)*(1.-smoothstep(.0,.38,b.x));
+      return h*b.y*(.36+.64*b.z)*(.19+.56*smoothstep(2.,23.,S.x));
+    }
+    // Evaluate the previous excursions analytically so the wet trail survives
+    // camera changes and is independent of frame rate.
+    vec2 swash(vec2 p,float exposure) {
+      float w = uT*.2 + phaseOffset(p), t = fract(w);
+      float a = cN(vec2(p.y*.068,0.)), b = cN(vec2(p.y*.068,5.7));
+      vec2 reach = (.6+2.6*vec2(a,b))*(.25+.75*exposure);
+      if (mod(floor(w),2.)>0.) reach=reach.yx;
+      float rise=smoothstep(0.,.28,t);
+      float run=reach.x*rise*(1.-smoothstep(.28,1.,t));
+      float last=reach.y*(1.-smoothstep(.28,2.,1.+t));
+      return vec2(run,max(last,reach.x*rise*(1.-smoothstep(.28,2.,t))));
+    }`;
   return { U, GLSL };
 }
 
 // at a low angle the water mirrors the sky at the horizon: pale by day, golden at dusk, dark at night
 const MIRROR = (n, f) => `{ vec3 vW = normalize(${n}); float fr = pow(1.0 - clamp(abs(dot(vW, normalize(vViewPosition))), 0.0, 1.0), 5.0); outgoingLight = mix(outgoingLight, uHor * 0.80, min(0.36, 0.03 + fr) * ${f}); }\n #include <opaque_fragment>`;
-export function openWater(mat, skyU) { mat.onBeforeCompile = (sh) => { sh.uniforms.uHor = skyU.uHor; sh.fragmentShader = 'uniform vec3 uHor;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', MIRROR('normal', '1.0')); }; mat.customProgramCacheKey = () => 'openwater'; return mat; }
+// Periodic, seeded noise. Mip levels integrate the short waves before they
+// become subpixel. Different world-space rotations hide the tile boundaries.
+function waveField() {
+  let seed = 941;
+  const pixels = new Uint8Array(128 * 128 * 4);
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const map = new THREE.DataTexture(pixels, 128, 128);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+function oceanUniforms(sh, sea, sky) {
+  sea.uWaves ??= { value: waveField() };
+  Object.assign(sh.uniforms, { uT: sea.uT, uWaves: sea.uWaves, uHor: sky.uHor,
+    waterSky: sky.uTop, waterSun: sky.uSun, waterLight: sky.uSunCol, waterNight: sky.uNight, coastLamps: lampU.uLampT, coastRect: lampU.uLampR });
+}
+
+const ocean = lowq => `
+  uniform float uT, waterNight;
+  uniform sampler2D uWaves, coastLamps;
+  uniform vec3 coastRect;
+  uniform vec3 uHor, waterSky, waterSun, waterLight;
+  varying vec2 vSeaP;
+  vec3 cNrm = vec3(0.,1.,0.);
+  float cFoam = 0., coastGlow = 0.;
+  const float tauSea = 6.2831853;
+  vec2 waveSlope(vec2 p, float px, out float basin) {
+    vec2 drift = vec2(cos(.62831853*uT),sin(.62831853*uT));
+    vec4 broad = texture2D(uWaves, p * .00029);
+    basin = dot(broad.rg-.5,vec2(1.,.56));
+    // A choppy cross-sea rides on longer, eastbound swells.
+    vec2 q = p + 12.*broad.ba;
+    ${lowq ? '' : 'q += 6.*texture2D(uWaves,p*.0013).rg;'}
+    float a = dot(q,vec2(.351,.095))-uT*1.256637;
+    float b = dot(q,vec2(.19,-.122))-uT*.62831853;
+    vec2 slope = ${lowq ? 'vec2(.02,.01)*sin(a)' : 'vec2(.032,.011)*sin(a) + vec2(.026,-.020)*sin(b)'};
+    vec4 chop = texture2D(uWaves, (mat2(.81,.28,-.24,.57)*p + 1.9*drift)*.009);
+    slope += (chop.rg-.5)*vec2(.23,.15);
+    ${lowq ? '' : `
+    vec4 cap = texture2D(uWaves, (mat2(1.,-.44,.49,.69)*p + .31*drift.yx)*.037);
+    slope += (cap.ba-.5)*.139;
+    `}
+    return slope * (1.-smoothstep(1.4,9.,px));
+  }
+  vec3 deepSea(float basin) {
+    return vec3(.009,.087,.194) * (1.+basin*.21) * ${lowq ? '0.95' : '0.62'};
+  }`;
+
+// World-space reflected view and the same direction used by the sky dome.
+// Broaden the solar image at distance instead of undersampling sharp glints.
+const seaLight = `
+  {
+    vec3 v = normalize(cameraPosition-vec3(vSeaP.x,0.,-vSeaP.y));
+    vec3 r = reflect(-v,cNrm);
+    float f = pow(1.-clamp(dot(cNrm,v),0.,1.),4.);
+    vec3 sky = mix(uHor,waterSky,smoothstep(.01,.86,r.y));
+    vec3 sun = normalize(waterSun);
+    float glint = max(0.,dot(sun,r));
+    float resolved = 1.-smoothstep(250.,1800.,length(vViewPosition));
+    float shine = pow(glint,mix(52.,360.,resolved)) * (.26+1.45*resolved);
+    vec3 mirror = sky*(.021+.42*f) + waterLight*shine*(1.-waterNight);
+    if (waterNight>.2 && coastGlow>.0) {
+      // Project the reflected ray onto the same local light field as the street.
+      vec2 uv = (vec2(vSeaP.x,-vSeaP.y) + r.xz*min(145.,10./max(.06,r.y))-coastRect.xy)/288.;
+      float fade = 1.-smoothstep(.4,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+      float local = texture2D(coastLamps,uv).r*fade;
+      float skyLine = texture2D(uWaves,vec2(vSeaP.y*.0011+r.z*.046,vSeaP.x*.00019+r.y*.025)).b;
+      float glow = .19*local + .065*smoothstep(.48,.92,skyLine);
+      mirror += vec3(1.,.63,.32)*glow*coastGlow*waterNight*waterNight*(.16+.84*f);
+    }
+    outgoingLight = mix(outgoingLight,outgoingLight*(1.-.38*f)+mirror,1.-cFoam);
+  }
+  #include <opaque_fragment>`;
+const seaNormal = '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(cNrm, 0.0)).xyz);';
+export function openWater(mat, skyU, seaU, lowq) {
+  mat.onBeforeCompile = sh => {
+    oceanUniforms(sh,seaU,skyU);
+    sh.vertexShader = 'varying vec2 vSeaP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 seaWorld = modelMatrix * vec4(transformed,1.);
+      vSeaP = vec2(seaWorld.x,-seaWorld.z);`);
+    sh.fragmentShader = ocean(lowq) + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float basin;
+      vec2 slope = waveSlope(vSeaP,length(fwidth(vSeaP)),basin);
+      cNrm = normalize(vec3(-slope.x,1.,slope.y));
+      diffuseColor.rgb = deepSea(basin);`)
+      .replace('#include <normal_fragment_maps>',seaNormal)
+      .replace('#include <opaque_fragment>',seaLight);
+  };
+  mat.customProgramCacheKey = () => 'openwater';
+  return mat;
+}
 export function seaMaterial(mat, seaU, SH, lowq, skyU, ridge = false) { seaU.uHor = skyU.uHor;
-  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, seaU, SH.U, { uT: seaU.uT, uHor: skyU.uHor });
+  mat.onBeforeCompile = (sh) => { oceanUniforms(sh,seaU,skyU); Object.assign(sh.uniforms, seaU, SH.U, { uT: seaU.uT, uHor: skyU.uHor });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSeaP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec4 wp = modelMatrix * vec4(transformed, 1.0); vSeaP = vec2(wp.x, -wp.z); ${ridge ? `float rim = 1.0 - smoothstep(48.0, 60.0, max(abs(position.x), abs(position.z))), h0 = ridge(vSeaP) * rim, hx = ridge(vSeaP + vec2(0.8, 0.0)) * rim, hy = ridge(vSeaP + vec2(0.0, 0.8)) * rim; transformed.y += h0 * 1.25 - 0.235; /* level with the ground's own depth, so the contact shadows see no step at the rim */ vRN = normalize(vec3(-(hx - h0) / 0.8, 1.0, (hy - h0) / 0.8)); vRN.y *= 1.0;` : ''} }`);
     if (ridge) sh.vertexShader = sh.vertexShader.replace('varying vec2 vSeaP;', 'varying vec2 vSeaP; varying vec3 vRN; uniform float uT; ' + SH.GLSL);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vSeaP; ${ridge ? 'varying vec3 vRN;' : ''} uniform float uT; uniform vec3 uHor; uniform sampler2D uSeaMap; uniform vec4 uSeaRect; ${SH.GLSL} float cFoam = 0.0; vec3 cNrm = vec3(0.0, 1.0, 0.0);
-      float wv(vec2 p, vec2 d, float l, float s){ return sin(dot(p, d) * 6.2831 / l + uT * s); }`)
+      ${ocean(lowq)}
+      ${ridge ? 'varying vec3 vRN;' : ''} uniform sampler2D uSeaMap; uniform vec4 uSeaRect; ${SH.GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 S = shoreAt(vSeaP); float far = texture2D(uSeaMap, (vSeaP - uSeaRect.xy) / uSeaRect.zw).r * 400.0, dS = S.x < -90.0 ? far : S.x > 130.0 ? max(S.x, far) : max(S.x, 0.0), open = S.z, vd = length(vViewPosition), px = vd * 0.00096 / clamp(abs(normalize(cameraPosition - vec3(vSeaP.x, 0.0, -vSeaP.y)).y), 0.22, 1.0), near = 1.0 - smoothstep(0.25, 1.6, px), mid = 1.0 - smoothstep(3.0, 14.0, px);
-        float bed = (S.y - 0.5) * (1.0 - smoothstep(110.0, 170.0, dS));
-        vec3 c = mix(vec3(0.50, 0.66, 0.58), vec3(0.27, 0.58, 0.60), smoothstep(0.0, 26.0, dS)); c = mix(c, vec3(0.16, 0.42, 0.60), smoothstep(26.0, 170.0, dS)); c = mix(c, vec3(0.11, 0.33, 0.52), smoothstep(150.0, 400.0, dS));
-        c = mix(c, c * vec3(0.86, 0.98, 0.93), (1.0 - open) * 0.8 * (1.0 - smoothstep(60.0, 160.0, dS))); // sheltered water behind the breakwaters is greener and stiller
-        c *= 1.0 + clamp(bed * 1.7, -0.42, 0.10); // reef and weed show dark through the shallows
-        float swell = wv(vSeaP, vec2(0.95, 0.30), 46.0, 0.8) * 0.5 + wv(vSeaP, vec2(0.80, -0.6), 71.0, 0.55) * 0.5;
-        float chop = cN(vSeaP * 0.45 + vec2(uT * 0.35, uT * 0.12)) + cN(vSeaP * 1.3 - vec2(uT * 0.3, 0.0)) * 0.5 - 0.75;
-        c *= 1.0 + 0.045 * swell * mid * open + 0.09 * chop * near;
-        // ripples tilt the surface, so the sun glitters on it
-        { vec2 e = vec2(0.35, 0.0); vec2 q = vSeaP * 0.55 + vec2(uT * 0.25, uT * 0.1), q2 = vSeaP * 1.9 - vec2(uT * 0.5, uT * 0.2); float k = (1.0 - smoothstep(0.10, 0.75, px)) * (0.35 + 0.65 * open);
-          vec2 g = vec2(cN(q + e) - cN(q - e), cN(q + e.yx) - cN(q - e.yx)) * 0.36 + vec2(cN(q2 + e) - cN(q2 - e), cN(q2 + e.yx) - cN(q2 - e.yx)) * 0.20; cNrm = normalize(vec3(-g.x * k, 1.0, g.y * k)); }
+      { vec3 S = shoreAt(vSeaP);
+        float far = texture2D(uSeaMap,(vSeaP-uSeaRect.xy)/uSeaRect.zw).r*400.;
+        // The west border of the survey is not a beach.
+        far = mix(400.,far,smoothstep(410.,510.,vSeaP.x-uSeaRect.x));
+        float dS = S.x < -90. ? far : mix(max(S.x,0.),far,smoothstep(95.,195.,S.x));
+        float open = S.z, px = length(fwidth(vSeaP));
+        float near = 1.-smoothstep(.16,1.2,px), mid = 1.-smoothstep(3.,14.,px);
+        float basin;
+        vec2 slope = waveSlope(vSeaP,px,basin)*mix(.19,1.,open);
+        cNrm = normalize(vec3(-slope.x,1.,slope.y));
+        coastGlow = (1.-smoothstep(0.,240.,dS))*smoothstep(.0,.65,normalize(cameraPosition-vec3(vSeaP.x,0.,-vSeaP.y)).x*-1.);
+        float bed = (S.y-.5)*(1.-smoothstep(100.,170.,dS));
+        float offshore = max(0.,shXc(vSeaP.y)-vSeaP.x);
+        float depth = max(dS, min(offshore*.6,190.)*smoothstep(50.,165.,offshore))*(1.+basin*.41-bed*.38);
+        depth = mix(depth,far, smoothstep(235.,300.,offshore));
+        vec3 c = mix(vec3(.68,.73,.58),vec3(.18,.63,.61),smoothstep(.0,28.,depth));
+        c = mix(c,vec3(.075,.42,.58),smoothstep(17.,145.,depth));
+        c *= 1.+clamp(bed*1.28,-.35,.12);
+        c *= 1.+.31*slope.x+.12*slope.y;
+        c *= mix(vec3(.78,.91,.78),vec3(1.),open);
         // surf: lines of breakers roll in, steep in front with foam trailing behind, broken into stretches; each fades as the next comes
         float foam = 0.0;
-        if (dS < 90.0) { vec3 B = breaker(vSeaP, dS, open); float zone = B.y, run = B.z, q = B.x, lc = lace(vSeaP * 0.55 + vec2(uT * 0.05, 0.0));
-          float crest = q < 0.0 ? smoothstep(-0.10, -0.035, q) : 1.0 - smoothstep(0.03, 0.34, q), tail = mix(0.42, lc, near);
-          foam = zone * run * crest * mix(tail, 1.0, smoothstep(0.13, 0.02, abs(q + 0.02)) * mix(1.0, 0.55 + 0.6 * lace(vSeaP * 1.7), near));
+        if (dS < 90.0) { vec3 B = breaker(vSeaP, dS, open); float zone = B.y, run = B.z, q = B.x, lc = lace(vSeaP * 0.55 + vec2(sin(.62831853*uT)*.21, 0.0));
+          float crest = smoothstep(-.085,-.023,q)*(1.-smoothstep(.016,.27,q)), tail = mix(0.42, lc, near);
+          foam = zone * run * crest * 1.38 * mix(tail, 1.0, (1.-smoothstep(.018,.125,abs(q+.02))) * mix(1.0, 0.55 + 0.6 * lace(vSeaP * 1.7), near));
           c *= 1.0 - 0.20 * zone * (0.5 + 0.5 * run) * smoothstep(-0.18, -0.09, q) * (1.0 - smoothstep(-0.09, -0.02, q)); c *= 1.0 + 0.16 * zone * smoothstep(-0.08, 0.0, q) * (1.0 - smoothstep(0.0, 0.10, q)); // the dark face, and light through the lip
           vec2 mq = vSeaP - vec2(-1651.0, 1888.0), md = vec2(-17.0, -231.0); float mouth = smoothstep(4.0, 22.0, length(mq - md * clamp(dot(mq, md) / dot(md, md), 0.0, 1.0)));
-          float edge = mouth * (1.0 - smoothstep(0.3, 2.6 + 3.0 * open, dS + (cN(vSeaP * 0.35 + uT * 0.08) - 0.5) * 2.4)) * (0.30 + 0.70 * open); // the last of it at the sand, and white water at the foot of the stones
-          foam = max(foam, edge * mix(0.62, 0.30 + 0.75 * lace(vSeaP * 0.8 - vec2(uT * 0.09, uT * 0.05)), near));
-          foam = max(foam, open * smoothstep(0.20, 0.42, bed) * 0.8 * mix(0.5, lc, near) * (0.55 + 0.45 * sin(uT * 0.8 + cN(vSeaP * 0.05) * 9.0))); } // shoals where the aerial shows it breaking
+          float edge = mouth * (1.0 - smoothstep(0.3, 2.6 + 3.0 * open, dS + (cN(vSeaP*.35+sin(.62831853*uT)*.21) - 0.5) * 2.4)) * (0.30 + 0.70 * open); // the last of it at the sand, and white water at the foot of the stones
+          foam = max(foam, edge * (.13+.87*open) * mix(0.62, 0.30 + 0.75 * lace(vSeaP * 0.8 - vec2(.25*sin(.62831853*uT),.16*cos(.62831853*uT))), near));
+          foam = max(foam, open * smoothstep(0.20, 0.42, bed) * 0.8 * mix(0.5, lc, near) * (0.55 + 0.45 * sin(uT * .62831853 + cN(vSeaP * 0.05) * 9.0))); } // shoals where the aerial shows it breaking
         cFoam = clamp(foam, 0.0, 1.0) * mix(0.75, 1.0, mid) * mid;
-        diffuseColor.rgb = mix(pow(c, vec3(1.9)) * ${lowq ? '0.95' : '0.62'}, vec3(0.70, 0.79, 0.86), cFoam * 0.93);
+        vec3 seaBase = mix(c*c*${lowq ? '0.95' : '0.62'},deepSea(basin),smoothstep(95.,360.,depth));
+        diffuseColor.rgb = mix(seaBase,vec3(.71,.83,.85),cFoam*.94);
         { vec2 a = vec2(-1651.0, 1888.0), d = vec2(-17.0, -231.0), q = vSeaP - a; float m = length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); if (m < 140.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.098, 0.130, 0.080) * ${lowq ? '1.6' : '1.0'}, (1.0 - smoothstep(2.0, 105.0, m + (cN(vSeaP * 0.035) - 0.5) * 70.0 * smoothstep(0.0, 25.0, m))) * (1.0 - cFoam)); } /* the river's green water spreading into the sea */
         ${ridge ? 'if (S.x < 0.4 || S.x > 66.0) discard; cNrm = normalize(vRN + vec3(cNrm.x, 0.0, cNrm.z));' : ''} }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(cNrm, 0.0)).xyz);')
-      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength = 1.0 - cFoam;').replace('#include <opaque_fragment>', MIRROR('normal', '(1.0 - cFoam)')); };
+      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength = 1.0 - cFoam;').replace('#include <opaque_fragment>', seaLight); };
   mat.customProgramCacheKey = () => 'coastsea' + ridge; return mat;
 }
 // rivers, ponds and the harbour of Reading: green, still, with small ripples
@@ -166,13 +298,26 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   { const S = C.strip, pos = [], idx = []; for (let k = 0; k < S.xc.length - 1; k++) { const y0 = S.Y0 + k * 50, y1 = y0 + 50, a = Math.min(S.xc[k], S.xc[k + 1]) - 300, b = Math.max(S.xc[k], S.xc[k + 1]) + 58, o = pos.length / 3; pos.push(a, 0, -y0, b, 0, -y0, b, 0, -y1, a, 0, -y1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
     const mat = new Lit({ color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, ...(lowq ? {} : { roughness: 0.32, envMapIntensity: 0.5 }) });
-    mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SH.U, { uT: ctx.seaU.uT }); sh.vertexShader = 'varying vec2 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCP = vec2(transformed.x, -transformed.z);');
-      sh.fragmentShader = `varying vec2 vCP; uniform float uT; ${SH.GLSL}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 S = shoreAt(vCP); float d = -S.x; if (S.x < -90.0 || d < -1.4 || d > 9.0) discard; { vec2 q = vCP - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); if (length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0)) < 14.0) discard; } /* no beach where the river meets the sea */ float over = smoothstep(-1.4, -0.2, d); d = max(d, 0.0); float px = length(fwidth(vCP)), sand = smoothstep(0.35, 0.7, S.y), n = cN(vCP * 0.22) * 2.2 + cN(vCP * 0.7) * 0.7, run = swash(vCP, 1.0);
-          float wet = (1.0 - smoothstep(2.4 + n, 5.0 + n, d)) * sand, film = (1.0 - smoothstep(run - 0.35, run, d)) * sand, lip = film * smoothstep(run - 1.1, run - 0.1, d);
-          float lc = mix(0.55, lace(vCP * 1.1), 1.0 - smoothstep(0.2, 1.2, px));
-          vec3 c = mix(vec3(0.275, 0.215, 0.135), vec3(0.215, 0.215, 0.150), film); float a = max(wet * 0.62, film * 0.8); c = mix(c, vec3(0.80, 0.83, 0.82), clamp(lip * lip * 0.9 + film * smoothstep(0.55, 0.95, lc) * 0.6, 0.0, 1.0)); a = max(a, lip * 0.9);
-          diffuseColor = vec4(c, a * over * (1.0 - smoothstep(6.0, 20.0, px) * 0.6)); if (diffuseColor.a < 0.01) discard; }`); };
+    mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SH.U, { uT: ctx.seaU.uT, wetSky: ctx.skyU.uHor }); sh.vertexShader = 'varying vec2 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCP = vec2(transformed.x, -transformed.z);');
+      sh.fragmentShader = `varying vec2 vCP; uniform float uT; uniform vec3 wetSky; float sheenWet = 0.; ${SH.GLSL}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 S = shoreAt(vCP); float d = -S.x; if (S.x < -90.0 || d < -1.4 || d > 9.0) discard; { vec2 q = vCP - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); if (length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0)) < 14.0) discard; } /* no beach where the river meets the sea */ float over = smoothstep(-1.4, -0.2, d); d = max(d, 0.0); float px = length(fwidth(vCP));
+          float sand = smoothstep(.38,.72,S.y);
+          vec2 reach = swash(vCP,S.z);
+          float w = clamp(.07+px*.45,.07,.46);
+          float run = reach.x;
+          float film = (1.-smoothstep(run-w,run+w,d))*sand;
+          float wet = (1.-smoothstep(reach.y-.12,reach.y+1.45,d))*sand;
+          float bubbles = mix(.48,lace(vCP*1.5),1.-smoothstep(.12,.7,px));
+          float lip = film*(1.-smoothstep(w,.26+2.*w,abs(d-run)))*(.36+.7*bubbles)*S.z;
+          sheenWet = (.24*wet+.52*film)*(1.-lip);
+          vec3 c = mix(vec3(.19,.132,.071),vec3(.21,.27,.19),film);
+          float alpha = max(max(.73*wet,.84*film),lip);
+          diffuseColor = vec4(mix(c,vec3(.86,.88,.83),lip),alpha*over);
+          if (diffuseColor.a<.01) discard;
+        }`).replace('#include <opaque_fragment>',`
+          float grazing = 1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+          outgoingLight = mix(outgoingLight,wetSky,sheenWet*(.08+.62*grazing*grazing));
+          #include <opaque_fragment>`); };
     mat.customProgramCacheKey = () => 'coastwet'; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.kind = 'area'; m.userData.noPhoto = true; flatLayer(m, 0.031); world.add(m); }
 
   const line = (p, step) => { const o = []; let c = 0; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], [d, e] = p[i + 1], L = Math.hypot(d - a, e - b); while (c < L) { o.push([a + (d - a) * c / L, b + (e - b) * c / L]); c += step; } c -= L; } o.push(p[p.length - 1]); return o; };

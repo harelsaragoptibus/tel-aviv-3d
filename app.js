@@ -40,7 +40,7 @@ import { createWater } from './water.js?v=3';
 import { shapeKirya, plantKirya, createKirya } from './kirya.js?v=18';
 import { parseFurniture, placeLamps, createFurniture } from './furniture.js?v=21';
 import { prepareHuts } from './huts.js?v=1';
-import { prepareCoast, shoreLookup, seaMaterial, calmWater, openWater, buildCoast } from './coast.js?v=20';
+import { prepareCoast, shoreLookup, seaMaterial, calmWater, openWater, buildCoast } from './coast.js?v=21';
 import { addLamps } from './shore.js?v=5';
 import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=6'; // the beach lies lower than the town
 import { standingCoaches } from './trains-kit.js?v=2';
@@ -363,7 +363,7 @@ const surfaces = surfacePages(stream, world, roadMeshes, flatLayer, DROP, LEVELS
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), surface(new Lit({ color: 0xa69f90 }), 3));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; flatLayer(ground, 0); ground.position.y = -0.25; Object.assign(ground.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }); world.add(ground); // the one flat layer that leaves its depth, for contact shadows
 const openSea = new THREE.Mesh(new THREE.PlaneGeometry(20000, 40000), new THREE.MeshPhongMaterial({ color: new THREE.Color().setRGB(0.0151, 0.1217, 0.2887, THREE.LinearSRGBColorSpace).multiplyScalar(LOWQ ? 0.95 : 0.62), shininess: 70, specular: 0x54707c }));
-openSea.rotation.x = -Math.PI / 2; openSea.position.set(-M.half[0] - 2000 - 10000 + 1, 0.02, 0); openWater(openSea.material, skyU); openSea.userData.low = true; flatLayer(openSea, 0.02); world.add(openSea);
+openSea.rotation.x = -Math.PI / 2; openSea.position.set(-M.half[0] - 2000 - 10000 + 1, 0.02, 0); openWater(openSea.material, skyU, seaU, LOWQ); openSea.userData.low = true; flatLayer(openSea, 0.02); world.add(openSea);
 
 const AREA_STYLE = {
   sea: [0x3f7f9c, 0.02], water: [0x4a8fab, 0.06], channel: [0xa9a69b, 0.06], swimming_pool: [0x56b6d4, 0.07], marina: [0x4a8fab, 0.06],
