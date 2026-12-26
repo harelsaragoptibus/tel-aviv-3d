@@ -89,7 +89,7 @@ export function instrument(name, source) {
   if (name === 'index.html') {
     replace('<head>', '<head>\n<script src="./phone-probe.js"></script>');
     replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', './build/three.module.js');
-    replace('"imports": {', '"imports": {\n"three/addons/controls/MapControls.js":"./examples/jsm/controls/MapControls.js",\n"three/addons/utils/BufferGeometryUtils.js":"./examples/jsm/utils/BufferGeometryUtils.js",');
+    replace('"imports": {', '"imports": {\n"three/addons/controls/MapControls.js":"./examples/jsm/controls/MapControls.js",\n"three/addons/geometries/RoundedBoxGeometry.js":"./examples/jsm/geometries/RoundedBoxGeometry.js",\n"three/addons/utils/BufferGeometryUtils.js":"./examples/jsm/utils/BufferGeometryUtils.js",');
   }
   if (name === 'preview.js') {
     replace('export const renderer =', "if (new URL(location.href).searchParams.get('pace') === '1') await phoneProbe.calibrate();\nexport const renderer =");

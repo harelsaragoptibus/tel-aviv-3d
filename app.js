@@ -1,3 +1,4 @@
+import { fleetStyle, panel, coachModel, reflections, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=1';
 import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
@@ -2171,10 +2172,35 @@ const busTone = (mt) => { if (!mt.color) return; if (!mt.userData.c0) { mt.userD
   mt.color.copy(mt.userData.c0).multiplyScalar(1 - 0.28 * busNight); if (mt.userData.self) mt.emissive.setScalar(0.11 * busNight); }; // its own livery, faintly: the street light it catches
 const fadeOf = () => new THREE.InstancedBufferAttribute(new Float32Array(MAXB).fill(1), 1); busKitGeo.setAttribute('aFade', fadeOf());
 const busKit = new THREE.InstancedMesh(busKitGeo, fading(new Lit({ vertexColors: true })), MAXB); busKit.count = 0; Object.assign(busKit.userData, { ride: 'x', half: 4.2 }); busKit.castShadow = true; busKit.frustumCulled = false; busGroup.add(busKit);
-function opMesh(op) {
-  const key = LIVERY[op] ? op : '_generic'; let m = opMeshes.get(key); if (m) return m;
-  const L = LIVERY[op] || GENERIC, sideR = fading(litBus(new Lit({ map: sideTexture(L, true) }), 'side')), sideL = fading(litBus(new Lit({ map: sideTexture(L, false) }), 'side')), geo = busBodyGeo.clone(); geo.setAttribute('aFade', fadeOf());
-  m = new THREE.InstancedMesh(geo, [fading(litBus(new Lit({ map: frontTex(L) }), 'front')), fading(litBus(new Lit({ map: backTex(L) }), 'back')), roofMat, floorMat, sideR, sideL], MAXB);
+// A single shared street probe follows the closest detailed vehicle.
+let busShadow, busProbe, probeDistance = Infinity, ribs;
+const probeMatrix = new THREE.Matrix4(), busMaps = new Map();
+function opMesh(op, style, detail, doors = 0, rear = false) {
+  const key = style ? [style[1],detail,doors,rear].join('/') : LIVERY[op] ? op : '_generic';
+  let m = opMeshes.get(key); if (m) return m;
+  const L = LIVERY[op] || GENERIC, small = LOWQ || PHONE.matches;
+  const model = detail && !rear ? coachModel(small, colored) : null;
+  const geo = rear ? trailerGeometry(colored) : model ? model.geo : busBodyGeo.clone();
+  geo.setAttribute('aFade', fadeOf());
+  const face = (name, original, kind = name) => {
+    const mapKey = [style?.[1],detail,name,kind === 'side' && rear, name === 'right' && doors].join('/');
+    if (style && !busMaps.has(mapKey)) busMaps.set(mapKey, panel(name,small,style,doors || 3,!detail,rear));
+    const material = new Lit({ map: style ? busMaps.get(mapKey) : original() });
+    return fading(model && kind === 'front' ? material : litBus(material,kind));
+  };
+  const materials = [rear ? floorMat : face('front', () => frontTex(L)), doors && !rear ? floorMat : face('back', () => backTex(L)),
+    roofMat, floorMat, face('right', () => sideTexture(L,true),'side'), face('left', () => sideTexture(L,false),'side')];
+  if (detail) {
+    busProbe ??= reflections(small);
+    for (const i of [0,1,4,5]) if (materials[i] !== floorMat) busProbe.finish(materials[i], i === 0, busU.uBusN, SUN_DIR);
+  }
+  if (model || rear) {
+    const hardware = new Lit({ vertexColors:true, roughness:.43, metalness:.24 });
+    if (model) busProbe.lamps(hardware,busU.uBusN);
+    materials.push(fading(hardware));
+    if (model) materials.push(busShadow ??= fading(model.shadow));
+  }
+  m = new THREE.InstancedMesh(geo, materials, MAXB);
   for (const mt of m.material) busTone(mt);
   m.count = 0; m.castShadow = true; m.frustumCulled = false; m.userData = { kind: 'bus', ride: 'x', half: 4.2, slots: new Int32Array(MAXB) }; busGroup.add(m); opMeshes.set(key, m); return m;
 }
@@ -2209,7 +2235,14 @@ const signAttr = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3), 3
 const signMat = new THREE.ShaderMaterial({
   uniforms: { uAtlas: { value: atlasTex }, uTime: { value: 0 } },
   vertexShader: `attribute vec3 aSign; varying vec2 vUv; varying vec3 vSign;
-    void main() { vUv = uv; vSign = aSign; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    void main() { vUv = uv; vSign = aSign;
+      vec3 p = position;
+      // A negative slot width selects the narrower Dan front display.
+      if (aSign.z < 0.) {
+        vSign.z = -aSign.z;
+        if (p.x > 6.) { p.z *= .62; p.y = 2.774 + (p.y - 2.82)*.8; }
+      }
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
   fragmentShader: `uniform sampler2D uAtlas; uniform float uTime; varying vec2 vUv; varying vec3 vSign;
     const float DX = ${SIGN_DOTS_X}.0, DY = ${SIGN_DOTS_Y}.0, NUM = ${NUM_DOTS}.0, PX = ${PX_PER_DOT.toFixed(5)}, SH = ${SLOT_H}.0, NP = ${NUM_DOTS * PX_PER_DOT}.0;
     void main() {
@@ -2406,11 +2439,12 @@ const headPts = new THREE.Points(headGeo, new THREE.PointsMaterial({ map: glowTe
 const tailPts = new THREE.Points(tailGeo, new THREE.PointsMaterial({ map: glowTex, color: 0xff2a1a, size: 1.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 headPts.frustumCulled = tailPts.frustumCulled = false; headPts.visible = tailPts.visible = false; scene.add(headPts, tailPts);
 let nLights = 0;
-function addLights(x, y, yaw, len) {
-  if (nLights + 2 > HL_MAX) return; const cx = Math.cos(yaw), cy = Math.sin(yaw), h = len / 2, zf = rideLevel(x + cx * h, y + cy * h, yaw), zb = rideLevel(x - cx * h, y - cy * h, yaw);
+function addLights(x, y, yaw, len, joint) {
+  if (nLights + 2 > HL_MAX) return; const cx = Math.cos(yaw), cy = Math.sin(yaw), h = len / 2, zf = rideLevel(x + cx * h, y + cy * h, yaw), bx = joint ? joint.endX : x-cx*h, by = joint ? joint.endY : y-cy*h;
+  const angle = joint ? joint.angle : yaw, zb = rideLevel(bx,by,angle);
   for (const sd of [1, -1]) { const ox = cy * 0.95 * sd, oy = -cx * 0.95 * sd, i = nLights * 3;
     headArr[i] = x + cx * (h + 0.1) + ox; headArr[i + 1] = 0.9 + zf; headArr[i + 2] = -(y + cy * (h + 0.1) + oy);
-    tailArr[i] = x - cx * (h + 0.1) + ox; tailArr[i + 1] = 1.0 + zb; tailArr[i + 2] = -(y - cy * (h + 0.1) + oy); nLights++; }
+    tailArr[i] = bx - Math.cos(angle)*.1 + Math.sin(angle)*.95*sd; tailArr[i + 1] = 1.0 + zb; tailArr[i + 2] = -(by - Math.sin(angle)*.1 - Math.cos(angle)*.95*sd); nLights++; }
 }
 function endLights(x, y, yaw, bx, by, byaw, head, tail) { // the lamps of a long train: its nose and its tail are far apart
   if (nLights + 2 > HL_MAX) return; const zf = rideLevel(x, y, yaw), zb = rideLevel(bx, by, byaw);
@@ -2732,12 +2766,43 @@ const DRV = createDrivers({ agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, cl
   seen: (x, y) => camera.position.distanceTo(controls.target) < 2500 && Math.hypot(x - camera.position.x, -y - camera.position.z) < 1500, cars: () => (life && life.traffic ? life.traffic.cars : []), go: (x, y, w) => (life && life.traffic && life.traffic.goFor ? life.traffic.goFor(x, y, w) : true) });
 let stepMs = 6; // milliseconds a frame for new paths and lines; a simulation takes all it needs
 function* driven() { for (const r of liveRides.values()) if (r.p.length > 1) { if (r.opSeen !== r.op || r.rtSeen !== r.rt) { r.opSeen = r.op; r.rtSeen = r.rt; r.byRail = TRN.isRail(r); } if (r.byRail && TRN.classify(r)) continue; if (r.op === 'תבל' && r.rt) r.rail = true; yield r; } }
+function setBusFade(geo, index, alpha) {
+  const attr = geo.attributes.aFade;
+  if (attr.array[index] === alpha) return;
+  attr.array[index] = alpha;
+  uploadSpan(attr, index, index + 1);
+}
+function putBody(mesh, slot, alpha) {
+  mesh.setMatrixAt(mesh.count, dummy.matrix);
+  mesh.userData.slots[mesh.count] = slot;
+  setBusFade(mesh.geometry,mesh.count++,alpha);
+}
+const ribCount = 10;
+function drawTrailer(joint, yaw, r, style, detail, slot, alpha) {
+  if (!ribs) {
+    const geom = bellowsGeometry();
+    geom.setAttribute('aFade', new THREE.InstancedBufferAttribute(new Float32Array(MAXB*ribCount).fill(1),1));
+    ribs = new THREE.InstancedMesh(geom,fading(new Lit({vertexColors:true})),MAXB*ribCount);
+    ribs.count = 0; ribs.frustumCulled = false; ribs.userData.ride = 'x'; ribs.userData.half = .1;
+    busGroup.add(ribs);
+  }
+  for (let i=0; i<ribCount; i++) {
+    positionRib(dummy,joint,yaw,(i+.5)/ribCount);
+    ribs.setMatrixAt(ribs.count,dummy.matrix);
+    setBusFade(ribs.geometry,ribs.count++,alpha);
+  }
+  dummy.position.set(joint.ax,.12,-joint.ay);
+  dummy.rotation.set(0,joint.angle,0); dummy.updateMatrix();
+  putBody(opMesh(r.op,style,detail,joint.doors === 5 ? 2 : 1,true),slot,alpha);
+}
 function updateBuses() {
   busFrameNo++;
   const live = [], railPoses = []; // drivers.js: every bus and tram has a driver; its place on its own line only ever grows
   for (const q of DRV.step(busMesh.visible ? driven() : [], clock, frameDt, stepMs)) { const { r, d, s } = q, p = DRV.display(d,frameDt); if (d.hide) continue; r.why = d.why || 'drive';
     if (d.rail) { s.under = d.under; railPoses.push({ r, d, s, x: p[0], y: p[1], yaw: p[2], sc: 1, hl: 16.5, train: true }); } else if (live.length < MAXB) live.push({ r, s, pose: p, sc: 1 }); }
-  let n = 0, ns = 0; for (const m of opMeshes.values()) m.count = 0;
+  probeDistance = Infinity;
+  if (ribs) ribs.count = 0;
+  let n = 0, ns = 0, kits = 0; for (const m of opMeshes.values()) m.count = 0;
   nLights = 0; const lightsOn = nightF > 0.3;
   if (lightsOn) { const cd = camera.position.distanceTo(controls.target); headPts.material.size = Math.min(9, Math.max(2.4, cd * 0.012)); tailPts.material.size = headPts.material.size * 0.66; }
   const tx = controls.target.x, ty = -controls.target.z, signR = camera.position.distanceTo(controls.target) < 1200 ? 650 : 0;
@@ -2745,12 +2810,29 @@ function updateBuses() {
     if (!a.pose) continue; const r = a.r, [x, y, syaw] = a.pose, sc = a.sc;
     a.s.x = x; a.s.y = y; r.fx = x; r.fy = y; a.s.yaw = syaw; r.drawn = [x, y, syaw, clock]; r.drawnN = busFrameNo;
     dummy.position.set(x, 0.12, -y); dummy.rotation.set(0, syaw, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); onWay(r);
-    if (lightsOn) addLights(x, y, syaw, 12 * sc);
-    const m = opMesh(r.op); m.setMatrixAt(m.count, dummy.matrix); m.userData.slots[m.count] = n; { const A = m.geometry.attributes.aFade, K = busKitGeo.attributes.aFade, f = a.s.alpha; if (A.array[m.count] !== f) { A.array[m.count] = f; uploadSpan(A, m.count, m.count + 1); } if (K.array[n] !== f) { K.array[n] = f; uploadSpan(K, n, n + 1); } } m.count++; busKit.setMatrixAt(n, dummy.matrix);
-    if (signR && a.s.alpha > 0.9 && ns < 400 && Math.hypot(x - tx, y - ty) < signR) { const sl = signSlot(r); if (sl) { signMesh.setMatrixAt(ns, dummy.matrix); signAttr.setXYZ(ns, sl.i % 2, Math.floor(sl.i / 2), sl.w); ns++; } }
+    const style = fleetStyle(r.opRef);
+    const joint = style && busPose(r,x,y,syaw,busFrameNo);
+    const distance = camera.position.distanceTo(dummy.position);
+    const detail = !!style && distance < (LOWQ || PHONE.matches ? 55 : 115);
+    if (lightsOn) addLights(x,y,syaw,12*sc,joint);
+    if (joint) {
+      dummy.position.set(joint.frontX,.12,-joint.frontY);
+      dummy.scale.x = 10.4/12; dummy.updateMatrix();
+    }
+    if (detail && distance < probeDistance) {
+      probeMatrix.copy(dummy.matrix); probeDistance = distance;
+    }
+    putBody(opMesh(r.op,style,detail,joint ? Math.min(3,joint.doors-1) : 0),n,a.s.alpha);
+    if (!detail) {
+      busKit.setMatrixAt(kits, dummy.matrix);
+      setBusFade(busKitGeo, kits++, a.s.alpha);
+    }
+    if (signR && a.s.alpha > 0.9 && ns < 400 && Math.hypot(x - tx, y - ty) < signR) { const sl = signSlot(r); if (sl) { signMesh.setMatrixAt(ns, dummy.matrix); signAttr.setXYZ(ns, sl.i % 2, Math.floor(sl.i / 2), detail ? -Math.max(.01, sl.w) : sl.w); ns++; } }
+    if (joint) drawTrailer(joint,syaw,r,style,detail,n,a.s.alpha);
     onRamps(0); busSlots[n] = { r, s: a.s }; n++;
   }
-  busKit.count = n; uploadInstances(busKit);
+  if (ribs) uploadInstances(ribs);
+  busKit.count = kits; uploadInstances(busKit);
   for (const m of tramMeshes) m.count = 0;
   for (const { r, d, s, x, y, yaw, sc } of railPoses) {
     if (!trainClear(x, y, yaw)) continue; // under or through a building: not drawn
@@ -3705,6 +3787,7 @@ function drawScene() {
   stream.update();
   roadPages?.flush(); surfaces.flush();
   stream.prepareNearby();
+  if (busGroup.visible && probeDistance < Infinity) busProbe.capture(renderer,scene,busGroup,busNight,probeMatrix);
   skyU.uCT.value = (performance.now() / 1000) % 9000;
   try {
     const distance = camera.position.distanceTo(controls.target);

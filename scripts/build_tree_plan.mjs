@@ -34,7 +34,7 @@ try {
     }
   });
   page.on('pageerror', e => { console.error(e); page.close().catch(() => {}); });
-  const modules = ['three.module.js', 'MapControls.js', 'OrbitControls.js', 'BufferGeometryUtils.js'];
+  const modules = ['three.module.js', 'MapControls.js', 'OrbitControls.js', 'RoundedBoxGeometry.js', 'BufferGeometryUtils.js'];
   await page.context().route('**/*', async route => {
     const url = new URL(route.request().url()), path = url.pathname.slice(1) || 'index.html';
     if (path.includes('..') || !/^[\w./@-]+$/.test(path)) return route.abort();

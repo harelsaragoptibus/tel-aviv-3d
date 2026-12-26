@@ -99,3 +99,49 @@ Wall colours of ordinary buildings are typical for the building's era, not measu
 ## Performance
 
 See the [offline browser benchmark](bench/README.md) for repeatable frame timing and visual comparisons.
+
+## City buses
+
+Dan, Egged, Kavim, Metropoline and Electra Afikim share a procedural city bus
+body with operator-specific artwork. Cab fittings, fleet markings and badges
+are approximations. Both yellow plates use fictional DEMO identifiers.
+The route and destination still come from the live sign atlas. Full geometry
+is used within 115 m (55 m on small screens or low quality). Nearby vehicles
+share a periodically refreshed reflection probe at the closest bus. The probe
+excludes the bus layer. Distant vehicles use the inexpensive box and kit.
+
+The [Ministry of Transport fleet](https://data.gov.il/datasets/ministry_of_transport/bus_fleet/91d298ed-a260-4f93-9d50-d5e3c5b82ce1)
+is published under the [Data.gov.il open data licence](https://data.gov.il/he/terms-of-use).
+The 26 December 2026 snapshot in `bus-sizes.js` contains FNV-1a lookup keys
+for the 418 articulated records of these operators, grouped by door count.
+Lookup keys are for compact matching, not anonymization. The live vehicle
+reference is never painted onto the vehicle. New or unmatched registrations
+default to a rigid bus until the table is refreshed. No runtime registry call.
+The snapshot includes 279 Dan, 99 Egged, 30 Metropoline and 10 Kavim vehicles.
+No Electra Afikim articulated record was present.
+
+The 18 m version keeps the driver's front bumper position. A 10.4 m body
+pulls a 6 m rear section across a 1.6 m flexible connector. Each frame the
+last axle position determines the trailer heading. Discontinuities reset
+that history. This is visual articulation only. The simulation still reserves
+space using the original vehicle envelope.
+
+The geometry and canvas artwork in `bus-models.js` are original procedural work
+for this project. [Three.js r160](https://github.com/mrdoob/three.js/blob/r160/LICENSE)
+and its RoundedBoxGeometry and BufferGeometryUtils add-ons are MIT licensed.
+No photos, scanned textures, extracted logos or third-party vehicle meshes are shipped.
+The lettering and symbols are approximations. The following were visual references only.
+
+- [12094 front](https://commons.wikimedia.org/wiki/File:%D7%90%D7%95%D7%98%D7%95%D7%91%D7%95%D7%A1_%D7%93%D7%9F_%D7%AA%D7%95%D7%A6%D7%A8%D7%AA_%D7%94%D7%99%D7%99%D7%92%D7%A8.jpg), [boarding side](https://commons.wikimedia.org/wiki/File:%D7%90%D7%95%D7%98%D7%95%D7%91%D7%95%D7%A1_%D7%93%D7%9F_%D7%97%D7%A9%D7%9E%D7%9C%D7%99_%D7%AA%D7%95%D7%A6%D7%A8%D7%AA_%D7%94%D7%99%D7%99%D7%92%D7%A8_%D7%94%D7%A1%D7%99%D7%A0%D7%99%D7%AA_%D7%91%D7%94%D7%A8%D7%9B%D7%91%D7%AA_%D7%94%D7%90%D7%A8%D7%92%D7%96_%D7%94%D7%99%D7%A9%D7%A8%D7%90%D7%9C%D7%99%D7%AA.jpg) and [door detail](https://commons.wikimedia.org/wiki/File:%D7%90%D7%95%D7%98%D7%95%D7%91%D7%95%D7%A1_%D7%93%D7%9F_%D7%97%D7%A9%D7%9E%D7%9C%D7%99_%D7%AA%D7%95%D7%A6%D7%A8%D7%AA_%D7%94%D7%99%D7%99%D7%92%D7%A8_%D7%94%D7%A1%D7%99%D7%A0%D7%99%D7%AA_%D7%91%D7%94%D7%A8%D7%9B%D7%91%D7%AA_%D7%94%D7%90%D7%A8%D7%92%D7%96_%D7%94%D7%99%D7%A9%D7%A8%D7%90%D7%9C%D7%99%D7%AA_.12248.jpg) by שהם אברהם.
+- [Cab](https://commons.wikimedia.org/wiki/File:Dan_company_Line_7_bus_on_Weizman_Street_Tel_Aviv,_March_2024_01.jpg), [driver side](https://commons.wikimedia.org/wiki/File:Tel_Aviv_During_the_Iron_Swords_War,_March_2024_10.jpg) and [rear context on other Dan buses](https://commons.wikimedia.org/wiki/File:The_pilots_terminal,_March_2024_13.jpg) by Chenspec.
+- [Egged](https://commons.wikimedia.org/wiki/File:Golden_Dragon_electric_bus.jpg) by Yb"a stone.
+- [Kavim](https://commons.wikimedia.org/wiki/File:Higer_KLQ6121YA_Kavim_ilit.jpg) by Yb"a stone.
+- [Metropoline](https://commons.wikimedia.org/wiki/File:Gree_Yinlong_161-30-704_of_Metropoline.jpg) by TomGoLeen.
+- [Electra Afikim](https://commons.wikimedia.org/wiki/File:Electra-Afikim_buses_displaying_%22V%E2%80%99shavu_banim_l%E2%80%99gvulam%22_in_Ashdod,_12_October_2025.jpg) by מקף־עברי.
+
+All ten photographs are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+[Higer dimensions](https://ae.higer.com/France/Products/info_itemid_9163.html)
+and [Pandan configurations](https://www.pandan.co.il/models/) informed the scale
+and door layout. The exact rear and door configuration of 12094 are unconfirmed.
+The [public vehicle register](https://data.gov.il/he/datasets/ministry_of_transport/kli_rechev_ciburiim)
+identifies the model from the plate, not the complete body specification.

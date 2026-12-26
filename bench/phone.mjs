@@ -42,7 +42,7 @@ for (const dir of ['', 'districts/', 'preview/', 'tex/', 'mdl/', 'gnd/']) {
   }
 }
 for (const f of ['build/three.module.js','examples/jsm/controls/MapControls.js',
-  'examples/jsm/controls/OrbitControls.js','examples/jsm/utils/BufferGeometryUtils.js']) add(f, 'node_modules/three/' + f);
+  'examples/jsm/controls/OrbitControls.js','examples/jsm/geometries/RoundedBoxGeometry.js','examples/jsm/utils/BufferGeometryUtils.js']) add(f, 'node_modules/three/' + f);
 add('phone-probe.js', 'bench/phone-probe.js');
 files.set(base, files.get(base + 'index.html'));
 

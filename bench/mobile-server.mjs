@@ -14,7 +14,7 @@ const types = {
   '.webp': 'image/webp', '.png': 'image/png', '.bin': 'application/octet-stream',
 };
 const three = new Set(['build/three.module.js', 'examples/jsm/controls/MapControls.js',
-  'examples/jsm/controls/OrbitControls.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
+  'examples/jsm/controls/OrbitControls.js', 'examples/jsm/geometries/RoundedBoxGeometry.js', 'examples/jsm/utils/BufferGeometryUtils.js']);
 
 // Divide the available bytes among concurrent responses. Request latency
 // overlaps, but adding simultaneous downloads never multiplies bandwidth.

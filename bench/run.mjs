@@ -222,7 +222,7 @@ try {
   const app = values.interaction || values.loading
     ? measuredSource
     : instrument(source);
-  const modules = new Set(['three.module.js', 'MapControls.js', 'OrbitControls.js', 'BufferGeometryUtils.js']);
+  const modules = new Set(['three.module.js', 'MapControls.js', 'OrbitControls.js', 'RoundedBoxGeometry.js', 'BufferGeometryUtils.js']);
   const transfers = [];
   function instrumentFile(path, data) {
     if (path === 'preview.js' && !data.toString().includes("performance.mark('map-navigable')")) {
