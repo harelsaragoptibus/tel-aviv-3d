@@ -78,6 +78,8 @@ export function shoreLookup(C) {
       return vec3(d > 124.0 ? 12.0 + pow((d - 124.0) / 9.5, 2.0) : (d - 64.0) / 5.0, g, b); }
     float cH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1., 0.)), f.x), mix(cH(i + vec2(0., 1.)), cH(i + vec2(1., 1.)), f.x), f.y); }
+    // 0 in the mouth of the river, where nothing breaks
+    float mouthOf(vec2 p){ vec2 q = p - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); return smoothstep(4.0, 22.0, length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0))); }
     float lace(vec2 p){ float a = 1.0 - abs(cN(p) * 2.0 - 1.0), b = 1.0 - abs(cN(p * 2.3 + 7.0) * 2.0 - 1.0); return clamp(a * a * 0.75 + b * b * 0.45, 0.0, 1.0); }
     // The cycle index changes only in the quiet interval between crests.
     float phaseOffset(vec2 p) {
@@ -188,7 +190,10 @@ const seaLight = `
       vec2 uv = (vec2(vSeaP.x,-vSeaP.y) + r.xz*min(145.,10./max(.06,r.y))-coastRect.xy)/288.;
       float fade = 1.-smoothstep(.4,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
       float local = texture2D(coastLamps,uv).r*fade;
-      float skyLine = texture2D(uWaves,vec2(vSeaP.y*.0011+r.z*.046,vSeaP.x*.00019+r.y*.025)).b;
+      // A light's reflection lies straight below it on the screen: one place
+      // along the horizon for each bearing from the eye, broken by the ripples.
+      float bearing = atan(-v.z,-v.x) + .16*cNrm.z;
+      float skyLine = texture2D(uWaves,vec2(bearing*1.05,.21+r.y*.012)).b;
       float glow = .19*local + .065*smoothstep(.48,.92,skyLine);
       mirror += vec3(1.,.63,.32)*glow*coastGlow*waterNight*waterNight*(.16+.84*f);
     }
@@ -248,10 +253,17 @@ export function seaMaterial(mat, seaU, SH, lowq, skyU, ridge = false) { seaU.uHo
           float crest = smoothstep(-.085,-.023,q)*(1.-smoothstep(.016,.27,q)), tail = mix(0.42, lc, near);
           foam = zone * run * crest * 1.38 * mix(tail, 1.0, (1.-smoothstep(.018,.125,abs(q+.02))) * mix(1.0, 0.55 + 0.6 * lace(vSeaP * 1.7), near));
           c *= 1.0 - 0.20 * zone * (0.5 + 0.5 * run) * smoothstep(-0.18, -0.09, q) * (1.0 - smoothstep(-0.09, -0.02, q)); c *= 1.0 + 0.16 * zone * smoothstep(-0.08, 0.0, q) * (1.0 - smoothstep(0.0, 0.10, q)); // the dark face, and light through the lip
-          vec2 mq = vSeaP - vec2(-1651.0, 1888.0), md = vec2(-17.0, -231.0); float mouth = smoothstep(4.0, 22.0, length(mq - md * clamp(dot(mq, md) / dot(md, md), 0.0, 1.0)));
+          float mouth = mouthOf(vSeaP);
           float edge = mouth * (1.0 - smoothstep(0.3, 2.6 + 3.0 * open, dS + (cN(vSeaP*.35+sin(.62831853*uT)*.21) - 0.5) * 2.4)) * (0.30 + 0.70 * open); // the last of it at the sand, and white water at the foot of the stones
           foam = max(foam, edge * (.13+.87*open) * mix(0.62, 0.30 + 0.75 * lace(vSeaP * 0.8 - vec2(.25*sin(.62831853*uT),.16*cos(.62831853*uT))), near));
           foam = max(foam, open * smoothstep(0.20, 0.42, bed) * 0.8 * mix(0.5, lc, near) * (0.55 + 0.45 * sin(uT * .62831853 + cN(vSeaP * 0.05) * 9.0))); } // shoals where the aerial shows it breaking
+        // White water where the swell strikes the seaward face of the breakwaters.
+        if (dS < 20. && offshore > 45.) {
+          float beat = .5+.5*sin(.62831853*uT*2.+9.*cN(vSeaP*.021));
+          float reach = 1.8+(4.+7.*beat)*cN(vSeaP*.09+3.);
+          float white = smoothstep(45.,80.,offshore)*smoothstep(.45,.95,open)*mouthOf(vSeaP)*(1.-smoothstep(reach*.35,reach,dS));
+          foam = max(foam,white*(.45+.4*beat)*mix(.62,.25+.95*lace(vSeaP*.6-vec2(.25*sin(.62831853*uT),0.)),near));
+        }
         cFoam = clamp(foam, 0.0, 1.0) * mix(0.75, 1.0, mid) * mid;
         vec3 seaBase = mix(c*c*${lowq ? '0.95' : '0.62'},deepSea(basin),smoothstep(95.,360.,depth));
         diffuseColor.rgb = mix(seaBase,vec3(.71,.83,.85),cFoam*.94);
