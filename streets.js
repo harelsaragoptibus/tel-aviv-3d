@@ -1,3 +1,4 @@
+import { ownership, markingPlan, rectangle, emit, half, area } from './street-paint.mjs?v=1';
 import { kerbClearance } from './clearance.mjs?v=1';
 // The street surface as it really is: kerbs where the aerial shows them, painted in the colours that say who may park,
 // the ground of every pavement, yard and park by what it is made of, and the paint on the road.
@@ -25,15 +26,38 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   const parkOff = (r, s, sd) => { const k = K.get(r.i); if (!k) return undefined; const w = Math.max(0, Math.min(k.m - 1, Math.floor(s / WIN))); return ((k.p[w] >> (sd > 0 ? 0 : 4)) & 15) === 2 ? kerbOff(r, s, sd) : null; }; // the same, but only where cars were seen standing
   const kerbMax = (r, sd, s) => { const k = K.get(r.i); if (!k) return r.w / 2 + 0.45; let m = 0, n = 0; const a = sd > 0 ? k.l : k.r; for (const d of [-16, -8, 0, 8, 16]) { const v = a[Math.max(0, Math.min(k.m - 1, Math.floor((s + d) / WIN)))]; if (v !== 255) { m = Math.max(m, v * (1 - Math.abs(d) / 40)); n++; } } return r.w / 2 + (n ? m / 20 : 0.45); }; // the line a walker keeps to: outside the kerb here and just ahead
   const strip4 = (T, a, b, o0, o1, sd, rid) => { const n = T.n; for (const [q, u] of [[a, o0], [a, o1], [b, o0], [b, o1]]) { const o = u[q === a ? 0 : 1]; T.pos.push(q.x + q.nx * o * sd, 0, -(q.y + q.ny * o * sd)); if (rid != null) T.rid.push(rid); } T.idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); T.n += 4; };
-  function road(r, S = ctx.strips) { // the piece of street between the drawn carriageway and the real kerb, and the kerb itself
+  function stones(r, S, visit) { // the piece of street between the drawn carriageway and the real kerb, and the kerb itself
     const k = K.get(r.i); if (!k) return false; const L = line(r), hw = r.w / 2;
     for (const sd of [1, -1]) { const a = sd > 0 ? k.l : k.r, cut = [0]; for (const q of L.s) if (q > 0 && q < L.L) cut.push(q);
       for (let w = 1; w < k.m; w++) if (a[w] !== a[w - 1] || ((k.p[w] >> (sd > 0 ? 0 : 4)) & 15) !== ((k.p[w - 1] >> (sd > 0 ? 0 : 4)) & 15)) { const e = w * WIN; if (a[w] !== 255 && a[w - 1] !== 255 && a[w] !== a[w - 1]) cut.push(e - 0.7, e + 0.7); else cut.push(e); } const gp = gapsOf(r, sd); for (const [p, q] of gp) cut.push(Math.min(p, L.L), Math.min(q, L.L)); cut.push(L.L); cut.sort((p, q) => p - q);
       const off = (s, w0) => { const w = Math.max(0, Math.min(k.m - 1, Math.floor(s / WIN))), e = Math.round(s / WIN); if (e > 0 && e < k.m && a[e] !== 255 && a[e - 1] !== 255 && Math.abs(s - e * WIN) < 0.71) { const t = (s - e * WIN) / 1.4 + 0.5; return hw + (a[e - 1] + (a[e] - a[e - 1]) * t) / 20; } return hw + a[w0 ?? w] / 20; };
       for (let i = 1; i < cut.length; i++) { const s0 = cut[i - 1], s1 = cut[i]; if (s1 - s0 < 0.02) continue; const w = Math.max(0, Math.min(k.m - 1, Math.floor((s0 + s1) / 2 / WIN))); if (a[w] === 255) continue; const A = L.at(s0 + 1e-3), B = L.at(s1 - 1e-3), o0 = off(s0 + 1e-3, w), o1 = off(s1 - 1e-3, w), h = [hw - 0.2, hw - 0.2], c = [o0, o1];
-        if (Math.max(o0, o1) > hw + 0.05) strip4(S.asphalt, A, B, h, c, sd, r.i);
-        const sm = (s0 + s1) / 2; if (gp.some((g) => sm > g[0] && sm < g[1])) continue; const ty = (k.p[w] >> (sd > 0 ? 0 : 4)) & 15; strip4(S.kerbK, A, B, c, [o0 + 0.27, o1 + 0.27], sd); S.kerbK.ka.push(s0, ty, s0, ty, s1, ty, s1, ty); strip4(S.kerbD, A, B, [o0 - 0.07, o1 - 0.07], [o0 + 0.02, o1 + 0.02], sd); } }
-    return true; }
+        if (S && Math.max(o0, o1) > hw + 0.05) strip4(S.asphalt, A, B, h, c, sd, r.i);
+        const sm = (s0 + s1) / 2; if (gp.some((g) => sm > g[0] && sm < g[1])) continue; const ty = (k.p[w] >> (sd > 0 ? 0 : 4)) & 15; const point = (q,o,s,u) => [q.x + q.nx*(o+u)*sd,q.y + q.ny*(o+u)*sd,s,u];
+        const p = [point(A,o0,s0,0),point(A,o0,s0,.27),point(B,o1,s1,.27),point(B,o1,s1,0)];
+        const key = (r.i*2 + (sd < 0 ? 1 : 0))*65536 + i;
+        visit(key,p,ty,sd,gp);
+        if (S) strip4(S.kerbD, A, B, [o0 - 0.07, o1 - 0.07], [o0 + 0.02, o1 + 0.02], sd);
+      }
+    }
+    return true;
+  }
+
+  async function resolveStones() {
+    const plan = ownership();
+    for (const r of ctx.R.list) {
+      if ((r.flags & 4) || !ctx.street(r) || !K.has(r.i)) continue;
+      if (r.i % 500 === 0) await ctx.yieldBatch();
+      stones(r,null,(key,p) => plan.claim(r.i,key,p));
+    }
+    return plan.finish();
+  }
+  const cuts = await resolveStones();
+  function road(r,S = ctx.strips) {
+    return stones(r,S,(key,p,ty) => {
+      for (const part of cuts.get(key) ?? [p]) emit(S.kerbK,part,ty);
+    });
+  }
   // ---- crossings: stripes from kerb to kerb, a dropped edge with warning studs on both pavements
   await ctx.yieldBatch();
   const cells = new Map(), C = 40; for (const r of ctx.R.list) {
@@ -45,11 +69,13 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   const crossed = [];
   const seen = new Map(), zk = (x, y) => Math.floor(x / 15) * 100003 + Math.floor(y / 15);
   function zebras(list) { const R = ctx.R.list; for (const [id, s10, a10, b10, l10] of list) { const r = R[id], s = s10 / 10, c = line(r).at(s), nx = -c.dy, ny = c.dx, l = b10 / 10, rr = -a10 / 10, wd = Math.max(2.4, Math.min(5, l10 / 10)); // as seen: where, how wide, from edge to edge
+      zebra(c.x,c.y,c.dx,c.dy,wd,l,rr);
       for (let t = -rr + 0.3; t < l - 0.2; t += 1.0) ctx.quad(S.zebra, c.x + nx * t, c.y + ny * t, c.dx, c.dy, wd, 0.5);
       for (const [sd, e] of [[1, l], [-1, rr]]) { const k = kerbOff(r, s, sd), o = k == null ? e : Math.max(e - 0.9, Math.min(e + 0.6, k)), tx = c.x + nx * sd * (o + 0.65), ty = c.y + ny * sd * (o + 0.65); if (o > r.w / 2 && [-1, 0, 1].every((u) => clear(tx + c.dx * u * wd / 2, ty + c.dy * u * wd / 2, 0.2))) ctx.quad(S.tact, tx, ty, c.dx, c.dy, wd, 0.6); }
       crossed.push({ q: { r, s, dx: c.dx, dy: c.dy }, l, rr, wd }); const k = zk(c.x, c.y); (seen.get(k) || seen.set(k, []).get(k)).push([c.x, c.y]); } }
   function crossing(p) { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const z of seen.get(zk(p.x + i * 15, p.y + j * 15)) || []) if (Math.hypot(z[0] - p.x, z[1] - p.y) < 13) return true; // drawn already, where it really is
     const q = onStreet(p.x, p.y, 3); if (!q) return false; { const k = zk(p.x, p.y); (seen.get(k) || seen.set(k, []).get(k)).push([p.x, p.y]); } const nx = -q.dy, ny = q.dx, l = edge(q.r, q.s, 1), rr = edge(q.r, q.s, -1); const c = line(q.r).at(q.s);
+    zebra(c.x,c.y,q.dx,q.dy,3,l,rr);
     for (let t = -rr + 0.35; t < l - 0.3; t += 1.0) ctx.quad(S.zebra, c.x + nx * t, c.y + ny * t, q.dx, q.dy, 3.0, 0.5);
     for (const [sd, e] of [[1, l], [-1, rr]]) ctx.quad(S.tact, c.x + nx * sd * (e + 0.27 + 0.35), c.y + ny * sd * (e + 0.27 + 0.35), q.dx, q.dy, 3.0, 0.6);
     crossed.push({ q, l, rr }); return true; }
@@ -62,13 +88,24 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   const DRV = /^(primary|secondary|tertiary|residential|unclassified|living_street|trunk|busway|motorway_link)/, node = new Map(); for (const r of ctx.R.list) {
     if (r.i % 2500 === 0) await ctx.yieldBatch();
     if ((r.flags & 4) || !DRV.test(ctx.rcls(r)) || !r.pts) continue; r.pts.forEach((p, i) => { const k = p[0] + '_' + p[1]; (node.get(k) || node.set(k, []).get(k)).push([r, i]); }); }
+  const paint = markingPlan(node);
+  const stopsToDraw = [];
+  function zebra(x,y,u,v,width,left,right) {
+    const mid = (left-right)/2;
+    paint.crossing(x-v*mid,y+u*mid,u,v,width,left+right+.5);
+  }
+  function stop(x,y,u,v,length,width) {
+    stopsToDraw.push([x,y,u,v,length,width]);
+    // The stop bar faces across the road. Include the gap to the crossing.
+    paint.block(rectangle(x+v*.8,y-u*.8,u,v,length+.4,width+1.8),'stop');
+  }
   function ends(p, me, dx, dy) { const o = { S: 0, L: 0, R: 0 }; let any = 0; for (const [r, i] of node.get(p[0] + '_' + p[1]) || []) for (const d of r.flags & 1 ? [1] : [1, -1]) { const q = r.pts[i + d]; if (!q || (r === me && (i + d === (i === 0 ? 1 : r.pts.length - 2)) && r.pts.length > 1 && me.pts[i] === p)) continue; const ex = q[0] - p[0], ey = q[1] - p[1], l = Math.hypot(ex, ey) || 1, c = (ex * dx + ey * dy) / l, s = (dx * ey - dy * ex) / l; any++; if (c > 0.75) o.S = 1; else if (c > -0.75) o[s > 0 ? 'L' : 'R'] = 1; } return any ? o : null; } // where one may drive on from a junction
   function signals(pts) { // pts: signal points
     const G = new Map(), key = (x, y) => Math.floor(x / 30) * 100003 + Math.floor(y / 30); for (const p of pts) { const k = key(p.x, p.y); (G.get(k) || G.set(k, []).get(k)).push(p); }
     const lit = (x, y) => { const i = Math.floor(x / 30), j = Math.floor(y / 30); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of G.get((i + a) * 100003 + j + b) || []) if (Math.hypot(p.x - x, p.y - y) < 24) return true; return false; }; let stops = 0, arrows = 0;
     for (const { q, l, rr, wd } of crossed) { const r = q.r, L = line(r), one = r.flags & 1, c = line(r).at(q.s); if (!lit(c.x, c.y) || !/^(primary|secondary|tertiary|residential|unclassified)/.test(ctx.rcls(r))) continue;
       for (const dir of one ? [1] : [1, -1]) { const s0 = q.s - dir * ((wd || 3) / 2 + 1.4); if (s0 < 1 || s0 > L.L - 1) continue; const ahead = dir > 0 ? L.L - q.s : q.s; if (ahead > 26 || L.L < 16) continue; // the crossing right before the junction, not one further back
-        const A = L.at(s0), dx = A.dx * dir, dy = A.dy * dir, nx = -dy, ny = dx, lo = -(dir > 0 ? rr : l) + 0.4, hi = one ? (dir > 0 ? l : rr) - 0.4 : -0.1; ctx.quad(S.mark, A.x + nx * (lo + hi) / 2, A.y + ny * (lo + hi) / 2, -dy, dx, hi - lo, 0.4); stops++;
+        const A = L.at(s0), dx = A.dx * dir, dy = A.dy * dir, nx = -dy, ny = dx, lo = -(dir > 0 ? rr : l) + 0.4, hi = one ? (dir > 0 ? l : rr) - 0.4 : -0.1; stop(A.x + nx * (lo + hi) / 2, A.y + ny * (lo + hi) / 2, -dy, dx, hi - lo, 0.4); stops++;
         const lanes = Math.max(1, one ? r.lanes || 1 : Math.floor((r.lanes || 2) / 2)), node_ = dir > 0 ? r.pts[r.pts.length - 1] : r.pts[0], out = ends(node_, r, dx, dy); if (!out) continue;
         const w = one ? r.w / lanes : r.w / 2 / lanes, x0 = one ? -r.w / 2 : -r.w / 2; for (let k = 0; k < lanes; k++) { let t = 'S'; const right = k === 0, left = k === lanes - 1; if (lanes === 1) t = (out.S ? 'S' : '') + (out.L ? 'L' : '') + (out.R ? 'R' : ''); else { t = out.S && !(left && out.L && lanes > 2) ? 'S' : ''; if (right && out.R) t += 'R'; if (left && out.L) t += 'L'; if (!t) t = out.L ? 'L' : out.R ? 'R' : ''; } if (!t || t === 'SLR') continue;
           for (const back of [9, 27]) { const s1 = s0 - dir * back; if (s1 < 3 || s1 > L.L - 3) continue; const B = L.at(s1), ex = B.dx * dir, ey = B.dy * dir, v = x0 + (k + 0.5) * w; arrow(B.x - ey * v, B.y + ex * v, ex, ey, t); arrows++; } } } }
@@ -80,8 +117,13 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
     for (const id of pave) { const r = ctx.R.list[id], L = line(r); for (let i = 1; i < r.pts.length; i++) strip4(S.stoneLane, L.at(L.s[i - 1] + 1e-3), L.at(L.s[i] - 1e-3), [-r.w / 2, -r.w / 2], [r.w / 2, r.w / 2], 1); } }
   // ---- bus lanes: the pair of broken yellow lines beside the kerb lane and the yellow diamonds in it
   function busLanes(list) { let km = 0; for (const [id, sd] of list) { const r = ctx.R.list[id], L = line(r), one = r.flags & 1, lanes = Math.max(1, r.lanes || 1), lw = one ? r.w / lanes : r.w / lanes, o = (r.w / 2 - Math.min(3.5, lw)) * sd; if (r.w / lanes < 2.4) continue; km += L.L / 1000;
-      if (lanes > (one ? 1 : 2)) for (let s = 1; s < L.L - 3; s += 6) { const A = L.at(s), B = L.at(s + 2.6); for (const u of [-0.13, 0.13]) strip4(S.yell, A, B, [o + u - 0.06, o + u - 0.06], [o + u + 0.06, o + u + 0.06], 1); }
-      const c = (r.w / 2 - Math.min(3.5, lw) / 2) * sd; for (let s = 14; s < L.L - 10; s += 30) { const p = L.at(s), dx = p.dx, dy = p.dy; poly(S.yell, p.x + p.nx * c, p.y + p.ny * c, dx, dy, [[-1.0, 0], [0, 0.45], [1.0, 0], [0, -0.45]], [0, 1, 2, 0, 2, 3]); } } return km; }
+      if (lanes > (one ? 1 : 2)) for (let s = 1; s < L.L - 3; s += 6) { const A = L.at(s), B = L.at(s + 2.6); for (const u of [-0.13, 0.13]) {
+          const point = (p,d) => [p.x+p.nx*d,p.y+p.ny*d];
+          const lo = o+u-.06, hi = o+u+.06;
+          paint.mark(S.yell,[point(A,lo),point(A,hi),point(B,hi),point(B,lo)]);
+        } }
+      const c = (r.w / 2 - Math.min(3.5, lw) / 2) * sd; for (let s = 14; s < L.L - 10; s += 30) { const p = L.at(s), dx = p.dx, dy = p.dy; paint.mark(S.yell,[[-1,0],[0,.45],[1,0],[0,-.45]].map(([u,v]) =>
+        [p.x+p.nx*c+dx*u-dy*v,p.y+p.ny*c+dy*u+dx*v])); } } return km; }
   // ---- mapped car parks: bay lines on the same grid streetlife.js parks its cars on
   function lots(areas) { const inR = (r, x, y) => { let c = false; for (let i = 0, n = r.length / 2; i < n; i++) { const j = (i + 1) % n, ay = r[i * 2 + 1], by = r[j * 2 + 1]; if ((ay > y) !== (by > y) && x < r[i * 2] + (r[j * 2] - r[i * 2]) * (y - ay) / (by - ay)) c = !c; } return c; };
     for (const a of areas) { if (a.k !== 'parking') continue; const r = a.r[0], n = r.length / 2; let b = [0, 1, 0]; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = r[j * 2] - r[i * 2], dy = r[j * 2 + 1] - r[i * 2 + 1], L = Math.hypot(dx, dy); if (L > b[0]) b = [L, dx / L, dy / L, r[i * 2], r[i * 2 + 1]]; } const [, ux, uy, bx, by] = b, vx = -uy, vy = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < n; i++) { const px = r[i * 2] - bx, py = r[i * 2 + 1] - by, u = px * ux + py * uy, v = px * vx + py * vy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } if ((u1 - u0) * (v1 - v0) > 60000) continue;
@@ -115,6 +157,7 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   async function finish() {
     // The intersection lookup is only used to paint arrows during startup.
     node.clear();
+    paint.finish();
     // Desktop still needs each crossing to lower the 3D curb there.
     if (ctx.lowq) crossed.length = 0;
     seen.clear();
@@ -129,17 +172,61 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
           float wr = smoothstep(0.45, 0.8, sN(vSW.xz * 4.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62), li * da * (1.0 - 0.6 * wr)); }`); delete S.kerbK; delete S.bike; }
   // ---- round the viewer the kerb is a stone 12 cm high: a face to the road, a flat top, and the pavement sloping up to it. It goes down
   // to the ground at crossings, at the mouths of streets and drives, and wherever its height is not known
-  const PRO = [[0, 0], [0.012, 0.105], [0.035, 0.12], [0.2, 0.12], [0.62, 0]], NP = PRO.length, KMAX = 9000; let kerb3 = null, kx = 1e9, ky = 1e9;
+  const PRO = [[0, 0], [0.012, 0.105], [0.035, 0.12], [0.2, 0.12], [0.27, 0]], NP = PRO.length, KMAX = 9000; let kerb3 = null, kx = 1e9, ky = 1e9;
   const drops = new Map(); // street -> where along it people cross
   function kerbs3(x, y, on) { if (ctx.lowq || !remake.kerbK || !ctx.gap) return; if (!on) { if (kerb3) kerb3.visible = false; kx = 1e9; return; } if (Math.hypot(x - kx, y - ky) < 14) return; kx = x; ky = y; const RAD = 95;
     if (!kerb3) { const g = new THREE.BufferGeometry(), at = (n) => new THREE.BufferAttribute(new Float32Array(KMAX * NP * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('ka', at(2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(KMAX * (NP - 1) * 6), 1).setUsage(THREE.DynamicDrawUsage)); kerb3 = new THREE.Mesh(g, remake.kerbK()); kerb3.frustumCulled = false; kerb3.receiveShadow = true; kerb3.raycast = () => {}; kerb3.userData.kind = 'deco'; kerb3.userData.noPhoto = true; ctx.world.add(kerb3); for (const { q, wd } of crossed) { let a = drops.get(q.r.i); if (!a) drops.set(q.r.i, (a = [])); a.push([q.s, (wd || 3) / 2 + 0.3]); } crossed.length = 0; }
     const G = kerb3.geometry, P = G.attributes.position.array, N = G.attributes.normal.array, A = G.attributes.ka.array, I = G.index.array; let n = 0, m = 0;
     const near = new Set(); for (let i = Math.floor((x - RAD) / C); i <= Math.floor((x + RAD) / C); i++) for (let j = Math.floor((y - RAD) / C); j <= Math.floor((y + RAD) / C); j++) for (const r of cells.get(i * 100003 + j) || []) near.add(r);
-    for (const r of near) { if (r.flags & 4) continue; const L = line(r), k = K.get(r.i), D = drops.get(r.i) || []; for (const sd of [1, -1]) { let prev = -1, up0 = 0; const st = [0], gp = gapsOf(r, sd); for (const [p, q] of gp) st.push(p, q); for (let s = 2; s < L.L; s += 2) st.push(s); for (const q of L.s) if (q > 0 && q < L.L) st.push(q); for (const [s, h] of D) st.push(s - h - 0.8, s - h, s + h, s + h + 0.8); st.push(L.L); st.sort((a, b) => a - b); let last = -1;
-      for (const s of st) { if (s < 0 || s > L.L || s - last < 0.05) continue; last = s; const c = L.at(Math.min(L.L - 1e-3, s + 1e-3)); if (Math.hypot(c.x - x, c.y - y) > RAD || n >= KMAX - 2) { prev = -1; continue; } const e0 = kerbOff(r, s - 0.7, sd), e1 = kerbOff(r, s + 0.7, sd); if (e0 == null || e1 == null || gp.some((g) => s > g[0] + 0.02 && s < g[1] - 0.02)) { prev = -1; continue; } const w = Math.round(s / WIN) * WIN, t = Math.max(0, Math.min(1, (s - w) / 1.4 + 0.5)), e = e0 === e1 ? e0 : e0 + (e1 - e0) * t;
-        const px = c.x + c.nx * sd * (e + 0.35), py = c.y + c.ny * sd * (e + 0.35); let up = 1; for (const g of gp) if (Math.abs(s - g[0]) < 0.3 || Math.abs(s - g[1]) < 0.3) up = 0; for (const [q, h] of D) if (Math.abs(s - q) < h + 0.4) up = 0; if (up && (ctx.gap(px, py) < 0.12 || !clear(px, py, 0) || !ctx.flat(px, py))) up = 0; const wi = Math.max(0, Math.min(k.m - 1, Math.floor(s / WIN))), ty = (k.p[wi] >> (sd > 0 ? 0 : 4)) & 15;
-        for (let q = 0; q < NP; q++) { const o = (e + PRO[q][0]) * sd, z = PRO[q][1] * up, i = (n * NP + q) * 3; P[i] = c.x + c.nx * o; P[i + 1] = z + (up ? 0.002 : -0.02); P[i + 2] = -(c.y + c.ny * o); const f = q === 0 ? -1 : q === 1 ? -0.8 : q === 2 ? -0.35 : q === 3 ? 0.12 : 0.28, u = Math.sqrt(1 - Math.min(0.98, f * f)); N[i] = c.nx * sd * f; N[i + 1] = u; N[i + 2] = -c.ny * sd * f; A[(n * NP + q) * 2] = s; A[(n * NP + q) * 2 + 1] = q < 4 ? ty : 0; }
-        if (prev >= 0 && (up || up0)) for (let q = 0; q < NP - 1; q++) { const a = prev * NP + q, b = n * NP + q; I[m++] = a; I[m++] = b; I[m++] = a + 1; I[m++] = b; I[m++] = b + 1; I[m++] = a + 1; } prev = n; up0 = up; n++; } } }
+    // Use the same clipped footprints and paint IDs as the flat pass.
+    // Split along chainage for ramps and across the stone for the bevel.
+    for (const r of near) {
+      if (r.flags & 4 || !ctx.street(r)) continue;
+      const L = line(r), D = drops.get(r.i) ?? [];
+      stones(r,null,(key,p,ty,sd,gp) => {
+        const start = p[0][2], end = p[2][2];
+        const levels = new Map();
+        function height(s) {
+          if (levels.has(s)) return levels.get(s);
+          const c = L.at(s), e = kerbOff(r,s,sd);
+          const px = c.x+c.nx*sd*(e+.35), py = c.y+c.ny*sd*(e+.35);
+          const low = e == null || gp.some(([a,b]) => Math.min(Math.abs(a-s),Math.abs(b-s)) < .3)
+            || D.some(([q,h]) => Math.abs(q-s) < h+.4) || ctx.gap(px,py) < .12
+            || !clear(px,py,0) || !ctx.flat(px,py);
+          levels.set(s,low ? 0 : 1);
+          return levels.get(s);
+        }
+        for (let a = start; a < end; a += 2) {
+          const b = Math.min(a+2,end), c = L.at((a+b)/2);
+          if (Math.hypot(c.x-x,c.y-y) > RAD) continue;
+          const h = height(a), k = height(b);
+          if (!h && !k) continue;
+          for (const part of cuts.get(key) ?? [p]) {
+            let slice = part;
+            if (a > start) slice = half(slice,q => q[2]-a);
+            if (!slice.length) continue;
+            if (b < end) slice = half(slice,q => b-q[2]);
+            if (!slice.length) continue;
+            for (let j = 1; j < NP; j++) {
+              const [l,z0] = PRO[j-1], [u,z1] = PRO[j];
+              let face = half(slice,q => q[3]-l);
+              if (!face.length) continue;
+              face = half(face,q => u-q[3]);
+              if (Math.abs(area(face)) < 1e-9 || n+face.length > P.length/3 || m+3*(face.length-2) > I.length) continue;
+              const base = n, slope = (z1-z0)/(u-l), norm = Math.hypot(1,slope);
+              for (const [px,py,s,d] of face) {
+                const up = h+(k-h)*(s-a)/(b-a);
+                P[3*n] = px; P[3*n+1] = (z0+(d-l)*slope+.022)*up-.02; P[3*n+2] = -py;
+                N[3*n] = -c.nx*sd*slope/norm; N[3*n+1] = 1/norm; N[3*n+2] = c.ny*sd*slope/norm;
+                A[2*n] = s; A[2*n+1] = ty;
+                n++;
+              }
+              for (let i = base+2; i < n; i++) { I[m++] = base; I[m++] = i-1; I[m++] = i; }
+            }
+          }
+        }
+      });
+    }
     for (const a of [G.attributes.position, G.attributes.normal, G.attributes.ka]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * NP * a.itemSize); a.needsUpdate = true; } G.index.clearUpdateRanges(); G.index.addUpdateRange(0, m); G.index.needsUpdate = true; G.setDrawRange(0, m); kerb3.visible = m > 0; kerb3.userData.n = n; }
   // ---- the ground by what it is made of (gnd/, 1 m per pixel, 1024 m tiles), fetched only round the viewer
   const TS = 1024, tiles = new Map(), idx = new Set(ctx.tiles || []); let live = 0;
@@ -178,5 +265,9 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
       for (let q = 0; q < c.length; q++) c[q] = Math.round(d[q * 4] / 20); for (let y = 0; y < A; y++) for (let u = 0; u < A; u++) a[y * A + u] = Math.round(d[((TS + y) * TS + u) * 4] / 4);
       const tx = (b, n) => { const t = new THREE.DataTexture(b, n, n, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t; }; const o = new THREE.Mesh(plane, groundMat(tx(c, TS), tx(a, A), i * TS, (j + 1) * TS)); o.position.set((i + 0.5) * TS, 0, -(j + 0.5) * TS); o.receiveShadow = true; o.userData.kind = 'area'; o.userData.noPhoto = true; o.raycast = () => {}; ctx.flatLayer(o, 0.085); o.userData.cls = c; ctx.world.add(o); t.m = o; live++; } catch (e) { console.warn('ground tile', k, e); } }
   function tick(x, y, dist) { kerbs3(x, y, dist < 260); const R = ctx.lowq ? 500 : Math.min(3200, 900 + dist * 1.2); let job = null, jd = 1e9; const on = !ctx.lowq || dist < 900; for (const k of idx) { const [i, j] = k.split('_').map(Number), dx = Math.max(0, Math.abs(x - (i + 0.5) * TS) - TS / 2), dy = Math.max(0, Math.abs(y - (j + 0.5) * TS) - TS / 2), d = Math.hypot(dx, dy), t = tiles.get(k); if (t && t.m) t.m.visible = on && d < R * 1.2; else if (!t && on && d < R && d < jd) { jd = d; job = [k, i, j]; } } if (job) load(...job); }
-  return { get kerbMaterial() { return kerbMaterial; }, K, hide, bikes, zebras, bikeways, busLanes, boulevards, mids, kerb3: () => kerb3, gap(g, f) { ctx.gap = g; ctx.flat = f; }, lots, yards, arcade, roadsNear, road, has: (i) => K.has(i), kerbOff, parkOff, kerbMax, clear, line, onStreet, crossing, signals, finish, tick, tiles, count: () => ({ streets: K.size, tiles: live }), covers: (x, y) => idx.has(Math.floor(x / TS) + '_' + Math.floor(y / TS)), at(x, y) { const i = Math.floor(x / TS), j = Math.floor(y / TS), t = tiles.get(i + '_' + j); return t && t.m ? t.m.userData.cls[(TS - 1 - Math.floor(y - j * TS)) * TS + Math.floor(x - i * TS)] : 0; } };
+  function drawStops() {
+    for (const args of stopsToDraw) ctx.quad(S.mark,...args);
+    stopsToDraw.length = 0;
+  }
+  return { paint, zebra, drawStops, get kerbMaterial() { return kerbMaterial; }, K, hide, bikes, zebras, bikeways, busLanes, boulevards, mids, kerb3: () => kerb3, gap(g, f) { ctx.gap = g; ctx.flat = f; }, lots, yards, arcade, roadsNear, road, has: (i) => K.has(i), kerbOff, parkOff, kerbMax, clear, line, onStreet, crossing, signals, finish, tick, tiles, count: () => ({ streets: K.size, tiles: live }), covers: (x, y) => idx.has(Math.floor(x / TS) + '_' + Math.floor(y / TS)), at(x, y) { const i = Math.floor(x / TS), j = Math.floor(y / TS), t = tiles.get(i + '_' + j); return t && t.m ? t.m.userData.cls[(TS - 1 - Math.floor(y - j * TS)) * TS + Math.floor(x - i * TS)] : 0; } };
 }

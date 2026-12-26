@@ -57,7 +57,7 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
 
   // ---- the lane line: samples a metre apart, grown ahead of the vehicle, never changed under it or before its feet
   const cell = (p, v, k) => { const V = p.V, n = V.length - 1; if (k > 1 || n < 9) { while (k < n && V[k] < v) k++; return k; } let lo = 1, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (V[m] < v) lo = m + 1; else hi = m; } return lo; };
-  function lateral(e, lane) { if (e < 0) return 0; const q = e >> 1, w = ew(q), L = Math.max(1, c.elanes[q] || 1), per = ed[q] ? L : Math.max(1, L >> 1), lw = ed[q] ? w / L : w / 2 / per, lim = Math.max(0, w / 2 - 1.45); if (lane && per < 2) return Math.max(-lim, Math.min(lim, w / 2 - lw / 2) - 2.9); return Math.max(-lim, Math.min(lim, w / 2 - lw / 2 - Math.min(lane, per - 1) * lw)); }
+  function lateral(e, lane) { if (e < 0) return 0; const q = e >> 1, w = ew(q), L = Math.max(1, c.elanes[q] || 1), per = ed[q] ? L : Math.max(1, L >> 1), lw = ed[q] ? w / L : w / 2 / per, lim = Math.max(0, w / 2 - 1.45); if (lane && per < 2) return Math.max(ed[q] ? -lim : 0, Math.min(lim, w / 2 - lw / 2) - 2.9); return Math.max(-lim, Math.min(lim, w / 2 - lw / 2 - Math.min(lane, per - 1) * lw)); }
   const ew = (q) => c.ew[q] || 7, roomy = (q) => { const w = ew(q), L = Math.max(1, c.elanes[q] || 1); return ed[q] ? (L > 1 || w >= 5.8 ? 2 : 0) : L > 3 || w / 2 >= 5.7 ? 2 : w >= 5.8 ? 1 : 0; }; // is there room beside a standing bus on its own half of the road
   function raw(p, v0, v1, lane, off = null) { // the offset line between two places of the path, without the loops an offset makes inside a bend
     const Q = []; let k = cell(p, Math.max(0, v0), 1); const slew = off == null ? 0.09 : 0.2; for (let v = v0; v <= v1; v += 1) { const u = Math.max(0, Math.min(p.L, v)); k = cell(p, u, k); const l = p.V[k] - p.V[k - 1] || 1, dx = (p.X[k] - p.X[k - 1]) / l, dy = (p.Y[k] - p.Y[k - 1]) / l, f = (u - p.V[k - 1]) + (v - u), o = lateral(p.E[k], lane); off = off == null ? o : off + Math.max(-slew, Math.min(slew, o - off)); Q.push({ cx: p.X[k - 1] + dx * f, cy: p.Y[k - 1] + dy * f, x: p.X[k - 1] + dx * f + dy * off, y: p.Y[k - 1] + dy * f - dx * off, off, v }); }
@@ -67,7 +67,8 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
   function smooth(F, i0, i1, n) { for (let it = 0; it < n; it++) { let px = F[i0 - 1].x, py = F[i0 - 1].y; for (let i = i0; i < i1; i++) { const x = F[i].x, y = F[i].y, q = F[i + 1]; F[i].x = x * 0.5 + (px + q.x) * 0.25; F[i].y = y * 0.5 + (py + q.y) * 0.25; px = x; py = y; } } }
   let budgetless = false, until = 0; const amiss = (F, fix) => { let m = 0; for (let i = Math.max(4, fix + 1); i < F.length - 4; i++) { const p = pose(F, i); if (!fits(p[0], p[1], p[2])) m++; } return m; };
   function shape(F, fix, p) { // where a corner still does not fit, it is tried nearer the centre line, on it, and swung out wide; the way with the fewest faults is taken
-    const G = F.map((q) => ({ ...q })); shape1(F, fix); let m = amiss(F, fix); if (m < 3 || !p || !(budgetless || (performance.now() < until - 3.5 && c.seen(F[fix].x, F[fix].y)))) return F; let best = F; for (const k of [0.5, 1, -0.6, 1.5]) { const H = G.map((q, i) => { if (i <= fix) return { ...q }; const w = k * Math.min(1, (i - fix) / 12, (F.length - 1 - i) / 6), j = cell(p, q.v, 1), l = p.V[j] - p.V[j - 1] || 1, u = Math.max(0, Math.min(1, (q.v - p.V[j - 1]) / l)), cx = p.X[j - 1] + (p.X[j] - p.X[j - 1]) * u, cy = p.Y[j - 1] + (p.Y[j] - p.Y[j - 1]) * u; return { x: q.x + (cx - q.x) * w, y: q.y + (cy - q.y) * w, v: q.v }; }); shape1(H, fix); const z = amiss(H, fix); if (z < m) { m = z; best = H; if (!z) break; } } if (best !== F) for (let i = 0; i < F.length; i++) F[i] = best[i]; if (m) stats.tight = (stats.tight || 0) + 1; return F; }
+    const G = F.map((q) => ({ ...q })); shape1(F, fix); let m = amiss(F, fix); if (m < 3 || !p || !(budgetless || (performance.now() < until - 3.5 && c.seen(F[fix].x, F[fix].y)))) return F; let best = F; // A weight above 1 reflects the path past the centre line into oncoming traffic.
+    for (const k of [0.5, 1, -0.6]) { const H = G.map((q, i) => { if (i <= fix) return { ...q }; const w = k * Math.min(1, (i - fix) / 12, (F.length - 1 - i) / 6), j = cell(p, q.v, 1), l = p.V[j] - p.V[j - 1] || 1, u = Math.max(0, Math.min(1, (q.v - p.V[j - 1]) / l)), cx = p.X[j - 1] + (p.X[j] - p.X[j - 1]) * u, cy = p.Y[j - 1] + (p.Y[j] - p.Y[j - 1]) * u; return { x: q.x + (cx - q.x) * w, y: q.y + (cy - q.y) * w, v: q.v }; }); shape1(H, fix); const z = amiss(H, fix); if (z < m) { m = z; best = H; if (!z) break; } } if (best !== F) for (let i = 0; i < F.length; i++) F[i] = best[i]; if (m) stats.tight = (stats.tight || 0) + 1; return F; }
   function shape1(F, fix) { // F[0..fix] stays as it is
     const n = F.length - 1; if (n - fix < 4) return F; for (let i = Math.max(1, fix + 1); i < n; i++) { const a = F[Math.max(0, i - 5)], b = F[i], d = F[Math.min(n, i + 5)], t = Math.abs(wrap(Math.atan2(d.y - b.y, d.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x))); if (t > 0.12) { let j = i; while (j < n - 1 && j < i + 6) j++; smooth(F, Math.max(fix + 1, i - 14), Math.min(n, j + 14), 30); i = j; } }
     const miss = (x, y) => (solid(x, y) ? 0.6 : 0) + Math.max(0, 0.06 - depth(x, y)); // how far a corner of the body hangs over the kerb
@@ -81,9 +82,38 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
   // the vehicle's own line: d.F samples, d.i0 = number of the first, d.s its place (metres, sample number)
   function grow(d, R, now) { const end = d.i0 + d.F.length - 1; const need = 45 + d.v * 6.5 + (d.more || 0); if (d.done || (!now && end - d.s > need)) return; const p = R.P[d.pc], v0 = d.F.length ? d.F[d.F.length - 1].v : d.v0; if (v0 >= p.L - 0.5) { d.done = true; return; }
     const v1 = Math.min(p.L, v0 + (d.F.length > 1 ? 45 : 75) + d.v * 2); if (d.rail) { const G = raw(p, Math.ceil(v0 + 0.01), v1, 0); if (!G.length) { d.done = true; return; } d.F.push(...even([d.F[d.F.length - 1], ...G]).slice(1)); return; }
-    const keep = now ? d.F.length - 1 : Math.max(0, Math.min(d.F.length - 1, Math.ceil(d.end - d.i0) + 8)), G = raw(p, d.F[d.F.length - 1].v + 1, v1, d.lane), side = d.swing ? offAt(p, d.F[d.F.length - 1]) : null; d.swing = false; if (!G.length) { d.done = true; return; } const back = Math.max(keep, d.F.length - 40); d.F.length = back + 1; const H = raw(p, d.F[back].v + 1, v1, d.lane, side).filter((q) => q.v > d.F[back].v + 0.5); const a = d.F[back], b = d.F[Math.max(0, back - 1)]; while (H.length > 2 && (H[0].x - a.x) * (a.x - b.x) + (H[0].y - a.y) * (a.y - b.y) < 0) H.shift(); if (!H.length) { d.done = true; return; } const N = even([a, ...H]), F = d.F.slice(Math.max(0, back - 20), back).concat(N), fx = Math.min(20, back); shape(F, fx, p); const E = even(F.slice(fx)); d.F.length = back; d.F.push(...E); }
+    const keep = now ? d.F.length - 1 : Math.max(0, Math.min(d.F.length - 1, Math.ceil(d.end - d.i0) + 8)), G = raw(p, d.F[d.F.length - 1].v + 1, v1, d.lane), side = d.swing ? offAt(p, d.F[d.F.length - 1]) : null; d.swing = false; if (!G.length) { d.done = true; return; } const back = Math.max(keep, d.F.length - 40); d.F.length = back + 1; const H = raw(p, d.F[back].v + 1, v1, d.lane, side).filter((q) => q.v > d.F[back].v + 0.5); const a = d.F[back], b = d.F[Math.max(0, back - 1)]; while (H.length > 2 && (H[0].x - a.x) * (a.x - b.x) + (H[0].y - a.y) * (a.y - b.y) < 0) H.shift(); if (!H.length) { d.done = true; return; } const N = even([a, ...H]), F = d.F.slice(Math.max(0, back - 20), back).concat(N), fx = Math.min(20, back); shape(F, fx, p); const E = even(F.slice(fx)); d.F.length = back; d.F.push(...E);
+    // A folded match can send both axle samples to the same point,
+    // flipping the body through 180 degrees in a single step. End this
+    // leg before the cusp and let the normal route reacquisition take over.
+    for (let i = Math.max(8,back+1); i < d.F.length; i++) {
+      const a = d.F[i-8], b = d.F[i];
+      if ((a.x-b.x)**2 + (a.y-b.y)**2 < 16) {
+        d.F.length = i;
+        d.done = true;
+        break;
+      }
+    }
+  }
   const offAt = (p, f) => { const k = cell(p, f.v, 1), l = p.V[k] - p.V[k - 1] || 1, dx = (p.X[k] - p.X[k - 1]) / l, dy = (p.Y[k] - p.Y[k - 1]) / l; return (f.x - p.X[k - 1]) * dy - (f.y - p.Y[k - 1]) * dx; };
   const at = (d, s) => { const i = Math.max(0, Math.min(d.F.length - 1, s - d.i0)), k = Math.min(d.F.length - 2, Math.floor(i)), u = i - k, a = d.F[k], b = d.F[k + 1]; return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.v + (b.v - a.v) * u]; };
+  // Distant drivers advance in batches. Spread each batch over the five
+  // displayed frames, along the same path, without extrapolating past a stop.
+  function display(d,dt) {
+    if (d.drawS == null || d.drawS > d.s) d.drawS = d.s;
+    if (d.goalS !== d.s) {
+      d.goalS = d.s;
+      d.framesLeft = d.near || d.leave ? 1 : 5;
+    }
+    // A camera move or the last report can change the update cadence.
+    // Consume any outstanding distance without jumping to the new pose.
+    if (d.s > d.drawS) {
+      const advance = (d.s-d.drawS)/Math.max(1,d.framesLeft);
+      d.drawS += Math.min(advance,dt*(d.rail ? 20 : 32));
+      if (d.framesLeft > 0) d.framesLeft--;
+    }
+    return d.drawS === d.s ? d.out.p : poseAt(d,d.drawS);
+  }
   function poseAt(d, s) { const h = d.rail ? 8 : AX, a = at(d, s + h), b = at(d, s - h); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(a[1] - b[1], a[0] - b[0])]; }
 
   // ---- driving
@@ -107,12 +137,18 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
     if (R === d.R) return true; const same = R.P === d.R.P; if (same) { d.R = R; return true; } const q = poseAt(d, Math.max(d.end, d.s)), i = Math.min(d.F.length - 1, Math.max(4, Math.ceil(d.end - d.i0) + 8)), f = d.F[i], S = spots(R.P, f.x, f.y, 7).filter((z) => z.ux * Math.cos(q[2]) + z.uy * Math.sin(q[2]) > 0.8).sort((a, b) => a.d - b.d)[0]; if (!S) return false;
     const dv = S.v - f.v; d.F.length = i + 1; for (const z of d.F) z.v += dv; d.pc = S.i; d.R = R; d.done = false; d.stop = 1e9; return true; }
   function lane(d, n) { const k = Math.ceil(d.end - d.i0) + 6; if (d.lane === n || k + 10 >= d.F.length) return; d.lane = n; d.F.length = k; d.done = false; d.swing = true; grow(d, d.R, true); stats.passes = (stats.passes || 0) + (n ? 1 : 0); }
-  const passable = (d) => { if (d.lane || d.rail) return false; for (let u = 2; u < 48; u += 5) { const i = Math.floor(d.s - d.i0) + u; if (i >= d.F.length - 5) break; if (crossing(d, i)) return false; } /* not on or before a crossing */ const p = d.R.P[d.pc], v = at(d, d.s)[2]; let over = 0; for (let k = cell(p, v, 1); k < p.V.length; k++) { const m = p.E[k] < 0 ? 0 : roomy(p.E[k] >> 1); if (!m) return false; if (m === 1) over = 1; if (p.V[k] > v + 45) break; } if (over) for (let u = 12; u < 95; u += 9) { if (d.s + u > d.i0 + d.F.length - 6) break; const q = poseAt(d, d.s + u); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of grid.get(gk(q[0] + i * CELL, q[1] + j * CELL)) || []) if (b[6] !== d && Math.cos(b[2] - q[2]) < -0.5 && Math.hypot(b[0] - q[0], b[1] - q[1]) < 11) return false; } return true; }; // over the centre line only while nobody comes the other way
+  const passable = (d) => { if (d.lane || d.rail) return false; for (let u = 2; u < 48; u += 5) { const i = Math.floor(d.s - d.i0) + u; if (i >= d.F.length - 5) break; if (crossing(d, i)) return false; } /* not on or before a crossing */ const p = d.R.P[d.pc], v = at(d, d.s)[2]; // Pass only with enough space on our side for the whole manoeuvre.
+    for (let k = cell(p, v, 1); k < p.V.length; k++) {
+      if (p.E[k] < 0 || roomy(p.E[k] >> 1) !== 2) return false;
+      if (p.V[k] > v + 45) break;
+    }
+    return true;
+  };
   function extend(d, lim) { const goal = Math.min(lim, d.s + d.v * d.v / (2 * B_CLAIM) + d.v * 1.3 + 6); d.why = ''; d.by = null; let g = 0; while (d.end < goal && g++ < 30) { const max = d.i0 + d.F.length - (d.rail ? 26 : 10); let q = Math.min(d.end + 2, max); if (q <= d.end + 0.01) { d.why = 'end'; return; } if (crossing(d, Math.min(d.F.length - 1, Math.floor(q - d.i0)))) { const p = poseAt(d, d.end); if (!c.go(p[0], p[1], p[2]) && d.red < 70) { d.why = 'red'; return; } while (q < max && crossing(d, Math.floor(q - d.i0))) q += 1; if (q > max - 1 && !d.done) { d.more = Math.min(160, (d.more || 0) + 30); grow(d, d.R); return; } } /* the whole crossing, and room behind it, or none of it */
       for (let z = d.end + 1; ; z += 2) { const e = Math.min(z, q); if (!free(d, e)) { d.why = d.by && d.by.car ? 'car' : 'bus'; return; } if (e >= q) break; } for (let z = d.end + 2; z < q; z += 3) for (const b of boxes(d, z)) { put(b); d.C.push(b); } for (const b of boxes(d, q)) { put(b); d.C.push(b); } d.end = q; } }
   const CAR = { car: true }; let turn = 0, unread = 0; const list = [], hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
   function step(rides, t, dt0, budget = 7) { // -> [{ r, d, p: [x, y, yaw], ... }] of this frame
-    until = performance.now() + budget; const T0 = performance.now(); list.length = 0; if (++turn % 40 === 0) for (const d of all) if (d.mark < turn - 40) drop(d.r); /* a ride that is no longer there */ const first = unread > 0; unread = 0; budgetless = budget > 1e6; const L = [], idle = []; for (const r of rides) { const p = r.p, z = r.drv; if (z && z.out && !z.near && !z.leave && t < p[p.length - 1].t && (r.id + turn) % 5) { z.mark = turn; z.saved = (z.saved || 0) + dt0; idle.push(z); continue; } /* far from the camera: moved every fifth frame, by five frames */ if (p.length < 2 || t < p[0].t || t > p[p.length - 1].t + 75) { if (r.drv) drop(r, t); continue; } if (r.dk == null) { const nearby = c.seen(p[0].x, p[0].y); if (nearby) unread++; if (performance.now() > until || (first && !nearby && budget < 1e6)) continue; } /* what lies before the camera comes first */ const R = ride(r); if (!R) { if (r.drv) drop(r, t); continue; } let d = r.drv; if (d && !d.leave && !follow(d, R)) { d.leave = true; stats.lost++; } /* it leaves on its old path */ L.push([r, R, target(R.T, t)]); }
+    until = performance.now() + budget; const T0 = performance.now(); list.length = 0; if (++turn % 40 === 0) for (const d of all) if (d.mark < turn - 40) drop(d.r); /* a ride that is no longer there */ const first = unread > 0; unread = 0; budgetless = budget > 1e6; const L = [], idle = []; for (const r of rides) { const p = r.p, z = r.drv; if (z && z.out && !z.near && !z.leave && t < p[p.length - 1].t && (r.id + turn) % 5) { z.mark = turn; z.saved = (z.saved || 0) + dt0; idle.push(z); continue; } /* Distant drivers plan every fifth frame. Draw the intervening positions on their path. */ if (p.length < 2 || t < p[0].t || t > p[p.length - 1].t + 75) { if (r.drv) drop(r, t); continue; } if (r.dk == null) { const nearby = c.seen(p[0].x, p[0].y); if (nearby) unread++; if (performance.now() > until || (first && !nearby && budget < 1e6)) continue; } /* what lies before the camera comes first */ const R = ride(r); if (!R) { if (r.drv) drop(r, t); continue; } let d = r.drv; if (d && !d.leave && !follow(d, R)) { d.leave = true; stats.lost++; } /* it leaves on its old path */ L.push([r, R, target(R.T, t)]); }
     for (const b of carB) take(b); carB = []; if (c.cars) for (const a of c.cars()) { const b = [a.x, a.y, a.yaw, c.lev(a.x, a.y, a.yaw), a.hl, a.hw, CAR, 0, null]; put(b); carB.push(b); }
     for (const z of idle) list.push(z.out);
     for (const [r] of L) { const d = r.drv; if (!d) continue; d.mark = turn; if (d.C.length && d.C[0][7] <= d.s) { let k = 0; while (k < d.C.length && d.C[k][7] <= d.s) take(d.C[k++]); d.C.splice(0, k); } if (d.bs !== d.s) { for (const b of d.B) take(b); d.B = boxes(d, d.s); d.bs = d.s; for (const b of d.B) put(b); } }
@@ -130,7 +166,7 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
   function ahead(r, t) { // where it will be in t seconds
     const d = r.drv; if (!d) return null; if (!d.fc || d.fc.s !== d.s) { let s = d.s, v = d.v, out = [s], g = d.gap || 0; const S = d.R.stops || [], W = place(d), T = d.gap > 60 ? 13 : 9; let ds = d.stop < S.length && g < 25 ? S[d.stop] - W : 1e9, hold = d.dwell ? Math.max(0, 9 - d.dwell) : 9; for (let k = 0; k < 33; k++) { const room = Math.min(ds, 1e9) - (s - d.s); if (d.why === 'red' && v < 0.3 && k < 2) { out.push(s); continue; } if (room < 1.5 && hold > 0) { v = 0; hold--; } else v = Math.min(v + ACC, T, room > 1.5 ? Math.sqrt(2 * B_SOFT * room) : T); s = Math.min(s + v, d.i0 + d.F.length - 6); out.push(s); } d.fc = { s: d.s, out }; }
     const i = Math.min(32, Math.floor(t)), a = d.fc.out[i], b = d.fc.out[Math.min(33, i + 1)] ?? a; return poseAt(d, a + (b - a) * (t - i)); }
-  return { stats, shapePath, illegal, ride, target, piece, grow, poseAt, at, lateral, step, ahead, place, reset() { grid.clear(); all.clear(); } };
+  return { display, stats, shapePath, illegal, ride, target, piece, grow, poseAt, at, lateral, step, ahead, place, reset() { grid.clear(); all.clear(); } };
 }
 
 // a vehicle that leaves or comes back dissolves in a fine pattern of dots: the instanced attribute aFade (1 = there, 0 = gone) on every material of the bus

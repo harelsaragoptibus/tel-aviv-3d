@@ -1,3 +1,4 @@
+import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
 import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=1';
@@ -5,7 +6,7 @@ import { simulationAssets } from './simulation-assets.mjs?v=1';
 import { roofPages } from './roof-pages.mjs?v=4';
 import { neighborhood, fetchLayer } from './neighborhood.mjs?v=1';
 import { surveys, loadPacked } from './packed-assets.mjs?v=1';
-import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=6';
+import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=7';
 import { loadDistricts } from './road-districts.mjs?v=1';
 import { spatialStream } from './spatial-stream.mjs?v=6';
 import { Strip } from './packed-columns.mjs?v=2';
@@ -41,19 +42,19 @@ import { prepareCoast, shoreLookup, seaMaterial, calmWater, openWater, buildCoas
 import { addLamps } from './shore.js?v=5';
 import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=6'; // the beach lies lower than the town
 import { standingCoaches } from './trains-kit.js?v=2';
-import { createTrains } from './trains.js?v=6'; // the trains of the live feed, on their tracks
+import { createTrains } from './trains.js?v=7'; // the trains of the live feed, on their tracks
 import { createBridges } from './bridges.js?v=17'; // the Ayalon in its channel, viaducts, ramps, footbridges
 let BR = null;
 import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=12';
 import { SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=3';
 import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=2';
 import { applyCivic, createCivic } from './civic.js?v=10';
-import { createStreets } from './streets.js?v=13';
+import { createStreets } from './streets.js?v=14';
 import { createStreets3d } from './streets3d.js?v=13';
 import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL } from './kinds.js?v=12';
 import { tileRoof } from './quarters.js?v=9';
 import { prepareGrounds, createGrounds } from './grounds.js?v=7';
-import { createDrivers, fading } from './drivers.js?v=1'; // a driver for every live bus and tram
+import { createDrivers, fading } from './drivers.js?v=2'; // a driver for every live bus and tram
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -535,7 +536,7 @@ function offsetLine(pts, off) {
 function dashes(S, pts, dash, gap, wid) { // each dash is one straight bar from where it begins to where it ends, also round a bend; a long line follows the street
   const n = pts.length, at = [0]; for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   let k = 1; const P = (s) => { while (k < n - 1 && at[k] < s) k++; while (k > 1 && at[k - 1] > s) k--; const h = at[k] - at[k - 1] || 1, t = (s - at[k - 1]) / h; return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; };
-  const bar = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y); if (l > 0.15) quad(S, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, x / l, y / l, l, wid); };
+  const bar = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y); if (l > 0.15) (S === strips.mark ? quad : ST.paint.dash)(S, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, x / l, y / l, l, wid); };
   if (dash > 1e6) { for (let i = 1; i < n; i++) bar(pts[i - 1], pts[i]); return; } for (let s = 0; s < at[n - 1]; s += dash + gap) bar(P(s), P(Math.min(at[n - 1], s + dash)));
 }
 strips.kerb = new Strip(); strips.kerbFace = new Strip(); strips.tramBed = new Strip();
@@ -549,7 +550,29 @@ for (const r of R.list) {
 await tick();
 BR = await createBridges({ yieldBatch: tick, J: D.bridges, roads: R.list, rails: M.rails, cls: rcls, street: (c) => STREET.has(c), walk: (c) => WALK.has(c), drive: (c) => DRIVE.has(c) }); // before the streets are drawn: it cuts long lines into short ones
 await tick();
-const ST = await createStreets({ surfaces, yieldBatch: tick, v: '?v=13', kerbs: D.kerbs, gaps: D.kgap, tiles: D.gnd, names: M.streets, ways: D.ways, R, rcls, strips, Strip, quad, surface, Lit, lowq: LOWQ, world, flatLayer, groundU }); // real kerbs, the ground by what it is made of, road paint
+const ST = await createStreets({ street: r => STREET.has(rcls(r)), surfaces, yieldBatch: tick, v: '?v=13', kerbs: D.kerbs, gaps: D.kgap, tiles: D.gnd, names: M.streets, ways: D.ways, R, rcls, strips, Strip, quad, surface, Lit, lowq: LOWQ, world, flatLayer, groundU }); // real kerbs, the ground by what it is made of, road paint
+// crossings (zebra) and other points
+const PV = new DataView(D.points); const NP = PV.getUint32(0, true);
+await tick();
+const POINTS = []; BR.own(strips, null); ST.zebras(D.zebra);
+await tick();
+
+await tick();
+for (let i = 0; i < NP; i++) {
+  const o = 4 + i * 10;
+  POINTS.push({ k: M.pointKinds[PV.getUint8(o)], x: PV.getInt16(o + 1, true) * QU, y: PV.getInt16(o + 3, true) * QU, a: (PV.getUint8(o + 5) / 255) * Math.PI, w: PV.getUint8(o + 6) / 4, name: PV.getUint16(o + 8, true) });
+}
+for (const p of POINTS) {
+  if (p.k !== 'crossing' || p.w < 3 || ST.crossing(p)) continue;
+  const ax = Math.cos(p.a), ay = Math.sin(p.a); // road direction; stripes run along it, laid across the width
+  const nx = -ay, ny = ax;
+  ST.zebra(p.x,p.y,ax,ay,3,p.w/2,p.w/2);
+  for (let s = -p.w / 2 + 0.45; s <= p.w / 2 - 0.45; s += 1.0) quad(strips.zebra, p.x + nx * s, p.y + ny * s, ax, ay, 3.0, 0.5);
+}
+
+await tick();
+ST.signals(POINTS.filter((p) => p.k === 'traffic_signals'));
+await tick();
 const districts = await districtData;
 const layout = districts?.cellFor.length === R.list.length ? districts : null;
 const decks = layout && clippedRoads(strips);
@@ -606,27 +629,10 @@ for (const [k, e] of roadEnds) {
 roadEnds.clear();
 deadEnd.clear();
 
-// crossings (zebra) and other points
-const PV = new DataView(D.points); const NP = PV.getUint32(0, true);
-await tick();
-const POINTS = []; BR.own(strips, null); ST.zebras(D.zebra);
-await tick();
+const laneEnd = strips.mark.n;
+BR.own(strips, null);
 ST.bikeways();
-await tick();
-for (let i = 0; i < NP; i++) {
-  const o = 4 + i * 10;
-  POINTS.push({ k: M.pointKinds[PV.getUint8(o)], x: PV.getInt16(o + 1, true) * QU, y: PV.getInt16(o + 3, true) * QU, a: (PV.getUint8(o + 5) / 255) * Math.PI, w: PV.getUint8(o + 6) / 4, name: PV.getUint16(o + 8, true) });
-}
-for (const p of POINTS) {
-  if (p.k !== 'crossing' || p.w < 3 || ST.crossing(p)) continue;
-  const ax = Math.cos(p.a), ay = Math.sin(p.a); // road direction; stripes run along it, laid across the width
-  const nx = -ay, ny = ax;
-  for (let s = -p.w / 2 + 0.45; s <= p.w / 2 - 0.45; s += 1.0) quad(strips.zebra, p.x + nx * s, p.y + ny * s, ax, ay, 3.0, 0.5);
-}
-
-await tick();
-ST.signals(POINTS.filter((p) => p.k === 'traffic_signals'));
-await tick();
+ST.drawStops();
 ST.busLanes(D.places.bus);
 await tick();
 ST.boulevards(D.places.boul, D.places.pave); for (const r of D.places.lots) D.areas.push({ k: 'parking', n: '', r: [r] }); ST.lots(D.areas); ST.yards(D.places);
@@ -656,7 +662,8 @@ await tick();
 const roadMaterials = new Map();
 let tiledRoofs;
 await BR.split(strips, tick);
-decks?.finish();
+const markOffsets = trimRoadMarks(strips.mark,laneEnd,ST.paint,Strip);
+decks?.finish(markOffsets);
 const roadRecipe = {
   drawRoad: (id, layers) => layout.clipped[id] ? decks.replay(id, layers) : drawRoad(R.list[id], layers),
   drawEnd: (layers, e, q, order) => layout.clipped[e.rid] ? decks.replay(order, layers) : drawEnd(layers, e, q),
@@ -2322,23 +2329,16 @@ function tramSet(ghost) {
 const tramSolid = tramSet(false), tramGhost = tramSet(true), tramMeshes = [...Object.values(tramSolid), ...Object.values(tramGhost)];
 const RCELL = 40, railGrid = new Map();
 for (const rl of M.rails) { if (rl.t !== 'light_rail' && rl.t !== 'construction') continue; for (let i = 0; i + 3 < rl.p.length; i += 2) { const ax = rl.p[i], ay = rl.p[i + 1], bx = rl.p[i + 2], by = rl.p[i + 3]; for (let cx = Math.floor(Math.min(ax, bx) / RCELL); cx <= Math.floor(Math.max(ax, bx) / RCELL); cx++) for (let cy = Math.floor(Math.min(ay, by) / RCELL); cy <= Math.floor(Math.max(ay, by) / RCELL); cy++) { const k = cx * 100003 + cy; let a = railGrid.get(k); if (!a) railGrid.set(k, (a = [])); a.push([ax, ay, bx, by, rl.tunnel]); } } }
-// the nearest track going our way: [x, y, ux, uy] (unit direction, turned to agree with hx, hy)
-function railNear(x, y, hx, hy, maxD) {
-  let best = null, bd = maxD; const cx0 = Math.floor(x / RCELL), cy0 = Math.floor(y / RCELL);
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    for (const [ax, ay, bx, by] of railGrid.get((cx0 + i) * 100003 + cy0 + j) || []) { const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-6, al = (dx * hx + dy * hy) / L; if (Math.abs(al) < 0.6) continue;
-      const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (L * L))), px = ax + dx * u, py = ay + dy * u, d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; const sg = al < 0 ? -1 : 1; best = [px, py, sg * dx / L, sg * dy / L]; } } }
-  return best;
+// Keep the whole articulated tram on its driver's matched track. A
+// fresh nearest-track search at every joint can jump to a parallel track.
+function tramPoint(d, offset) {
+  const s = d.drawS + offset, end = d.i0+d.F.length-1;
+  if (s >= d.i0 && s <= end) return DRV.at(d,s);
+  const edge = s < d.i0 ? d.i0 : end, sign = s < d.i0 ? 1 : -1;
+  const a = DRV.at(d,edge), b = DRV.at(d,edge+sign);
+  const t = (s-edge)*sign;
+  return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
 }
-// the line a 33 m train lies along: 21 points from its tail to its nose, walked along the track both ways from its centre
-const SPINE_STEP = 1.65;
-function trainSpine(x, y, yaw) {
-  const c = railNear(x, y, Math.cos(yaw), Math.sin(yaw), 3.5); if (!c) return null;
-  const pts = new Array(21), ox = x - c[0], oy = y - c[1]; pts[10] = c;
-  for (const sg of [1, -1]) { let p = c; for (let k = 1; k <= 10; k++) { const qx = p[0] + p[2] * SPINE_STEP * sg, qy = p[1] + p[3] * SPINE_STEP * sg; p = railNear(qx, qy, p[2], p[3], 1.2) || [qx, qy, p[2], p[3]]; pts[10 + sg * k] = p; } }
-  return pts.map((p) => [p[0] + ox, p[1] + oy]);
-}
-function spineAt(sp, f) { const u = Math.max(0, Math.min(19.999, (f + 16.5) / SPINE_STEP)), i = Math.floor(u), t = u - i; return [sp[i][0] + (sp[i + 1][0] - sp[i][0]) * t, sp[i][1] + (sp[i + 1][1] - sp[i][1]) * t]; }
 function underground(x, y) { let bd = 25, tun = false; for (const [ax, ay, bx, by, t] of railGrid.get(Math.floor(x / RCELL) * 100003 + Math.floor(y / RCELL)) || []) { const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-6, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), d = Math.hypot(x - ax - dx * u, y - ay - dy * u); if (d < bd) { bd = d; tun = !!t; } } return tun; }
 // ---- line-number labels above vehicles: one WebGL draw, constant size on screen, decluttered nearest-first
 const LBL_W = 128, LBL_H = 48, LBL_COLS = 16, LBL_ROWS = 40;
@@ -2412,9 +2412,9 @@ function addLights(x, y, yaw, len) {
     headArr[i] = x + cx * (h + 0.1) + ox; headArr[i + 1] = 0.9 + zf; headArr[i + 2] = -(y + cy * (h + 0.1) + oy);
     tailArr[i] = x - cx * (h + 0.1) + ox; tailArr[i + 1] = 1.0 + zb; tailArr[i + 2] = -(y - cy * (h + 0.1) + oy); nLights++; }
 }
-function endLights(x, y, yaw, bx, by, byaw) { // the lamps of a long train: its nose and its tail are far apart
+function endLights(x, y, yaw, bx, by, byaw, head, tail) { // the lamps of a long train: its nose and its tail are far apart
   if (nLights + 2 > HL_MAX) return; const zf = rideLevel(x, y, yaw), zb = rideLevel(bx, by, byaw);
-  for (const sd of [1, -1]) { const i = nLights * 3; headArr[i] = x + Math.cos(yaw) * 0.15 + Math.sin(yaw) * 0.75 * sd; headArr[i + 1] = 1.65 + zf; headArr[i + 2] = -(y + Math.sin(yaw) * 0.15 - Math.cos(yaw) * 0.75 * sd); tailArr[i] = bx - Math.cos(byaw) * 0.15 + Math.sin(byaw) * 0.75 * sd; tailArr[i + 1] = 1.65 + zb; tailArr[i + 2] = -(by - Math.sin(byaw) * 0.15 - Math.cos(byaw) * 0.75 * sd); nLights++; }
+  for (const sd of [1, -1]) { const i = nLights * 3; headArr[i] = x + Math.cos(yaw) * 0.15 + Math.sin(yaw) * 0.75 * sd; headArr[i + 1] = head ? 1.65 + zf : -1000; headArr[i + 2] = -(y + Math.sin(yaw) * 0.15 - Math.cos(yaw) * 0.75 * sd); tailArr[i] = bx - Math.cos(byaw) * 0.15 + Math.sin(byaw) * 0.75 * sd; tailArr[i + 1] = tail ? 1.65 + zb : -1000; tailArr[i + 2] = -(by - Math.sin(byaw) * 0.15 - Math.cos(byaw) * 0.75 * sd); nLights++; }
 }
 const liveRides = new Map(), routeCache = new Map();
 const TRN = createTrains({ J: D.trains, rails: M.rails, stops: TR.stops, routes: ROUTES, world, Lit, lowq: LOWQ, glowMats: tramGlowMats, night: () => nightF, ends: (ref) => routeCache.get(ref)?.ends });
@@ -2735,8 +2735,8 @@ function* driven() { for (const r of liveRides.values()) if (r.p.length > 1) { i
 function updateBuses() {
   busFrameNo++;
   const live = [], railPoses = []; // drivers.js: every bus and tram has a driver; its place on its own line only ever grows
-  for (const q of DRV.step(busMesh.visible ? driven() : [], clock, frameDt, stepMs)) { if (q.d.hide) continue; const { r, d, p, s } = q; r.why = d.why || 'drive';
-    if (d.rail) { s.under = d.under; railPoses.push({ r, s, x: p[0], y: p[1], yaw: p[2], sc: 1, hl: 16.5, train: true }); } else if (live.length < MAXB) live.push({ r, s, pose: p, sc: 1 }); }
+  for (const q of DRV.step(busMesh.visible ? driven() : [], clock, frameDt, stepMs)) { const { r, d, s } = q, p = DRV.display(d,frameDt); if (d.hide) continue; r.why = d.why || 'drive';
+    if (d.rail) { s.under = d.under; railPoses.push({ r, d, s, x: p[0], y: p[1], yaw: p[2], sc: 1, hl: 16.5, train: true }); } else if (live.length < MAXB) live.push({ r, s, pose: p, sc: 1 }); }
   let n = 0, ns = 0; for (const m of opMeshes.values()) m.count = 0;
   nLights = 0; const lightsOn = nightF > 0.3;
   if (lightsOn) { const cd = camera.position.distanceTo(controls.target); headPts.material.size = Math.min(9, Math.max(2.4, cd * 0.012)); tailPts.material.size = headPts.material.size * 0.66; }
@@ -2752,13 +2752,14 @@ function updateBuses() {
   }
   busKit.count = n; uploadInstances(busKit);
   for (const m of tramMeshes) m.count = 0;
-  for (const { r, s, x, y, yaw, sc } of railPoses) {
+  for (const { r, d, s, x, y, yaw, sc } of railPoses) {
     if (!trainClear(x, y, yaw)) continue; // under or through a building: not drawn
-    const ghost = s.under, set = ghost ? tramGhost : tramSolid, sp = trainSpine(x, y, yaw), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const ghost = s.under, set = ghost ? tramGhost : tramSolid;
     if (lightsOn && !ghost) addLights(x, y, yaw, 33 * sc);
     if (set.mid.count < 80) for (const [kind, f, flip] of TRAM_PARTS) { // each section lies between two points of the train's line on the track
-      const m = set[kind], hl = TRAM_LEN[kind] / 2; let px = x + cy * f, py = y + sy * f, pyaw = yaw;
-      if (sp) { const a = spineAt(sp, f - hl), b = spineAt(sp, f + hl); px = (a[0] + b[0]) / 2; py = (a[1] + b[1]) / 2; pyaw = Math.atan2(b[1] - a[1], b[0] - a[0]); }
+      const m = set[kind], hl = TRAM_LEN[kind] / 2;
+      const a = tramPoint(d,f-hl), b = tramPoint(d,f+hl);
+      const px = (a[0]+b[0])/2, py = (a[1]+b[1])/2, pyaw = Math.atan2(b[1]-a[1],b[0]-a[0]);
       dummy.position.set(px, 0.1, -py); dummy.rotation.set(0, pyaw + flip, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
       m.setMatrixAt(m.count, dummy.matrix); m.userData.slots[m.count++] = n; }
     busSlots[n] = { r, s }; n++;

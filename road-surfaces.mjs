@@ -15,7 +15,8 @@ export function clippedRoads(strips) {
       if (n !== (ranges.at(-1)?.end ?? 0)) ranges.push({ order, end: n });
     }
   }
-  function finish() {
+  function finish(markOffsets) {
+    if (markOffsets) for (const range of cuts.get('mark')) range.end = markOffsets[range.end/4];
     for (const [k, ranges] of cuts) {
       const s = strips[k];
       if (!ranges.length) continue;
