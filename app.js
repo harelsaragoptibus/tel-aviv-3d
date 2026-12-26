@@ -401,8 +401,8 @@ const AREA_STYLE = {
   }
 }
 // Load just the simulation metadata until the camera approaches the street.
-const models = simulationAssets('?v=1', tick, LOWQ, renderer, camera, scene, !LOWQ);
-let streetModels = detailsReady.then(() => loadStreetModels('?v=1'));
+const models = simulationAssets('?v=2', tick, LOWQ, renderer, camera, scene, !LOWQ);
+let streetModels = detailsReady.then(() => loadStreetModels('?v=2'));
 let lifeModels = detailsReady.then(() => loadLifeModels('?v=1'));
 const modelDistance = () => camera.position.distanceTo(controls.target);
 function previewModels({ ph }) {
