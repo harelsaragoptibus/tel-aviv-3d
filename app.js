@@ -1,4 +1,5 @@
-import { fleetStyle, panel, coachModel, reflections, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=1';
+import { articulatedDoors } from './bus-sizes.js?v=1';
+import { fleetStyle, panel, coachModel, reflections, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=2';
 import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
@@ -28,7 +29,7 @@ import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from 
 import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
 import { createFacades, wallColour } from './facades.js?v=17';
 import { createStreetLife, loadStreetModels } from './streetlife.js?v=17';
-import { createLife, loadLifeModels } from './life.js?v=15';
+import { createLife, loadLifeModels } from './life.js?v=16';
 import { litByLamps, createLight } from './light.js?v=5';
 import { createMarketNight } from './markets_night.js?v=1';
 import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
@@ -50,12 +51,12 @@ import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, la
 import { SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=3';
 import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=2';
 import { applyCivic, createCivic } from './civic.js?v=10';
-import { createStreets } from './streets.js?v=14';
+import { createStreets } from './streets.js?v=15';
 import { createStreets3d } from './streets3d.js?v=13';
 import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL } from './kinds.js?v=12';
 import { tileRoof } from './quarters.js?v=9';
 import { prepareGrounds, createGrounds } from './grounds.js?v=7';
-import { createDrivers, fading } from './drivers.js?v=2'; // a driver for every live bus and tram
+import { createDrivers, fading } from './drivers.js?v=3'; // a driver for every live bus and tram
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -2237,10 +2238,10 @@ const signMat = new THREE.ShaderMaterial({
   vertexShader: `attribute vec3 aSign; varying vec2 vUv; varying vec3 vSign;
     void main() { vUv = uv; vSign = aSign;
       vec3 p = position;
-      // A negative slot width selects the narrower Dan front display.
+      // A negative slot width selects the narrower display of the detailed bodies.
       if (aSign.z < 0.) {
         vSign.z = -aSign.z;
-        if (p.x > 6.) { p.z *= .62; p.y = 2.774 + (p.y - 2.82)*.8; }
+        if (p.x > 6.) { p.z *= .54; p.y = 2.774 + (p.y - 2.82)*.8; } // between the two badges
       }
       gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
   fragmentShader: `uniform sampler2D uAtlas; uniform float uTime; varying vec2 vUv; varying vec3 vSign;
@@ -2762,7 +2763,7 @@ const goesUp = (r) => { if (r.upK === undefined && r.rt) r.upK = r.rt.st.some((i
 const onWay = (r) => { const t = r.rt; if (t && t.lev === undefined) t.lev = t.sh >= 0 ? lineLevel(snapShape(SHAPES[t.sh]).pts, goesUp(r)) : null; onRamps(goesUp(r) ? 2 : 1, t ? t.lev : null); }; // the levels of the line's own route decide which of several decks above each other a bus is on
 const busLevel = (r, x, y, yaw) => { onWay(r); const z = rideLevel(x, y, yaw); onRamps(0); return z; };
 let busFrameNo = 0;
-const DRV = createDrivers({ agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
+const DRV = createDrivers({ long: (r) => !!(fleetStyle(r.opRef) && articulatedDoors(r.veh)), agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
   seen: (x, y) => camera.position.distanceTo(controls.target) < 2500 && Math.hypot(x - camera.position.x, -y - camera.position.z) < 1500, cars: () => (life && life.traffic ? life.traffic.cars : []), go: (x, y, w) => (life && life.traffic && life.traffic.goFor ? life.traffic.goFor(x, y, w) : true) });
 let stepMs = 6; // milliseconds a frame for new paths and lines; a simulation takes all it needs
 function* driven() { for (const r of liveRides.values()) if (r.p.length > 1) { if (r.opSeen !== r.op || r.rtSeen !== r.rt) { r.opSeen = r.op; r.rtSeen = r.rt; r.byRail = TRN.isRail(r); } if (r.byRail && TRN.classify(r)) continue; if (r.op === 'תבל' && r.rt) r.rail = true; yield r; } }
@@ -2811,7 +2812,7 @@ function updateBuses() {
     a.s.x = x; a.s.y = y; r.fx = x; r.fy = y; a.s.yaw = syaw; r.drawn = [x, y, syaw, clock]; r.drawnN = busFrameNo;
     dummy.position.set(x, 0.12, -y); dummy.rotation.set(0, syaw, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); onWay(r);
     const style = fleetStyle(r.opRef);
-    const joint = style && busPose(r,x,y,syaw,busFrameNo);
+    const joint = style && busPose(r,x,y,syaw,busFrameNo) || null; r.joint = joint;
     const distance = camera.position.distanceTo(dummy.position);
     const detail = !!style && distance < (LOWQ || PHONE.matches ? 55 : 115);
     if (lightsOn) addLights(x,y,syaw,12*sc,joint);
@@ -3802,7 +3803,7 @@ const upThere = (r, x, y, yaw) => goesUp(r) && busLevel(r, x, y, yaw) - rideLeve
 const doorNear = (x, y, r = 4) => { let m = 99; for (const b of cellsNear(x, y, 24)) { if (b.gate) m = Math.min(m, Math.hypot(b.gate.x - x, b.gate.y - y) - b.gate.w / 3); if (!b.doors || !b.pts || x < b.bb[0] - r || x > b.bb[2] + r || y < b.bb[1] - r || y > b.bb[3] + r) continue; const P = b.arc ? b.arc.ring : b.pts; for (const d of b.doors) { const a = P[d.e], c = P[(d.e + 1) % P.length]; if (!a || !c) continue; const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = nCells(b.style, L), t = (Math.min(n - 1, d.c) + .5) / n; m = Math.min(m, Math.hypot(a[0] + (c[0] - a[0]) * t - x, a[1] + (c[1] - a[1]) * t - y)); } } return m; }; // metres to the nearest house door
 const deckOnly = (x, y, w) => { if (!BR.above(x, y)) return false; const z = rideLevel(x, y, w); for (const q of nearEdges(x, y, 14)) if (ed[q.e] && DRIVE.has(RC[ec[q.e]]) && Math.hypot(x - q.px, y - q.py) < (ew[q.e] || 7) / 2 + 0.6 && Math.abs(rideLevel(q.px, q.py, Math.atan2(q.dy, q.dx)) - z) < 2.5) return false; return roadGap(x, y) > 0.4 || Math.abs(z - level(x, y)) > 2 || [0, 1, 2].some((k) => Math.abs(rideLevel(x, y, w + k * 0.8) - z) > 2.5); };
 const lifeCtx = { roads: R.list, rcls, deck: (...a) => deckOnly(...a), pave: (x, y, m = 0.25) => ST.clear(x, y, m), /* off the asphalt by the measured kerb */ lev: rideLevel, offDeck: (...a) => BR.offDeck(...a), gx, gy, ea, eb, ed, ec, elanes, ew, classes: RC, nearEdges, depth: roadDepth, gap: roadGap, solid: inFootprint, railGap, points: POINTS, signalPoles, shapes: SHAPES,
-  busNow() { const o = []; for (let i = 0; i < busMesh.count; i++) { const q = busSlots[i]; if (q && !q.s.under && !q.r.train && !upThere(q.r, q.s.x, q.s.y, q.s.yaw)) o.push([q.s.x, q.s.y, q.s.yaw, q.r.rail || q.r.op === 'תבל' ? 16.5 : 6, q.r.id, q.r]); } return o; },
+  busNow() { const o = []; for (let i = 0; i < busMesh.count; i++) { const q = busSlots[i]; if (q && !q.s.under && !q.r.train && !upThere(q.r, q.s.x, q.s.y, q.s.yaw)) o.push([q.s.x, q.s.y, q.s.yaw, q.r.rail || q.r.op === 'תבל' ? 16.5 : 6, q.r.id, q.r]); const j = q && !q.s.under && !q.r.train && q.r.joint; if (j && !upThere(q.r, q.s.x, q.s.y, q.s.yaw)) o.push([j.ax, j.ay, j.angle, 3, q.r.id + ':rear', q.r, 9]); } return o; }, // the rear of an articulated bus is a body of its own
   busAhead(r, t) { // where a bus will be in t seconds: its own timetable, lane and place in the queue
     if (r.train) return null; const p = DRV.ahead(r, t); return p && !upThere(r, p[0], p[1], p[2]) ? p : null; },
   rides: () => liveRides.values(), clock: () => clock }; // what life.js needs to know of the city

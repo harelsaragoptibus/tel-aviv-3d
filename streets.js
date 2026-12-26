@@ -227,7 +227,7 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
         }
       });
     }
-    for (const a of [G.attributes.position, G.attributes.normal, G.attributes.ka]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * NP * a.itemSize); a.needsUpdate = true; } G.index.clearUpdateRanges(); G.index.addUpdateRange(0, m); G.index.needsUpdate = true; G.setDrawRange(0, m); kerb3.visible = m > 0; kerb3.userData.n = n; }
+    for (const a of [G.attributes.position, G.attributes.normal, G.attributes.ka]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } G.index.clearUpdateRanges(); G.index.addUpdateRange(0, m); G.index.needsUpdate = true; G.setDrawRange(0, m); kerb3.visible = m > 0; kerb3.userData.n = n; }
   // ---- the ground by what it is made of (gnd/, 1 m per pixel, 1024 m tiles), fetched only round the viewer
   const TS = 1024, tiles = new Map(), idx = new Set(ctx.tiles || []); let live = 0;
   const COL = [[0, 0, 0], [0.095, 0.096, 0.102], [0.27, 0.268, 0.258], [0.43, 0.425, 0.40], [0.50, 0.41, 0.29], [0.30, 0.135, 0.09], [0.135, 0.20, 0.062], [0.085, 0.092, 0.036], [0.36, 0.25, 0.145], [0.33, 0.315, 0.28], [0.05, 0.172, 0.098]];

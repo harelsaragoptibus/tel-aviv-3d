@@ -14,7 +14,15 @@ const styles = {
   25: ['אלקטרה אפיקים', 'AFK', '#e6edf3', '#1381cf', '#104778', '25025']
 };
 styles[4] = styles[25];
-export const fleetStyle = op => styles[op];
+styles[39] = styles[31] = styles[5]; // Dan's subsidiaries
+styles[135] = styles[3]; // Egged's Jerusalem corridor
+styles[16] = ['סופרבוס', 'SUP', '#a9afb6', '#7f868e', '#4c4660', '16016'];
+// Smaller operators: a white body with the company colour. No reference photo was found for these.
+for (const [op,name,code,main] of [[34,'תנופה','TNU','#00843d'],[35,'בית שמש אקספרס','BSX','#d71920'],
+  [14,'נתיב אקספרס','NTV','#0072bc'],[23,'גלים','GLM','#0072bc'],[40,'יונייטד טורס','UTD','#273c75']])
+  styles[op] = [name,code,'#f1f2f3',main,main,`${op}0${op}`];
+const plain = ['', 'BUS', '#eceeef', '#59636b', '#59636b', ''];
+export const fleetStyle = op => styles[op] || plain;
 
 function mark(c, style, x, y, scale) {
   c.save(); c.translate(x,y); c.scale(scale,scale);
@@ -29,7 +37,11 @@ function mark(c, style, x, y, scale) {
   } else if (style===styles[18]) {
     for(let i=0;i<4;i++) c.fillRect(-16+i*9,-14,6,i===0?18:27);
     c.fillStyle=style[3]; c.fillRect(-16,7,7,6);
-  } else {
+  } else if (style===styles[16]) {
+    c.strokeStyle='#35a66b'; c.lineWidth=6; c.lineCap='round';
+    c.beginPath(); c.arc(0,0,13,.7,Math.PI*1.95); c.stroke();
+    c.beginPath(); c.moveTo(-9,3); c.quadraticCurveTo(4,5,12,-3); c.stroke();
+  } else if (style===styles[25]) {
     for(let i=0;i<3;i++) {
       c.beginPath(); c.moveTo(-13,i*8-7); c.lineTo(13,i*8-15);
       c.lineTo(4,i*8-5); c.lineTo(-13,i*8-1); c.fill();
@@ -83,7 +95,13 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
   if (!dan) {
     box(0,0,w,h,blue);
     box(0,268,w,22,stripe);
-    if (side && style===styles[18]) {
+    // Drawn for the boarding side, whose rear is at x=0. The driver's side mirrors it.
+    c.save(); if (face==='left') { c.translate(w,0); c.scale(-1,1); }
+    if (side && style===styles[16]) {
+      const g=c.createLinearGradient(0,0,330,0);
+      for (const [t,col] of [[0,'#53607e'],[.35,'#2f9467'],[.75,'#58b987'],[1,blue]]) g.addColorStop(t,col);
+      path(g,[0,160],[330,160],[215,290],[0,290]);
+    } else if (side && style===styles[18]) {
       c.strokeStyle='#375caa'; c.lineWidth=63;
       c.beginPath(); c.arc(177,128,143,0,Math.PI); c.stroke();
     } else if (side && style===styles[25]) {
@@ -93,9 +111,14 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
       box(685,220,37,24,stripe,6);
       for(const y of [223,237]) box(718,y,17,4,stripe);
     }
+    c.restore();
   }
   box(0,280,w,10,shade(stripe,.63));
   box(0,8,w,163,trim);
+  if (side && style===styles[16] && !trailer) { // the dark glazing dips towards the front door
+    if (face==='right') path(trim,[560,165],[1200,165],[1200,206],[700,206]);
+    else path(trim,[300,165],[0,165],[0,206],[190,206]);
+  }
   if (side) {
     const doors = face === 'right';
     const bays = doors ? [22,148,292,432,566,690,828,950,1050,1178] : [22,148,292,432,566,690,828,950,1070,1178];
@@ -126,7 +149,7 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
       label(842,211,26,name,ink);
     } else if (!dan) {
       mark(c,style,478,197,1.1);
-      label(379,206,23,name,ink);
+      label(style===styles[16] ? (doors ? 379 : 385) : 379,206,23,name,ink);
       label(doors ? 960 : 240,185,12,number,ink);
     } else {
     const logo = doors ? 1016 : 78;
@@ -147,8 +170,8 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
         label(x+8,40,6,'DAN');
       }
       if (!dan) {
-        const kavim = style === styles[18], metro = style === styles[15], egged = style === styles[3];
-        const fascia = kavim ? '#192b50' : metro || egged ? trim : blue;
+        const kavim = style === styles[18], metro = style === styles[15], egged = style === styles[3], superbus = style === styles[16];
+        const fascia = kavim ? '#192b50' : metro || egged || superbus ? trim : blue;
         box(0,201,w,58,fascia);
         if (egged) {
           path(blue,[0,208],[58,251],[197,251],[255,208],[255,277],[0,277]);
@@ -159,19 +182,22 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
         } else if (metro) {
           path(blue,[0,218],[66,231],[189,231],[255,218],[255,262],[0,262]);
           path(trim,[49,244],[206,244],[158,263],[97,263]);
+        } else if (superbus) {
+          path(blue,[0,232],[255,232],[255,290],[0,290]);
+          path('#a4abb3',[80,254],[175,254],[166,259],[89,259]);
         } else {
           path(stripe,[0,251],[65,257],[58,290],[0,290]);
           path(stripe,[255,251],[190,257],[197,290],[255,290]);
           box(62,254,131,3,'#5c717e');
         }
-        const badge = kavim ? 'white' : ink;
+        const badge = kavim ? 'white' : superbus ? '#c9c4d8' : ink;
         label(122,222,15,name,badge);
         mark(c,style,184,216,.49);
         label(78,238,9,number,badge);
         box(116,229,23,11,silver,5); box(119,231,17,7,trim,3);
         for (let i=0;i<2;i++) {
           c.save(); if (i) { c.translate(w,0); c.scale(-1,1); }
-          path(egged || metro ? '#363e43' : '#c4ced7',[5,224],[70,249],[57,258],[8,254]);
+          path(egged || metro || superbus ? '#363e43' : '#c4ced7',[5,224],[70,249],[57,258],[8,254]);
           path(trim,[9,228],[60,249],[55,255],[10,251]);
           box(14,260,8,3,'#ff9b1d',1);
           for (let j=0;j<5;j++) box(17+j*6,280,3,3,'#fffce7',1.5);
@@ -386,32 +412,49 @@ function contactShadow() {
     depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
 }
 
-// A single probe for the review vehicle. Sample it directly so the same
+// One probe for the closest vehicles. Sample it directly so the same
 // view-dependent reflections work with both Lambert and Standard materials.
+// A frame draws one face of the cube into the spare target. The finished
+// cube then replaces the one in use, so no single frame carries all six.
 export function reflections(phone) {
-  const target = new THREE.WebGLCubeRenderTarget(phone ? 96 : 256, {
+  const cube = () => new THREE.WebGLCubeRenderTarget(phone ? 96 : 256, {
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter
   });
-  const probe = new THREE.CubeCamera(.45, 320, target);
-  const pose = new THREE.Matrix4(), centre = new THREE.Vector3();
-  let lastNight = -1, lastTime = -Infinity;
+  let shown = cube(), spare = cube();
+  const street = { value: shown.texture };
+  const probe = new THREE.CubeCamera(.45, 320, spare), at = new THREE.Vector3(Infinity,0,0);
+  const centre = new THREE.Vector3();
+  let lastNight = -1, lastTime = -Infinity, face = -1, night0 = 0;
   function capture(renderer, scene, buses, night, matrix) {
-    pose.copy(matrix);
-    centre.set(0,2.1,0).applyMatrix4(pose);
-    const now = performance.now();
-    if (Math.abs(night-lastNight)<.08 && (now-lastTime < (phone ? 1500 : 500) ||
-        centre.distanceToSquared(probe.position) < (phone ? 100 : 16))) return;
-    probe.position.copy(centre);
-    const shadows = renderer.shadowMap.autoUpdate;
+    if (face < 0) {
+      centre.set(0,2.1,0).applyMatrix4(matrix);
+      const now = performance.now();
+      if (Math.abs(night-lastNight)<.08 && (now-lastTime < (phone ? 1500 : 500) ||
+          centre.distanceToSquared(at) < (phone ? 100 : 16))) return;
+      probe.position.copy(centre); at.copy(centre);
+      if (probe.coordinateSystem !== renderer.coordinateSystem) {
+        probe.coordinateSystem = renderer.coordinateSystem; probe.updateCoordinateSystem();
+      }
+      probe.updateMatrixWorld(true);
+      night0 = night; lastTime = now; face = 0;
+    }
+    const shadows = renderer.shadowMap.autoUpdate, target = renderer.getRenderTarget();
+    const side = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel(), seen = buses.visible;
     buses.visible = false;
     renderer.shadowMap.autoUpdate = false;
+    spare.texture.generateMipmaps = face === 5;
     try {
-      probe.update(renderer,scene);
-      lastNight = night; lastTime = now;
+      renderer.setRenderTarget(spare,face);
+      renderer.render(scene,probe.children[face]);
     } finally {
-      buses.visible = true;
+      renderer.setRenderTarget(target,side,level);
+      buses.visible = seen;
       renderer.shadowMap.autoUpdate = shadows;
     }
+    if (++face < 6) return;
+    face = -1; lastNight = night0;
+    [shown,spare] = [spare,shown];
+    street.value = shown.texture;
   }
   function finish(mat, front, night, sun) {
     if (front) mat.transparent = true;
@@ -427,7 +470,7 @@ export function reflections(phone) {
           '#include <begin_vertex>\n vBP = position;');
         sh.fragmentShader = '#define DAN_CAB 1\nuniform float uBusN; uniform vec3 danSun; varying vec3 vBP;\n' + sh.fragmentShader;
       }
-      sh.uniforms.danStreet = { value: target.texture };
+      sh.uniforms.danStreet = street;
       sh.vertexShader = 'varying vec3 danOffset;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\n danOffset = mat3(instanceMatrix) * (position - vec3(0.,2.1,0.));');
       sh.fragmentShader = 'varying vec3 danOffset; uniform samplerCube danStreet;\n' + sh.fragmentShader.replace(
@@ -496,7 +539,7 @@ export function reflections(phone) {
             outgoingLight = lens+vec3(1.)*exp(-22.*dot(q-vec2(-.21,.4),q-vec2(-.21,.4)));
           }
         }
-        if (danPoint.x>3. && danPoint.x<5.91 && danPoint.y>1.)
+        if (danPoint.x>3. && danPoint.x<5.91 && danPoint.y>1. && danPoint.y<2.72)
           outgoingLight += vColor.rgb * (.28+.29*danNight);
         #include <opaque_fragment>`);
     };
@@ -546,8 +589,7 @@ export function busPose(ride, x, y, yaw, frame) {
     state = { vehicle:ride.veh, doors:articulatedDoors(ride.veh) };
     trails.set(ride,state);
   }
-  if (!state.doors) return null;
-  return followHinge(state,x,y,yaw,frame);
+  return state.doors ? followHinge(state,x,y,yaw,frame) : null;
 }
 
 export function followHinge(state,x,y,yaw,frame) {
