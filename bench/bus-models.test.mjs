@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Object3D } from 'three';
-import { fleetStyle, busPose, followHinge, positionRib } from '../bus-models.js?v=1';
+import { fleetStyle, busPose, followHinge, positionRib } from '../bus-models.js?v=2';
 
-test('five styles and a rigid fallback for unknown vehicles', () => {
-  assert.equal(new Set([3,5,15,18,25].map(op => fleetStyle(op)[1])).size,5);
+test('every operator has a style and unknown vehicles stay rigid', () => {
+  assert.equal(new Set([3,5,15,16,18,25,34,35,14,23,40].map(op => fleetStyle(op)[1])).size,11);
   assert.equal(fleetStyle(4),fleetStyle(25));
-  assert.equal(fleetStyle(97),undefined);
+  assert.equal(fleetStyle(39),fleetStyle(5));
+  assert.equal(fleetStyle(97),fleetStyle(undefined));
   const ride = Object.freeze({veh:'DEMO'});
   assert.equal(busPose(ride,0,0,0,1),null);
 });
