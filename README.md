@@ -110,7 +110,7 @@ are approximations. Both yellow plates use fictional DEMO identifiers.
 The route and destination still come from the live sign atlas. Full geometry
 is used within 115 m (55 m on small screens or low quality). Nearby vehicles
 share a periodically refreshed reflection probe at the closest bus. The probe
-excludes the bus layer and draws one cube face a frame. Distant vehicles use the inexpensive box and kit.
+excludes the bus layer, draws one cube face at a time and fades between captures. Distant vehicles use the inexpensive box and kit.
 
 The [Ministry of Transport fleet](https://data.gov.il/datasets/ministry_of_transport/bus_fleet/91d298ed-a260-4f93-9d50-d5e3c5b82ce1)
 is published under the [Data.gov.il open data licence](https://data.gov.il/he/terms-of-use).

@@ -277,6 +277,33 @@ export function panel(face, phone, style, doorsCount=3, distant=false, trailer=f
   return map;
 }
 
+// Wheels turn in the vertex shader: aHub holds the axle's x and 1, or zeros.
+const onHub = (g,x) => { g.userData.hub = x; return g; };
+function hubs(parts) {
+  for (const g of parts) {
+    if (g.attributes.aHub) continue;
+    const n=g.attributes.position.count, a=new Float32Array(n*2), x=g.userData.hub;
+    if (x !== undefined) for (let i=0;i<n;i++) { a[2*i]=x; a[2*i+1]=1; }
+    g.setAttribute('aHub',new THREE.BufferAttribute(a,2));
+  }
+  return parts;
+}
+// aRoll is the angle each bus has rolled. Forward is +x, so the top goes to +x.
+export function rolling(mat) {
+  const previous=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=() => key+'-rolling';
+  mat.onBeforeCompile=function(sh,renderer) {
+    previous.call(this,sh,renderer);
+    sh.vertexShader = `attribute vec2 aHub; attribute float aRoll;
+      vec2 rolled(vec2 p) { float c=cos(aRoll), s=sin(aRoll); return vec2(c*p.x+s*p.y,c*p.y-s*p.x); }\n`
+      + sh.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+        if (aHub.y>.5) objectNormal.xy = rolled(objectNormal.xy);`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        if (aHub.y>.5) { vec2 hub=vec2(aHub.x,.39); transformed.xy = hub+rolled(transformed.xy-hub); }`);
+  };
+  return mat;
+}
+
 // Keep the six material groups used by litBus. Hardware shares one extra draw.
 function coachGeometry(phone, colored) {
   const parts = [], detail = phone ? 1 : 2;
@@ -363,16 +390,17 @@ function coachGeometry(phone, colored) {
       parts.push(colored(arch.translate(x,.39,sign*1.28),0x14171c));
       function ring(r,z,color,dx=0,dy=0,depth=.1) {
         const g = new THREE.CylinderGeometry(r,r,depth,r < .05 ? 8 : phone ? 20 : 40);
-        parts.push(colored(g.rotateX(Math.PI/2).translate(x+dx,.39+dy,sign*z),color));
+        parts.push(onHub(colored(g.rotateX(Math.PI/2).translate(x+dx,.39+dy,sign*z),color),x));
       }
       ring(.5,1.22,0x101115,0,0,.16);
       ring(.46,1.26,0x1d2023); ring(.41,1.265,0x17191e);
       ring(.313,1.27,0x818994); ring(.29,1.275,0xcbd0d3);
       ring(.211,1.277,0x777f86); ring(.153,1.28,0xa3a8aa); ring(.092,1.29,0x525960);
-      if (!phone) for (let i=0;i<10;i++) {
-        const a=i*Math.PI/5, u=Math.cos(a), v=Math.sin(a);
-        ring(.032,1.328,0x15181d,.25*u,.25*v,.01);
-        ring(.014,1.337,0xc0c4c6,.125*u,.125*v,.016);
+      // The hand holes and nuts are what shows that a wheel turns.
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4, u=Math.cos(a), v=Math.sin(a);
+        ring(.043,1.328,0x101317,.245*u,.245*v,.01);
+        if (!phone) ring(.014,1.337,0xc0c4c6,.125*u,.125*v,.016);
       }
     }
   }
@@ -384,13 +412,13 @@ function coachGeometry(phone, colored) {
     const taper=Math.max(0,Math.abs(x)-5.6);
     pos.setX(i,x-Math.sign(x)*taper*(.17*Math.max(0,y-2.3)+.24*Math.max(0,.7-y)+.12*z*z));
   }
-  const hardware = mergeGeometries(parts);
+  const hardware = mergeGeometries(hubs(parts));
   hardware.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(hardware.attributes.position.count*2),2));
   const white = new Float32Array(body.attributes.position.count*3).fill(1);
   body.setAttribute('color',new THREE.BufferAttribute(white,3));
   const footprint = new THREE.PlaneGeometry(13.2,3.7).rotateX(-Math.PI/2).translate(0,-.054,0).toNonIndexed();
   footprint.setAttribute('color',new THREE.BufferAttribute(new Float32Array(18).fill(1),3));
-  const geo = mergeGeometries([body,hardware,footprint]);
+  const geo = mergeGeometries(hubs([body,hardware,footprint]));
   for (const g of body.groups) geo.addGroup(g.start,g.count,g.materialIndex);
   geo.addGroup(body.attributes.position.count,hardware.attributes.position.count,6);
   geo.addGroup(body.attributes.position.count+hardware.attributes.position.count,6,7);
@@ -414,30 +442,35 @@ function contactShadow() {
 
 // One probe for the closest vehicles. Sample it directly so the same
 // view-dependent reflections work with both Lambert and Standard materials.
-// A frame draws one face of the cube into the spare target. The finished
-// cube then replaces the one in use, so no single frame carries all six.
+// Every pixel looks from its own place in the street, so the picture in the
+// glass slides at the speed of the bus on every frame, between captures too.
+// A capture draws one cube face at a time into a spare target, then the old
+// picture fades into the new one. Nothing is replaced at once.
 export function reflections(phone) {
-  const cube = () => new THREE.WebGLCubeRenderTarget(phone ? 96 : 256, {
+  const cube = () => new THREE.WebGLCubeRenderTarget(phone ? 128 : 512, {
     generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter
   });
-  let shown = cube(), spare = cube();
-  const street = { value: shown.texture };
+  const step = phone ? 3 : 2, nearest = phone ? 6 : 1.5, FADE = phone ? 350 : 180;
+  let before = cube(), shown = cube(), spare = cube();
+  const street = { danStreet: { value: shown.texture }, danBefore: { value: before.texture },
+    danFrom: { value: new THREE.Vector3(0,2.1,0) }, danFromBefore: { value: new THREE.Vector3(0,2.1,0) }, danFade: { value: 1 } };
   const probe = new THREE.CubeCamera(.45, 320, spare), at = new THREE.Vector3(Infinity,0,0);
   const centre = new THREE.Vector3();
-  let lastNight = -1, lastTime = -Infinity, face = -1, night0 = 0;
+  let lastNight = -1, night0 = 0, face = -1, tick = 0, swapped = -Infinity, first = true;
   function capture(renderer, scene, buses, night, matrix) {
+    const now = performance.now();
+    street.danFade.value = Math.min(1,(now-swapped)/FADE);
+    centre.set(0,2.1,0).applyMatrix4(matrix);
     if (face < 0) {
-      centre.set(0,2.1,0).applyMatrix4(matrix);
-      const now = performance.now();
-      if (Math.abs(night-lastNight)<.08 && (now-lastTime < (phone ? 1500 : 500) ||
-          centre.distanceToSquared(at) < (phone ? 100 : 16))) return;
+      if (street.danFade.value < 1 || (Math.abs(night-lastNight)<.08 && centre.distanceToSquared(at) < nearest*nearest)) return;
       probe.position.copy(centre); at.copy(centre);
       if (probe.coordinateSystem !== renderer.coordinateSystem) {
         probe.coordinateSystem = renderer.coordinateSystem; probe.updateCoordinateSystem();
       }
       probe.updateMatrixWorld(true);
-      night0 = night; lastTime = now; face = 0;
+      night0 = night; face = 0;
     }
+    if (tick++ % step) return;
     const shadows = renderer.shadowMap.autoUpdate, target = renderer.getRenderTarget();
     const side = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel(), seen = buses.visible;
     buses.visible = false;
@@ -453,8 +486,11 @@ export function reflections(phone) {
     }
     if (++face < 6) return;
     face = -1; lastNight = night0;
-    [shown,spare] = [spare,shown];
-    street.value = shown.texture;
+    [before,shown,spare] = [shown,spare,before];
+    street.danStreet.value = shown.texture; street.danBefore.value = before.texture;
+    street.danFromBefore.value.copy(street.danFrom.value); street.danFrom.value.copy(at);
+    swapped = first ? -Infinity : performance.now(); first = false;
+    street.danFade.value = swapped > 0 ? 0 : 1;
   }
   function finish(mat, front, night, sun) {
     if (front) mat.transparent = true;
@@ -470,10 +506,20 @@ export function reflections(phone) {
           '#include <begin_vertex>\n vBP = position;');
         sh.fragmentShader = '#define DAN_CAB 1\nuniform float uBusN; uniform vec3 danSun; varying vec3 vBP;\n' + sh.fragmentShader;
       }
-      sh.uniforms.danStreet = street;
-      sh.vertexShader = 'varying vec3 danOffset;\n' + sh.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\n danOffset = mat3(instanceMatrix) * (position - vec3(0.,2.1,0.));');
-      sh.fragmentShader = 'varying vec3 danOffset; uniform samplerCube danStreet;\n' + sh.fragmentShader.replace(
+      Object.assign(sh.uniforms,street);
+      sh.vertexShader = 'varying vec3 danOffset, danPlace; uniform vec3 danFrom;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        `#include <project_vertex>
+        danOffset = mat3(instanceMatrix) * (position - vec3(0.,2.1,0.));
+        danPlace = (instanceMatrix * vec4(position,1.)).xyz - danFrom;`);
+      sh.fragmentShader = `varying vec3 danOffset, danPlace;
+        uniform samplerCube danStreet, danBefore; uniform vec3 danFrom, danFromBefore; uniform float danFade;
+        // The street stands about 22 m away. Vehicles far from the probe stop at 14 m.
+        vec3 danShift(vec3 p) { return p*min(1.,14./max(length(p),.01))/22.; }
+        vec3 danLook(vec3 d, float bias) {
+          return mix(textureCube(danBefore,d+danShift(danPlace+danFrom-danFromBefore),bias).rgb,
+            textureCube(danStreet,d+danShift(danPlace),bias).rgb,danFade);
+        }
+      ` + sh.fragmentShader.replace(
         '#include <opaque_fragment>', `
         vec3 pigment = texture2D(map,vMapUv).rgb;
         float glass = smoothstep(.011,.023,pigment.b) * (1.-smoothstep(.098,.15,pigment.b))
@@ -481,18 +527,17 @@ export function reflections(phone) {
         vec3 eye = normalize(vViewPosition);
         vec3 direction = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
         // Slight vertical curvature in the glazing.
-        direction += danOffset / 22.;
         direction.y += .035 + .045*(vBP.y-1.95);
         direction.y += .003*sin(vBP.x*4.7)*step(1.22,abs(vBP.z));
         float grazing = pow(1.-clamp(dot(eye,normal),0.,1.),4.);
-        vec3 reflected = textureCube(danStreet,direction,mix(1.9,0.,glass)).rgb;
+        vec3 reflected = danLook(direction,mix(1.9,0.,glass));
         outgoingLight += reflected * mix(.032,.22,glass) * (.68+grazing) * vec3(.72,.90,1.);
         #ifdef DAN_CAB
           float lower = 1.-step(1.15,vBP.y);
           vec3 coatRay = inverseTransformDirection(reflect(-eye,normalize(normal+
             mat3(viewMatrix)*normalize(danOffset)*.5)),viewMatrix);
           float folded = exp(-abs(vBP.y-.54)*110.) + exp(-abs(vBP.y-.948)*125.);
-          outgoingLight += lower*(textureCube(danStreet,coatRay).rgb*.027+
+          outgoingLight += lower*(danLook(coatRay,0.)*.027+
             vec3(.04,.135,.25)*folded)*(1.-.82*uBusN);
           if (abs(vBP.z)>.69 && vBP.y<.4 && pigment.r>.56)
             outgoingLight += vec3(.72,.84,1.)*(.4+uBusN*1.25);
@@ -502,8 +547,8 @@ export function reflections(phone) {
           if (edge < 0.) {
             vec3 curved = normalize(normal + mat3(viewMatrix) * normalize(danOffset) * .55);
             vec3 ray = inverseTransformDirection(reflect(-eye,curved),viewMatrix);
-            vec3 street = textureCube(danStreet,ray+danOffset/24.).rgb;
-            street += .065*textureCube(danStreet,ray+danOffset/24.+vec3(.005,.003,0.)).rgb;
+            vec3 street = danLook(ray,0.);
+            street += .065*danLook(ray+vec3(.005,.003,0.),0.);
             float sheen = pow(1.-clamp(dot(eye,curved),0.,1.),4.);
             float glint = max(0.,dot(ray,danSun));
             street += vec3(1.,.96,.86)*(1.-uBusN)*(pow(glint,220.)*.36 + pow(glint,1400.)*6.);
@@ -566,14 +611,19 @@ export function trailerGeometry(colored) {
     const parts = [colored(new THREE.BoxGeometry(5.8,.16,2.33).translate(0,.22,0),0x191c22)];
     for (const sign of [-1,1]) {
       for (const [r,z,color] of [[.5,1.22,0x17191c],[.315,1.24,0xb5b9bd],[.18,1.26,0x3b4146]]) {
-        parts.push(colored(new THREE.CylinderGeometry(r,r,.17,20).rotateX(Math.PI/2).translate(0,.39,sign*z),color));
+        parts.push(onHub(colored(new THREE.CylinderGeometry(r,r,.17,20).rotateX(Math.PI/2).translate(0,.39,sign*z),color),0));
+      }
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        parts.push(onHub(colored(new THREE.CylinderGeometry(.043,.043,.01,8).rotateX(Math.PI/2)
+          .translate(.245*Math.cos(a),.39+.245*Math.sin(a),sign*1.33),0x101317),0));
       }
     }
-    const gear = mergeGeometries(parts);
+    const gear = mergeGeometries(hubs(parts));
     gear.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(gear.attributes.position.count*2),2));
     const n=body.attributes.position.count;
     body.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3));
-    rear=mergeGeometries([body,gear]);
+    rear=mergeGeometries(hubs([body,gear]));
     for(const group of body.groups) rear.addGroup(group.start,group.count,group.materialIndex);
     rear.addGroup(n,gear.attributes.position.count,6);
   }

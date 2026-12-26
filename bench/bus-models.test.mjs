@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Object3D } from 'three';
-import { fleetStyle, busPose, followHinge, positionRib } from '../bus-models.js?v=2';
+import { fleetStyle, busPose, followHinge, positionRib } from '../bus-models.js?v=3';
 
 test('every operator has a style and unknown vehicles stay rigid', () => {
   assert.equal(new Set([3,5,15,16,18,25,34,35,14,23,40].map(op => fleetStyle(op)[1])).size,11);

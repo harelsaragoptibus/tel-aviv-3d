@@ -1,5 +1,5 @@
 import { articulatedDoors } from './bus-sizes.js?v=1';
-import { fleetStyle, panel, coachModel, reflections, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=2';
+import { fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=3';
 import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
@@ -2198,7 +2198,8 @@ function opMesh(op, style, detail, doors = 0, rear = false) {
   if (model || rear) {
     const hardware = new Lit({ vertexColors:true, roughness:.43, metalness:.24 });
     if (model) busProbe.lamps(hardware,busU.uBusN);
-    materials.push(fading(hardware));
+    materials.push(fading(rolling(hardware)));
+    geo.setAttribute('aRoll', new THREE.InstancedBufferAttribute(new Float32Array(MAXB),1));
     if (model) materials.push(busShadow ??= fading(model.shadow));
   }
   m = new THREE.InstancedMesh(geo, materials, MAXB);
@@ -2773,7 +2774,9 @@ function setBusFade(geo, index, alpha) {
   attr.array[index] = alpha;
   uploadSpan(attr, index, index + 1);
 }
-function putBody(mesh, slot, alpha) {
+function putBody(mesh, slot, alpha, roll) {
+  const turn = mesh.geometry.attributes.aRoll;
+  if (turn && turn.array[mesh.count] !== roll) { turn.array[mesh.count] = roll; uploadSpan(turn,mesh.count,mesh.count+1); }
   mesh.setMatrixAt(mesh.count, dummy.matrix);
   mesh.userData.slots[mesh.count] = slot;
   setBusFade(mesh.geometry,mesh.count++,alpha);
@@ -2794,7 +2797,7 @@ function drawTrailer(joint, yaw, r, style, detail, slot, alpha) {
   }
   dummy.position.set(joint.ax,.12,-joint.ay);
   dummy.rotation.set(0,joint.angle,0); dummy.updateMatrix();
-  putBody(opMesh(r.op,style,detail,joint.doors === 5 ? 2 : 1,true),slot,alpha);
+  putBody(opMesh(r.op,style,detail,joint.doors === 5 ? 2 : 1,true),slot,alpha,r.roll);
 }
 function updateBuses() {
   busFrameNo++;
@@ -2809,6 +2812,8 @@ function updateBuses() {
   const tx = controls.target.x, ty = -controls.target.z, signR = camera.position.distanceTo(controls.target) < 1200 ? 650 : 0;
   for (const a of live) {
     if (!a.pose) continue; const r = a.r, [x, y, syaw] = a.pose, sc = a.sc;
+    { const o = r.drawn, d = o ? (x-o[0])*Math.cos(syaw)+(y-o[1])*Math.sin(syaw) : 0; // the wheels roll what the bus has moved
+      r.roll = ((r.roll || 0) + (Math.abs(d) < 5 ? d : 0)/.5) % (2*Math.PI); }
     a.s.x = x; a.s.y = y; r.fx = x; r.fy = y; a.s.yaw = syaw; r.drawn = [x, y, syaw, clock]; r.drawnN = busFrameNo;
     dummy.position.set(x, 0.12, -y); dummy.rotation.set(0, syaw, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); onWay(r);
     const style = fleetStyle(r.opRef);
@@ -2823,7 +2828,7 @@ function updateBuses() {
     if (detail && distance < probeDistance) {
       probeMatrix.copy(dummy.matrix); probeDistance = distance;
     }
-    putBody(opMesh(r.op,style,detail,joint ? Math.min(3,joint.doors-1) : 0),n,a.s.alpha);
+    putBody(opMesh(r.op,style,detail,joint ? Math.min(3,joint.doors-1) : 0),n,a.s.alpha,r.roll);
     if (!detail) {
       busKit.setMatrixAt(kits, dummy.matrix);
       setBusFade(busKitGeo, kits++, a.s.alpha);
