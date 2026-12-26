@@ -1,9 +1,10 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // The trains of Israel Railways, from their own reports in the live feed. Every ride of operator 2 whose points lie along the railway is
 // a train (the feed's vehicle is the train number); one whose points do not is a replacement bus and stays with the buses. A train is
 // laid onto the mapped tracks: the likeliest chain of tracks through all its reports, on the left as Israel Railways runs, and between
 // two reports it moves along that chain by the times and speeds reported. Where the feed says nothing, nothing is drawn.
 import * as THREE from 'three';
-import { rideLevel } from './level.js?v=5';
+import { rideLevel } from './level.js?v=6';
 import { trainKit, LEN } from './trains-kit.js?v=2';
 
 const CELL = 40, REACH = 26, GAP = 270, EXT = 340, V_MAX = 48; // metres; seconds without a report after which the train is not drawn; metres of track known beyond both ends; m/s
@@ -112,7 +113,7 @@ export function createTrains(ctx) { // { J, rails, stops, world, Lit, lowq, glow
       for (const c of C) for (const m of kit.of[c.k]) { if (m.count >= m.instanceMatrix.count) continue; dummy.position.set(c.x, 0.1, -c.y); dummy.rotation.set(0, c.yaw + (c.back ? Math.PI : 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(m.count, dummy.matrix); m.userData.slots[m.count++] = n; }
       if (lights) lights(f.x + Math.cos(f.yaw) * f.hl, f.y + Math.sin(f.yaw) * f.hl, f.yaw, b.x - Math.cos(b.yaw) * b.hl, b.y - Math.sin(b.yaw) * b.hl, b.yaw); slots[n++] = { r, s }; }
     for (const c of still) for (const m of kit.of[c.k]) { if (m.count >= m.instanceMatrix.count) continue; dummy.position.set(c.x, 0.1, -c.y); dummy.rotation.set(0, c.yaw + (c.back ? Math.PI : 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(m.count, dummy.matrix); m.userData.slots[m.count++] = -1; }
-    for (const m of kit.meshes) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; } return n; }
+    for (const m of kit.meshes) { m.visible = m.count > 0; uploadInstances(m); } return n; }
   function heading(r, x, y) { const st = r.rt && r.rt.st; if (!st || st.length < 2) return null; let b = null; for (let j = 0; j + 1 < st.length; j++) { const A = ctx.stops[st[j]], B = ctx.stops[st[j + 1]], d = Math.hypot((A[0] + B[0]) / 2 - x, (A[1] + B[1]) / 2 - y); if (!b || d < b[2]) b = [B[0] - A[0], B[1] - A[1], d]; } return b; } // the way its timetable takes it past here
   // metres along the line of its stations, for "next stops" and the boards of the stations
   function chain(r, x, y) { const rt = r.rt; if (!rt || !rt.st || rt.st.length < 2) return null; let b = null; for (let j = 0; j + 1 < rt.st.length; j++) { const A = ctx.stops[rt.st[j]], B = ctx.stops[rt.st[j + 1]], dx = B[0] - A[0], dy = B[1] - A[1], q = dx * dx + dy * dy || 1, u = ((x - A[0]) * dx + (y - A[1]) * dy) / q, t = Math.max(j ? 0 : -20, Math.min(j + 2 < rt.st.length ? 1 : 20, u)), d = Math.hypot(A[0] + dx * t - x, A[1] + dy * t - y); if (!b || d < b.d) b = { d, s: rt.sd[j] + (rt.sd[j + 1] - rt.sd[j]) * t }; } return b.s; }

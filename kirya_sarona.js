@@ -3,7 +3,7 @@
 // ridges are read off the municipal aerial of 2022 and OpenStreetMap; plaster and shutter colours are typical unless
 // a note in kirya_data.js names a photograph.
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, picnic, lamp, bin, hoop, shrub, tuft, hedge, sail } from './kirya_kit.js?v=8';
+import { Bag, COL, rnd, bench, picnic, lamp, bin, hoop, shrub, tuft, hedge, sail } from './kirya_kit.js?v=12';
 import { HOUSES, SARONA as D, BSR, GINDI } from './kirya_data.js?v=8';
 const hex = (c) => (c[0] << 16) | (c[1] << 8) | c[2], box4 = (x0, y0, x1, y1) => [[x1, y1], [x0, y1], [x0, y0], [x1, y0]];
 const slats = (p) => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return A; };

@@ -1,11 +1,14 @@
 {
   "name": "tel-aviv-3d",
   "private": true,
+  "type": "module",
   "scripts": {
     "bench": "node bench/run.mjs",
     "bench:loading": "node bench/compare-loading.mjs",
     "bench:compare": "node bench/compare.mjs",
     "test": "node --test bench/*.test.mjs",
+    "build:districts": "npm run build:preview && node scripts/pack_assets.mjs && node scripts/build_neighborhoods.mjs && node scripts/build_districts.mjs",
+    "check:districts": "node scripts/build_preview.mjs --check && node scripts/pack_assets.mjs --check && node scripts/build_neighborhoods.mjs --check && node scripts/build_districts.mjs --check && node scripts/check_streets.mjs",
     "build:trees": "node scripts/build_tree_plan.mjs",
     "build:preview": "node scripts/build_preview.mjs"
   },

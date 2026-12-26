@@ -2,7 +2,7 @@
 // Platinum on their shared stone podium, the Da Vinci pair with its courtyard, the hotel under construction on Begin Road, and the Matcal
 // tower with the steel cylinder in its gate and the landing saucer. Outlines: OpenStreetMap and the municipal layer.
 import * as THREE from 'three';
-import { Bag, COL, rnd, shrub, tuft, bench, lamp, picnic, stakes } from './kirya_kit.js?v=8';
+import { Bag, COL, rnd, shrub, tuft, bench, lamp, picnic, stakes } from './kirya_kit.js?v=12';
 
 const BLUE = [0x3f6488, 0x3b5f82, 0x44698d, 0x395c7e, 0x416689, 0x3d6285], VINCI = [0x4a6a85, 0x466580, 0x50718c, 0x42617b], STEEL = [0x658da3, 0x5f869c, 0x6c94a9, 0x5a8096], TEAL = [0x93b7b7, 0x8fb3b3, 0x98bbba, 0x8bafb0], STONE = 0xc6bdb0, STONE2 = 0xb3a99b, WHITE = 0xe6e7e5;
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];

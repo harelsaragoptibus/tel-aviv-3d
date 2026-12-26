@@ -1,3 +1,5 @@
+import { landmarkArrays } from './mesh-arrays.mjs?v=1';
+import { finishBounds } from './geometry-steps.mjs?v=2';
 // Small parts kit for kirya.js: a triangle collector that works in map metres (x east, y north, z up) and the street
 // furniture photographed in the Landmark and Sarona squares, each piece drawn from simple solids.
 import * as THREE from 'three';
@@ -5,7 +7,7 @@ export const fr = (x) => x - Math.floor(x), rnd = (n) => fr(Math.sin(n * 127.1 +
 const cache = new Map(), rgb = (h) => { let c = cache.get(h); if (!c) { const k = new THREE.Color(h); cache.set(h, (c = [k.r, k.g, k.b])); } return c; };
 export class Bag { // triangles with a colour each
   constructor() { this.p = []; this.c = []; }
-  tri(a, b, c, h) { const k = rgb(h); for (const q of [a, b, c]) { this.p.push(q[0], q[2], -q[1]); this.c.push(k[0], k[1], k[2]); } }
+  tri(a, b, c, h) { const k = rgb(h); for (const q of [a, b, c]) this.p.push(q[0], q[2], -q[1]); this.c.push(k[0], k[1], k[2]); }
   quad(a, b, c, d, h) { this.tri(a, b, c, h); this.tri(a, c, d, h); }
   hexa(b, t, h, skip = '') { for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad(b[i], b[j], t[j], t[i], h); } if (!skip.includes('t')) this.quad(t[0], t[1], t[2], t[3], h); if (!skip.includes('b')) this.quad(b[3], b[2], b[1], b[0], h); }
   box(x, y, z, w, d, hh, h, yaw = 0, skip = 'b') { const c = Math.cos(yaw), s = Math.sin(yaw), P = (u, v, k) => [x + u * c - v * s, y + u * s + v * c, k], a = w / 2, b = d / 2; this.hexa([P(-a, -b, z), P(a, -b, z), P(a, b, z), P(-a, b, z)], [P(-a, -b, z + hh), P(a, -b, z + hh), P(a, b, z + hh), P(-a, b, z + hh)], h, skip); }
@@ -16,7 +18,42 @@ export class Bag { // triangles with a colour each
   prism(p, z0, z1, h, top = h) { const n = p.length; for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n]; this.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], h); } if (top !== null) this.cap(p, z1, top); }
   cap(p, z, h) { for (const t of THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(q[0], q[1])), [])) this.tri([...p[t[0]], z], [...p[t[1]], z], [...p[t[2]], z], h); }
   cyl(x, y, z0, z1, r0, r1, h, n = 8, top = h) { const P = (i, r, z) => [x + Math.cos(i / n * 6.2832) * r, y + Math.sin(i / n * 6.2832) * r, z]; for (let i = 0; i < n; i++) { this.quad(P(i, r0, z0), P(i + 1, r0, z0), P(i + 1, r1, z1), P(i, r1, z1), h); if (top !== null) this.tri([x, y, z1], P(i, r1, z1), P(i + 1, r1, z1), top); } }
-  mesh(mat, cast = true) { if (!this.p.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; m.raycast = () => {}; return m; }
+  // Keep one colour per face. Normals and vertex colours only exist
+  // while this group is visible to the camera or the shadow pass.
+  page(mat, cast, stream, sink, enabled) {
+    const p = new THREE.Float32BufferAttribute(this.p, 3);
+    const c = new Float32Array(this.c);
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', p);
+    shape.computeBoundingSphere();
+    shape.computeBoundingBox();
+    const m = new THREE.Mesh(undefined, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    m.raycast = () => {};
+    const box = shape.boundingBox.clone();
+    box.min.y -= 12;
+    box.max.y += 8;
+    function* finish({ pos, color, normal }) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+      // Reuse the exact unpadded bounds unless the station pass moves a point.
+      g.boundingBox = shape.boundingBox.clone();
+      const correction = sink(g);
+      if (correction?.next && !(yield* correction)) {
+        g.boundingSphere = shape.boundingSphere.clone();
+        return g;
+      }
+      return yield* finishBounds(g);
+    }
+    stream.add(m, box, function* () {
+      // Only adjust a copy. A worker already receives its own structured clone.
+      return yield* finish(yield* landmarkArrays({ pos:p.array.slice(), c }));
+    }, null, enabled, null, { task:'landmark', input:() => ({ pos:p.array, c }), finish });
+    return { m, sphere:shape.boundingSphere };
+  }
 }
 export const COL = { steel: 0x2b2f33, wood: 0xa8703f, wood2: 0x96603a, corten: 0x4a2622, corten2: 0x5a2f29, white: 0xe9ebec, stone: 0xcfc6b4, granite: 0x8d9094, soil: 0x4a382a, leafA: 0x4f7236, leafB: 0x688a44, leafC: 0x3d5e2e, black: 0x1d2022 };
 // ---- furniture; all take a bag for hard parts (S), one for leaves (L), a place and a yaw (the way the front looks, 0 = east)

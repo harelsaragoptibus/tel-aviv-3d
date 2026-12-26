@@ -1,10 +1,11 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // Real depth on the houses around the viewer: balconies with parapets or railings, window frames and sills, roller
 // shutter boxes, air conditioners, shop awnings, planters and drainpipes. The wall shader decides where the openings
 // are; this puts solid things exactly on them. Built per building once, drawn only near the viewer.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bayOf } from './fronts.js?v=5';
-import { laundryGeometry, lampGlow, FACT } from './entrances.js?v=10';
+import { bayOf } from './fronts.js?v=6';
+import { laundryGeometry, lampGlow, FACT } from './entrances.js?v=12';
 
 const fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n) * 43758.5453123);
 const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); return tone(g, c); };
@@ -102,9 +103,22 @@ export function createFacades(ctx) { // ctx: world, Lit, grain(mat), cells(x, y,
     for (const k in M) M[k].count = 0;
     if (show) { const L = ctx.cells(x, y, R); L.sort((p, q) => Math.hypot(p.cx - x, p.cy - y) - Math.hypot(q.cx - x, q.cy - y));
       for (const b of L) { let it = cache.get(b); if (!it) cache.set(b, (it = build(b)));
-        for (let [k, px, py, m, c] of it) { if (k === 'louvre' && (!M.louvre || Math.hypot(px - x, py - y) > 62 || M.louvre.count >= CAP.louvre)) k = 'louvreFar'; const t = M[k]; if (!t || t.count >= CAP[k] || Math.hypot(px - x, py - y) > (k === 'frame' || k === 'ac' ? R * .75 : R)) continue; t.instanceMatrix.array.set(m, t.count * 16); col.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace); t.instanceColor.array.set([col.r, col.g, col.b], t.count * 3); t.count++; } }
+        for (const item of it) {
+          let k = item[0];
+          const dx = item[1] - x, dy = item[2] - y;
+          const d2 = dx * dx + dy * dy;
+          if (k === 'louvre' && (!M.louvre || d2 > 62 * 62 || M.louvre.count >= CAP.louvre)) k = 'louvreFar';
+          const t = M[k], radius = k === 'frame' || k === 'ac' ? R * .75 : R;
+          if (!t || t.count >= CAP[k] || d2 > radius * radius) continue;
+          t.instanceMatrix.array.set(item[3], t.count * 16);
+          const c = item[4];
+          col.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace);
+          col.toArray(t.instanceColor.array, t.count * 3);
+          t.count++;
+        }
+      }
       if (cache.size > 1500) cache.clear(); }
-    for (const k in M) { M[k].instanceMatrix.needsUpdate = true; M[k].instanceColor.needsUpdate = true; }
+    for (const k in M) uploadInstances(M[k]);
   }
   return { counts: () => Object.fromEntries(Object.entries(M).map(([k, m]) => [k, m.count])), items: (b) => build(b), reset() { fx = 1e9; }, tick(x, y, show) { if (show === was && Math.hypot(x - fx, y - fy) < 14) return; fx = x; fy = y; was = show; refresh(x, y, show); } };
 }

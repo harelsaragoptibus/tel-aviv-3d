@@ -1,3 +1,4 @@
+import { uploadInstances, uploadPrefix } from './dynamic-buffers.mjs?v=1';
 // How buildings meet the street: doors, number plates, open ground floors on pillars, front yards, fences and hedges.
 // Doors stand on the wall that faces the address street (municipal address points, layer 527); yards end where the land
 // plot ends (layer 524). The wall shader draws the lobby recess itself; this file adds what stands in front of the wall.
@@ -19,20 +20,25 @@ export function doorDims(st, cu, fh) { const top = fh - 0.3;
   return { hw: Math.min(0.95, cu * 0.4), ht: Math.min(2.4, top), dp: 0.9 }; }
 
 // ---- reading: done before the walls are built, because the doors decide how the walls look
+export function readPlots(dv, np = dv.getUint32(8, true), o = 16 + dv.getUint32(0,true)*8 + dv.getUint32(4,true)*12) {
+  const plots = []; for (let i = 0; i < np; i++) { const x = dv.getInt16(o, true) / 4, y = dv.getInt16(o + 2, true) / 4, n = dv.getUint16(o + 4, true); o += 6; const p = [], t = []; for (let k = 0; k < n; k++, o += 6) { p.push([x + dv.getInt16(o, true) / 20, y + dv.getInt16(o + 2, true) / 20]); t.push(dv.getUint16(o + 4, true)); } plots.push({ i, p, t }); }
+  return plots;
+}
+
 export async function readEntrances(buf, js, list, streets) {
-  const raw = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), dv = new DataView(raw);
+  const raw = js.keys ? buf : await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), dv = new DataView(raw);
   const nf = dv.getUint32(0, true), nd = dv.getUint32(4, true), np = dv.getUint32(8, true); let o = 16, doors = 0;
   for (let i = 0; i < nf; i++, o += 8) { const b = list[dv.getUint32(o, true)]; if (!b) continue; b.facts = dv.getUint16(o + 4, true); const s = dv.getUint8(o + 6); if (s !== 255) b.style = s; b.redone = dv.getUint8(o + 7); }
   for (let i = 0; i < nd; i++, o += 12) { const b = list[dv.getUint32(o, true)]; if (!b) continue; const s = dv.getUint16(o + 10, true), k = dv.getUint8(o + 7);
     (b.doors || (b.doors = [])).push({ e: dv.getUint16(o + 4, true), c: dv.getUint8(o + 6), n: dv.getUint16(o + 8, true), k: k ? ' אבגדהוזחטיכלמנסעפצקרשת'[k] : '', st: s >= 30000 ? js.streets[s - 30000] : s ? streets[s - 1] : '' }); doors++; }
   for (const [a, h] of js.dups) if (list[a]) { list[a].dup = true; if (list[h] && !(list[a].flags & 16) && list[h].h < list[a].h * .55) { list[h].h = list[a].h; list[h].floors = list[a].floors; } if (list[h] && !list[h].name) list[h].name = list[a].name; } // an OpenStreetMap outline of a house the municipality already gives
-  const plots = []; for (let i = 0; i < np; i++) { const x = dv.getInt16(o, true) / 4, y = dv.getInt16(o + 2, true) / 4, n = dv.getUint16(o + 4, true); o += 6; const p = [], t = []; for (let k = 0; k < n; k++, o += 6) { p.push([x + dv.getInt16(o, true) / 20, y + dv.getInt16(o + 2, true) / 20]); t.push(dv.getUint16(o + 4, true)); } plots.push({ i, p, t }); }
+  const plots = readPlots(dv, np, o);
   for (const [i, L] of Object.entries(LISTED)) { const b = list[i]; if (!b) continue; b.listed = L; if (L.paint) b.paint = L.paint; if (L.style != null) b.style = L.style; if (L.floors) b.floors = L.floors; if (L.h) b.h = L.h; if (L.closed) b.flags &= ~1; if (L.open) b.flags |= 1; }
   for (const b of list) if (!b.paint && b.facts & FACT.renewed && !b.listed) b.paint = [[243, 240, 232], [236, 230, 218], [228, 224, 216]][b.i % 3];
   return { plots, doors, barriers: js.barriers, ramps: js.ramps };
 }
 // what the wall builder asks for: door cells + 1 on edge i, and the kind of wall (1 with a door, 2 part of a curve)
-export { wallDoors, curvedEdges } from './geometry.mjs?v=1';
+export { wallDoors, curvedEdges } from './geometry.mjs?v=2';
 export const isOpenGround = (b, hasShop) => b.flags % 2 === 1 && !hasShop && !b.vols && !b.lm && b.floors >= 2 && b.h > 5.2 && b.style <= 5; // pillars in the record and no registered shop on the ground floor
 
 const wallAt = (b, d) => { const P = b.arc ? b.arc.ring : b.pts, a = P[d.e], c = P[(d.e + 1) % P.length]; if (!a) return null; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, tx = (c[0] - a[0]) / L, ty = (c[1] - a[1]) / L, n = nCells(b.style, L), cu = L / n, u = Math.min(n - 1, d.c) * cu + cu / 2; return { x: a[0] + tx * u, y: a[1] + ty * u, tx, ty, nx: ty, ny: -tx, cu, L, u, a }; };
@@ -124,7 +130,7 @@ export function createEntrances(ctx) {
   const numS = sheet(16, 16, 64, 64, [.27, .27, .02], low ? 60 : 256, .5), boxS = low ? null : sheet(4, 32, 256, 48, [.66, .124, .07], 128, .9);
   const drawNum = (S, i, t) => { const x = (i % S.cols) * S.w, y = Math.floor(i / S.cols) * S.h, g = S.g; g.save(); g.beginPath(); g.rect(x, y, S.w, S.h); g.clip(); g.fillStyle = '#e9eef4'; g.fillRect(x, y, S.w, S.h); g.fillStyle = '#17468f'; g.fillRect(x + 3, y + 3, S.w - 6, S.h - 6); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.font = '700 38px Heebo, Arial, sans-serif'; const w = g.measureText(t).width; g.translate(x + S.w / 2, y + S.h / 2 + 3); g.scale(Math.min(1, 50 / w), Math.min(1, Math.max(.72, 50 / w))); g.fillText(t, 0, 0); g.restore(); };
   const drawBox = (S, i, t) => { const x = (i % S.cols) * S.w, y = Math.floor(i / S.cols) * S.h, g = S.g; g.save(); g.beginPath(); g.rect(x, y, S.w, S.h); g.clip(); g.fillStyle = '#8f8a7c'; g.fillRect(x, y, S.w, S.h); g.fillStyle = '#efe8d2'; g.fillRect(x + 4, y + 4, S.w - 8, S.h - 8); g.fillStyle = '#1d1c1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.font = '700 27px Heebo, Arial, sans-serif'; const w = g.measureText(t).width; g.translate(x + S.w / 2, y + S.h / 2 + 2); g.scale(Math.min(1, (S.w - 26) / w), 1); g.fillText(t, 0, 0); g.restore(); };
-  const showPlates = (S, L, x, y, draw) => { L = L.map((p) => [Math.hypot(p.x - x, p.y - y), p]).filter((p) => p[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, S.cap); const keep = new Set(L.map((p) => p[1].t)); for (const [t, i] of S.slot) if (!keep.has(t)) { S.slot.delete(t); S.free.push(i); } let dirty = false, n = 0; for (const [, p] of L) { let i = S.slot.get(p.t); if (i == null) { if (!S.free.length) continue; i = S.free.pop(); S.slot.set(p.t, i); draw(S, i, p.t); dirty = true; } S.at.setXY(n, i % S.cols, Math.floor(i / S.cols)); S.m.instanceMatrix.array.set(p.m, n * 16); n++; } S.m.count = n; S.m.instanceMatrix.needsUpdate = S.at.needsUpdate = true; if (dirty) S.tex.needsUpdate = true; };
+  const showPlates = (S, L, x, y, draw) => { L = L.map((p) => [Math.hypot(p.x - x, p.y - y), p]).filter((p) => p[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, S.cap); const keep = new Set(L.map((p) => p[1].t)); for (const [t, i] of S.slot) if (!keep.has(t)) { S.slot.delete(t); S.free.push(i); } let dirty = false, n = 0; for (const [, p] of L) { let i = S.slot.get(p.t); if (i == null) { if (!S.free.length) continue; i = S.free.pop(); S.slot.set(p.t, i); draw(S, i, p.t); dirty = true; } S.at.setXY(n, i % S.cols, Math.floor(i / S.cols)); S.m.instanceMatrix.array.set(p.m, n * 16); n++; } S.m.count = n; uploadInstances(S.m, S.at); if (dirty) S.tex.needsUpdate = true; };
 
   // ---- helpers for building one house or one plot
   const o = new THREE.Object3D();
@@ -187,7 +193,9 @@ export function createEntrances(ctx) {
     for (const H of [holes, []]) { let T; try { T = THREE.ShapeUtils.triangulateShape(P.map(V), H.map((h) => h.map(V))); } catch { continue; } const all = [...P, ...H.flat()]; let a = 0, want = 0; const ar = (q) => { let s = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; s += u[0] * v[1] - v[0] * u[1]; } return Math.abs(s) / 2; }; for (const t of T) a += ar(t.map((i) => all[i])); want = ar(P) - H.reduce((s, h) => s + ar(h), 0); if (Math.abs(a - want) < want * .04 + 1) return T.flat().map((i) => all[i]); } return []; }
 
   // ---- one plot: its ground, what stands on its edge, and the things people keep in a yard
-  const plots = new Map(), PC = 60, pgrid = new Map(); for (const p of ctx.data.plots) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of p.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } p.bb = [x0, y0, x1, y1]; for (let i = Math.floor(x0 / PC); i <= Math.floor(x1 / PC); i++) for (let j = Math.floor(y0 / PC); j <= Math.floor(y1 / PC); j++) { const k = i * 100003 + j; let a = pgrid.get(k); if (!a) pgrid.set(k, (a = [])); a.push(p); } }
+  const plots = new Map(), PC = 60, pgrid = new Map();
+  function indexPlots() { for (const p of ctx.data.plots) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of p.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } p.bb = [x0, y0, x1, y1]; for (let i = Math.floor(x0 / PC); i <= Math.floor(x1 / PC); i++) for (let j = Math.floor(y0 / PC); j <= Math.floor(y1 / PC); j++) { const k = i * 100003 + j; let a = pgrid.get(k); if (!a) pgrid.set(k, (a = [])); a.push(p); } }
+  }
   const ramps = new Map(); for (const [x, y] of ctx.data.ramps) { const k = Math.floor(x / 30) * 100003 + Math.floor(y / 30); let a = ramps.get(k); if (!a) ramps.set(k, (a = [])); a.push([x, y]); }
   const rampNear = (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of ramps.get((Math.floor(x / 30) + i) * 100003 + Math.floor(y / 30) + j) || []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true; return false; };
   const ownedC = new Map(); ctx.owned = (b) => { let v = ownedC.get(b); if (v === undefined) { v = (pgrid.get(Math.floor(b.cx / PC) * 100003 + Math.floor(b.cy / PC)) || []).some((p) => inPoly(b.cx, b.cy, p.p)); ownedC.set(b, v); } return v; };
@@ -238,7 +246,14 @@ export function createEntrances(ctx) {
     return H; }
 
   // ---- fences, walls and hedges that people mapped (OpenStreetMap)
-  const bars = ctx.data.barriers.map((q, i) => ({ q, i, x: q[2], y: q[3] })), barGrid = new Map(); for (const w of bars) for (let k = 2; k + 3 < w.q.length; k += 2) { const L = Math.hypot(w.q[k + 2] - w.q[k], w.q[k + 3] - w.q[k + 1]); for (let s = 0; s < L; s += 2.5) { const u = Math.min(L, s + 2.5), a = (s + u) / 2 / L, x = w.q[k] + (w.q[k + 2] - w.q[k]) * a, y = w.q[k + 1] + (w.q[k + 3] - w.q[k + 1]) * a, key = Math.floor(x / PC) * 100003 + Math.floor(y / PC); let g = barGrid.get(key); if (!g) barGrid.set(key, (g = [])); g.push([x, y, Math.atan2(w.q[k + 3] - w.q[k + 1], w.q[k + 2] - w.q[k]), u - s, w.q[0], w.q[1], w.i]); } }
+  const barGrid = new Map();
+  function indexBarriers(rows) {
+    for (const [i, q] of rows) {
+      const w = { q, i }; for (let k = 2; k + 3 < w.q.length; k += 2) { const L = Math.hypot(w.q[k + 2] - w.q[k], w.q[k + 3] - w.q[k + 1]); for (let s = 0; s < L; s += 2.5) { const u = Math.min(L, s + 2.5), a = (s + u) / 2 / L, x = w.q[k] + (w.q[k + 2] - w.q[k]) * a, y = w.q[k + 1] + (w.q[k + 3] - w.q[k + 1]) * a, key = Math.floor(x / PC) * 100003 + Math.floor(y / PC); let g = barGrid.get(key); if (!g) barGrid.set(key, (g = [])); g.push([x, y, Math.atan2(w.q[k + 3] - w.q[k + 1], w.q[k + 2] - w.q[k]), u - s, w.q[0], w.q[1], w.i]); } }
+    }
+  }
+  indexPlots();
+  indexBarriers(ctx.data.barriers.entries());
   const barDone = new Map();
   function barCell(k) { let H = barDone.get(k); if (H) return H; H = maker(); barDone.set(k, H); for (const [x, y, yaw, L, t, hgt, i] of barGrid.get(k) || []) { if (ctx.gap(x, y) < .3 || ctx.inside(x, y) || ctx.wet(x, y) || ctx.rail(x, y) < 1.9 || ctx.stop(x, y, 3)) continue; const c = lin(IRON[i % 4]); if (t === 0) { const m = Math.max(1, Math.round(L)); for (let j = 0; j < m; j++) { const s = L * ((j + .5) / m - .5); H.add('rail', x + Math.cos(yaw) * s, y + Math.sin(yaw) * s, 0, yaw, L / m, hgt || 1.5, 1, c); } } else if (t === 2) { const m = Math.max(1, Math.round(L)); for (let j = 0; j < m; j++) { const s = L * ((j + .5) / m - .5); H.add('hedge', x + Math.cos(yaw) * s, y + Math.sin(yaw) * s, 0, yaw, L / m, hgt || 1.3, .9, [.95, 1, .9]); } } else H.add('cube', x, y, 0, yaw, L, hgt || (t === 3 ? .9 : t === 4 ? .8 : 1.4), t === 4 ? .08 : .24, lin([.74, .70, .62])); } return H; }
 
@@ -252,10 +267,23 @@ export function createEntrances(ctx) {
         for (const [lx, ly, m] of H.glass) if (Math.hypot(lx - x, ly - y) < R && panes.count < panes.instanceMatrix.count) panes.instanceMatrix.array.set(m, 16 * panes.count++);
         nums.push(...H.nums); boxes.push(...H.boxes); if (H.cars) cars.push(...H.cars); }
       if (houses.size > 2500) houses.clear(); if (plots.size > 1500) plots.clear(); }
-    for (const k in M) { M[k].instanceMatrix.needsUpdate = true; M[k].instanceColor.needsUpdate = true; } lamps.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = panes.instanceMatrix.needsUpdate = true;
-    for (const k in ground) { const G = ground[k]; G.m.geometry.setDrawRange(0, G.n); G.m.geometry.attributes.position.needsUpdate = true; G.m.visible = G.n > 0; }
+    for (const k in M) uploadInstances(M[k]);
+    uploadInstances(lamps); uploadInstances(pools); uploadInstances(panes);
+    for (const k in ground) { const G = ground[k]; G.m.geometry.setDrawRange(0, G.n); uploadPrefix(G.m.geometry.attributes.position, G.n); G.m.visible = G.n > 0; }
     showPlates(numS, nums, x, y, drawNum); if (boxS) showPlates(boxS, boxes, x, y, drawBox); }
-  return { listed, house, plot, plots: ctx.data.plots, cars: () => cars, counts: () => ({ ...Object.fromEntries(Object.entries(M).map(([k, m]) => [k, m.count])), lamps: lamps.count, nums: numS.m.count, boxes: boxS ? boxS.m.count : 0, cars: cars.length, ground: Object.fromEntries(Object.entries(ground).map(([k, g]) => [k, g.n])) }), reset() { fx = 1e9; },
+  function replaceDetails(data) {
+    plots.clear();
+    houses.clear();
+    ownedC.clear();
+    barDone.clear();
+    pgrid.clear();
+    barGrid.clear();
+    ctx.data.plots = data.plots;
+    indexPlots();
+    indexBarriers(data.barriers);
+    fx = 1e9;
+  }
+  return { listed, house, plot, replaceDetails, get plots() { return ctx.data.plots; }, cars: () => cars, counts: () => ({ ...Object.fromEntries(Object.entries(M).map(([k, m]) => [k, m.count])), lamps: lamps.count, nums: numS.m.count, boxes: boxS ? boxS.m.count : 0, cars: cars.length, ground: Object.fromEntries(Object.entries(ground).map(([k, g]) => [k, g.n])) }), reset() { fx = 1e9; },
     night(v) { glowU.value = v; paneMat.emissiveIntensity = v * .55; poolMat.opacity = v * .5; pools.visible = v > .02; lampMat.emissiveIntensity = v * 2.2; numS.mat.emissiveIntensity = v * .28; if (boxS) boxS.mat.emissiveIntensity = v * .75; },
     tick(x, y, show) { if (show === was && Math.hypot(x - fx, y - fy) < 14) return; fx = x; fy = y; was = show; refresh(x, y, show); } };
 }

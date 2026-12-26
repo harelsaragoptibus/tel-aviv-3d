@@ -50,7 +50,7 @@ export async function mobileServer({ root, network, transfers, instrument, fail 
       if (path === 'favicon.ico') return res.writeHead(204).end();
       const type = types[extname(path)];
       if (req.method !== 'GET' || 'http://' + req.headers.host !== origin ||
-          !type || !/^(?:(?:preview|tex|mdl|gnd)\/)?[\w.-]+$/.test(path) && !three.has(path)) {
+          !type || !/^(?:(?:preview|tex|mdl|gnd|districts)\/)?[\w.-]+$/.test(path) && !three.has(path)) {
         res.writeHead(404).end();
         return;
       }

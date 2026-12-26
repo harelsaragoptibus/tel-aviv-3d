@@ -1,3 +1,4 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // The city's trees: one table of what is drawn for each kind, the light shapes used far away and the full models near the viewer.
 // Kinds come from the municipal tree survey (layer 628, 733 names mapped to these); see scripts/trees/.
 // Season: late December. Hackberry, tabor oak, chinaberry and plumeria stand bare or nearly so, ceiba and sissoo are thin, the rest are in leaf.
@@ -233,7 +234,7 @@ export function createPlanting({ world, leafMat, lowq, D, free, areas, paths, gr
       if (c) shrub ? HL.push([px, py, h3(x, y, 3) * 3.14, 1.25, 0.7 + 0.5 * h3(x, y, 4)]) : BL.push([px, py, 0.95 + 0.3 * h3(x, y, 3), h3(x, y, 4) < 0.75 ? tone : (tone + 1) % 4]); } }
   const HG = grid(HL), BG = grid(BL), mH = inst(hedge(), lowq ? 200 : 900), mB = [0xd9486a, 0xe8c33a, 0x8a5cc0, 0xf2efe6].map((h) => inst(flower(h), lowq ? 60 : 260, false)), mG = RG ? inst(grass(), 2600, false) : null;
   let fx = 1e9, fy = 1e9, was = null, gx = 1e9, gy = 1e9;
-  const flush = (m) => { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; };
+  const flush = (m) => { uploadInstances(m); m.visible = m.count > 0; };
   return { counts: () => ({ hedges: mH.count, beds: mB.reduce((a, m) => a + m.count, 0), grass: mG ? mG.count : 0 }),
     tick(x, y, show, close) {
       if (!(show === was && Math.hypot(x - fx, y - fy) < 9)) { fx = x; fy = y; was = show; mH.count = 0; for (const m of mB) m.count = 0;

@@ -1,3 +1,4 @@
+import { memoryRoute, sampleMemory } from './memory.mjs';
 import { trackLoading, loadingStats } from './loading.mjs';
 import { observeMap, interact } from './interaction.mjs';
 import { mobileServer } from './mobile-server.mjs';
@@ -6,23 +7,29 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { basename, resolve, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { scenes, measure, inventory, treeInventory } from './scenes.mjs';
+import { scenes as standardScenes, measure, inventory, treeInventory } from './scenes.mjs';
 import { summary } from './stats.mjs';
 
 const { values } = parseArgs({ options: {
+  fleet: { type:'boolean' },
+  memory: { type: 'boolean' },
   out: { type: 'string' }, root: { type: 'string', default: '.' },
   frames: { type: 'string', default: '120' }, mobile: { type: 'boolean', default: false },
   loading: { type: 'boolean', default: false }, fallback: { type: 'boolean', default: false },
   interaction: { type: 'boolean', default: false }, network: { type: 'boolean', default: false },
   full: { type: 'boolean', default: false }, pinch: { type: 'boolean', default: false },
   warm: { type: 'boolean', default: false }, mbps: { type: 'string' }, latency: { type: 'string' },
+  surfaces: { type:'boolean', default:false },
+  'no-districts': { type: 'boolean', default: false },
   'no-tree-plan': { type: 'boolean', default: false },
   channel: { type: 'string', default: 'chrome' },
 }});
+if (values.fleet && (values.interaction || values.loading || values.memory)) throw Error('--fleet requires the fixed scene benchmark');
+if (values.memory && (values.interaction || values.loading)) throw Error('Run --memory separately from loading and interaction');
 if (values.full && !values.loading) throw Error('--full requires --loading');
 if (values.loading && values.interaction) throw Error('Choose --loading or --interaction');
 if (values.pinch && !(values.loading && values.mobile)) throw Error('--pinch requires --mobile --loading');
-if (values.network && !(values.interaction || values.loading)) throw Error('--network requires --interaction or --loading');
+if (values.network && !(values.interaction || values.loading || values.memory)) throw Error('--network requires --interaction, --loading or --memory');
 if ((values.mbps || values.latency) && !values.network) throw Error('Use --network with --mbps or --latency');
 if (values.warm && !(values.network && values.full && values.pinch)) throw Error('--warm requires --network --full --pinch');
 const network = values.network ? { warm: values.warm, mbps: Number(values.mbps ?? 10), latencyMs: Number(values.latency ?? 50) } : null;
@@ -36,7 +43,15 @@ const root = resolve(values.root), out = resolve(values.out);
 await mkdir(resolve(out, '..'), { recursive: true });
 await mkdir(out);
 const viewport = values.mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 };
-const config = { trafficSeed: 42, scenes, frames, warmup: 36, viewport, deviceScaleFactor: 1 };
+const deviceScaleFactor = values.memory && values.mobile ? 3 : 1;
+const scenes = values.surfaces ? [
+  { name:'shore', target:[-3500,-3649], offset:[-100,90,110], time:'day' },
+  { name:'decks', target:[490,-420], offset:[80,75,92], time:'day' },
+  { name:'channel', target:[-65,-1910], offset:[125,145,130], time:'night' },
+  { name:'river', target:[1085,1220], offset:[290,380,310], time:'day' },
+] : standardScenes;
+const config = { trafficSeed: 42, scenes, frames, warmup: 36, viewport, deviceScaleFactor };
+if (values.fleet) config.fleet = true;
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const report = { revision: git('rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain', '--untracked-files=no'),
   config, results: {} };
@@ -47,11 +62,26 @@ function instrument(source) {
     if (source.split(token).length !== 2) throw Error('Missing or ambiguous benchmark hook: ' + token);
     source = source.replace(token, () => value);
   }
+  if (values.fleet) {
+    // The live feed is blocked. Exercise empty, growing, shrinking and fading
+    // batches while keeping vehicle placement relative to each scene's target.
+    const anchor = 'let n = 0, ns = 0; for (const m of opMeshes.values())';
+    replace(anchor, `
+      const cap = [32,0,5,19,2,48,12][Math.floor(busFrameNo/9)%7];
+      for (let i=0; i<cap; i++) {
+        const r = { id:4000+i, op:['דן','אגד','other'][i%3], line:String(i+1), lineRef:i+1, to:'Center' };
+        const x = controls.target.x + ((i%8)-3)*17 + (busFrameNo%90)*.025;
+        const y = -controls.target.z + (Math.floor(i/8)-1)*8;
+        live.push({ r, s:{ alpha:i%3===1 ? .5+.4*Math.sin(busFrameNo*.12) : 1 }, pose:[x,y,0], sc:1 });
+      }
+    ` + anchor);
+  }
   if (source.includes('const detailsReady = ')) {
     replace('detailsReady.catch(', 'detailsReady.then(() => { window.dataReady = performance.now(); }, () => {}); detailsReady.catch(');
   } else replace('prepareGrounds(D);', 'window.dataReady = performance.now(); prepareGrounds(D);');
   replace('loadMaterials(LOWQ, renderer).catch', 'window.materialsReady = loadMaterials(LOWQ, renderer); window.materialsReady.catch');
-  replace('renderer.setAnimationLoop(frameLoop);', `
+  const loop = 'renderer.setAnimationLoop(frameLoop);';
+  replace(source.includes('followDisplay(frameLoop)') ? 'if (LOWQ) followDisplay(frameLoop);\nelse ' + loop : loop, `
     renderer.info.autoReset = false;
     window.startup = { dataMs: window.dataReady, initMs: performance.now() };
     window.benchDraw = (fn, r) => {
@@ -96,10 +126,11 @@ function instrument(source) {
 }
 
 let server;
-const browser = await chromium.launch({ headless: true, channel: values.channel, args: ['--enable-gpu'] });
+const browser = await chromium.launch({ headless: true, channel: values.channel, args: ['--enable-gpu', ...(values.memory ? ['--enable-precise-memory-info'] : [])] });
 try {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, hasTouch: values.mobile,
+  const page = await browser.newPage({ viewport, deviceScaleFactor, isMobile: !!(values.mobile && values.memory), hasTouch: values.mobile,
     timezoneId: 'Asia/Jerusalem', locale: 'en-US', serviceWorkers: 'block' });
+  if (values.memory) await page.addInitScript(sampleMemory);
   const workers = [];
   page.on('worker', worker => workers.push(worker.url()));
   if (values.fallback) await page.addInitScript(() => { window.Worker = undefined; });
@@ -112,6 +143,7 @@ try {
   };
   page.on('pageerror', e => recordError(e.stack || e.message));
   page.on('console', msg => {
+    if (!values['no-districts'] && /^Using original (road survey|asset|entrances|neighborhood)/.test(msg.text())) recordError(msg.text());
     if (!values.fallback && msg.text().startsWith('Geometry worker unavailable')) recordError(msg.text());
     if (msg.text().startsWith('Graphics warm-up skipped')) recordError(msg.text());
     if (msg.text().startsWith('Stage')) console.log(msg.text());
@@ -135,7 +167,17 @@ try {
   const life = await readFile(join(root, 'life.js'), 'utf8');
   if (!life.includes('createTraffic({ ...X,')) throw Error('Missing traffic hook');
   const trafficScene = life.replace('createTraffic({ ...X,', 'createTraffic({ ...X, rnd: window.trafficRandom,');
-  const source = await readFile(join(root, 'app.js'), 'utf8');
+  let source = await readFile(join(root, 'app.js'), 'utf8');
+  // Instrument only the in-memory copy. Older roots already include some hooks.
+  if (!source.includes("performance.mark('map-road-districts')")) {
+    source = source.replace('const decks = layout &&', "if (layout) performance.mark('map-road-districts'); const decks = layout &&");
+  }
+  if (!source.includes("performance.mark('map-tree-plan')")) {
+    source = source.replace('if (plan && treeCount === plan.crowns.length) {', "$& performance.mark('map-tree-plan');");
+  }
+  if (source.includes('roadPages?.flush(); surfaces.flush();') && !source.includes('visitUnloadedRoads(')) {
+    source = source.replace('window.__city = {', 'window.__city = { visitUnloadedRoads(visit) { roadPages?.visitUnloaded(visit); surfaces.visitUnloaded(visit); }, ');
+  }
   if (values.interaction) await page.addInitScript(observeMap);
   let stopPinch, warming = values.warm;
   if (values.pinch) {
@@ -174,21 +216,33 @@ try {
   const capture = values.full
     ? '  drawScene(); window.capturePose(renderer, camera, controls, true, !!(life && matU.uMOn.value));'
     : '  drawScene(); window.capturePose(renderer, camera, controls, true);';
+  const measuredSource = values.full && source.includes('models.update(PH.on')
+    ? source.replace('if (modelDistance() > 650) return;', '').replace('models.update(PH.on ? Infinity : camDist)', 'models.update(0)').replace('  drawScene();', capture.replace('life && matU', 'life && models.loaded && matU'))
+    : source.replace('  drawScene();', capture);
   const app = values.interaction || values.loading
-    ? source.replace('  drawScene();', capture)
+    ? measuredSource
     : instrument(source);
   const modules = new Set(['three.module.js', 'MapControls.js', 'OrbitControls.js', 'BufferGeometryUtils.js']);
   const transfers = [];
   function instrumentFile(path, data) {
+    if (path === 'preview.js' && !data.toString().includes("performance.mark('map-navigable')")) {
+      data = data.toString().replace('await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));',
+        "$& if (active) performance.mark('map-navigable');");
+    }
+    if (values.memory && path === 'preview.js') {
+      return data.toString().replace('async function tick() {', 'async function tick() { window.sampleMemory();');
+    }
     if ((values.interaction || values.loading) && path === 'preview.js') {
       return data.toString().replace('renderer.render(scene, camera);',
         'renderer.render(scene, camera); window.capturePose(renderer, camera, controls, false);');
     }
+    if (path === 'preview.js') return data;
+    if (values['no-districts'] && path.startsWith('districts/')) return null;
     if (path === 'tree-plan.bin' && values['no-tree-plan']) return null;
     if (path === 'life.js') return trafficScene;
     if (path === 'app.js') return app;
   }
-  if (network || values.pinch) {
+  if (network || values.pinch || values.memory) {
     server = await mobileServer({ root, network, transfers, instrument: instrumentFile, fail: recordError });
     // Playwright routing disables Chrome's HTTP cache. Only intercept
     // external services here, keeping native caching for the local origin.
@@ -255,7 +309,15 @@ try {
     }));
     for (const k of Object.keys(report.startup)) report.startup[k] = +report.startup[k].toFixed(1);
     console.log(report.gpu, report.startup);
-    for (const scene of scenes) {
+    if (values.memory) {
+      if (network) report.config.network = network;
+      report.memory = await memoryRoute(page, (name, png) => writeFile(join(out, name + '.png'), png), transfers);
+      const { peakMiB, loadingPeakMiB, retainedHeapMiB, retainedBackingMiB, initial, visits } = report.memory;
+      console.log({ peakMiB, loadingPeakMiB, retainedHeapMiB, retainedBackingMiB, initialMiB: initial.geometryMiB });
+      console.table(visits.map(({ name, jumpMs, detailMs, tileBytes, geometryMiB, wallMiB, walls }) =>
+        ({ name, jumpMs, detailMs, tileBytes, geometryMiB, wallMiB, tiles: walls.length })));
+    }
+    for (const scene of values.memory ? [] : scenes) {
       const { records, png, ...stats } = await page.evaluate(measure, { scene, frames, warmup: config.warmup });
       await writeFile(join(out, scene.name + '.png'), Buffer.from(png, 'base64'));
       report.results[scene.name] = { ...stats, ...summary(records), records };
@@ -265,6 +327,10 @@ try {
     report.trees = await page.evaluate(treeInventory);
     console.log('Scene totals', report.inventory, 'trees', report.trees?.count);
     await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2));
+  }
+  if (source.includes("performance.mark('map-road-districts')")) {
+    const used = await page.evaluate(() => !!performance.getEntriesByName('map-road-districts').length);
+    if (used === values['no-districts']) throw Error('Unexpected road rendering path');
   }
   if (hasPlan) {
     const used = await page.evaluate(() => !!performance.getEntriesByName('map-tree-plan').length);

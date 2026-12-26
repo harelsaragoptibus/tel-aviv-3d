@@ -1,10 +1,12 @@
+import { fixtureTiles } from './fixture-tiles.mjs?v=1';
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // The shoreline: water with surf, wet sand, breakwaters of heaped stone, lifeguard stations, parasols, the promenade, the
 // marina and Jaffa Port. Outlines and places were read from the municipal aerial of 2022 and OpenStreetMap (see README).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { level, buildEdges, DROP } from './level.js?v=5';
-import { OWN, buildOldJaffa } from './oldjaffa.js?v=5';
-import { buildShore } from './shore.js?v=4';
+import { level, buildEdges, DROP } from './level.js?v=6';
+import { OWN, buildOldJaffa } from './oldjaffa.js?v=6';
+import { buildShore } from './shore.js?v=5';
 const fr = (v) => v - Math.floor(v), rnd = (n) => fr(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 const inP = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
 const pairs = (f, k = 10) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i] / k, f[i + 1] / k]); return o; };
@@ -146,7 +148,13 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   const place = (g, x, y, a, h = 0) => { g.rotateY(a); g.translate(x, h, -y); return g; };
   const paint = new Lit({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   const sink = (g, lv) => { const p = g.attributes.position; if (lv === undefined) { g.computeBoundingBox(); const B = g.boundingBox; if (B.min.x > 700) return g; const far = Math.max(B.max.x - B.min.x, B.max.z - B.min.z) > 16; if (far) { for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + level(p.getX(i), -p.getZ(i))); return g; } lv = level((B.min.x + B.max.x) / 2, -(B.min.z + B.max.z) / 2); } if (lv) for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + lv); return g; };
-  const solid = (list, name, shadow = true, lv) => { if (!list.length) return null; for (const g of list) sink(g, g.userData.lv === undefined ? lv : g.userData.lv); const m = new THREE.Mesh(mergeGeometries(list), paint); m.castShadow = shadow; m.receiveShadow = true; m.userData.coast = name; world.add(m); return m; };
+  const solid = (list, name, shadow = true, lv) => { if (!list.length) return null; for (const g of list) sink(g, g.userData.lv === undefined ? lv : g.userData.lv);
+    for (const geo of fixtureTiles(list, lowq)) {
+      const m = new THREE.Mesh(geo, paint);
+      m.castShadow = shadow; m.receiveShadow = true; m.userData.coast = name;
+      world.add(m);
+    }
+  };
   // many copies, split into 160 m squares; only the squares within reach are drawn
   const many = (geo, mat, list, reach, colours, shadow = true, cell = 160) => { const by = new Map(); list.forEach((q, i) => { const k = Math.floor(q[0] / cell) + '_' + Math.floor(q[1] / cell); let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(i); });
     for (const a of by.values()) { const m = new THREE.InstancedMesh(geo, mat, a.length); let sx = 0, sy = 0; a.forEach((i, k) => { const [x, y, h, yaw, s, sy2] = list[i]; o3.position.set(x, h, -y); o3.rotation.set(list[i][6] || 0, yaw, list[i][7] || 0); if (Array.isArray(s)) o3.scale.set(...s); else o3.scale.set(s, sy2 || s, s); o3.updateMatrix(); m.setMatrixAt(k, o3.matrix); if (colours) m.setColorAt(k, colours[i]); sx += x; sy += y; });
@@ -228,7 +236,7 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   let bx = 1e9, by = 1e9; const seaDir = Math.PI * 0.91;
   const layBeds = (x, y) => { const c = []; const R = lowq ? 40 : 110; for (let i = Math.floor((x - R) / 20); i <= Math.floor((x + R) / 20); i++) for (let j = Math.floor((y - R) / 20); j <= Math.floor((y + R) / 20); j++) for (const q of pgrid.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < R) c.push([d, q]); } c.sort((a, b) => a[0] - b[0]);
     let n = 0; for (const [, q] of c) for (const s of [-1, 1]) { if (n >= LN) break; const u = rnd(q[0] * 3.1 + q[1] + s); if (u < 0.12) continue; const a = seaDir + (u - .5) * 0.3, px = q[0] - Math.sin(a) * 0.62 * s, py = q[1] + Math.cos(a) * 0.62 * s; o3.position.set(px, 0, -py); o3.rotation.set(0, a, 0); o3.scale.setScalar(1); o3.updateMatrix(); beds.setMatrixAt(n, o3.matrix); beds.setColorAt(n, u > 0.82 ? cW : Math.floor((q[1] + 9000) / 260) % 2 ? cA : cB); n++; }
-    beds.count = n; beds.instanceMatrix.needsUpdate = true; beds.instanceColor.needsUpdate = true; };
+    beds.count = n; uploadInstances(beds); };
 
   await ctx.yieldBatch();
   // ---- the central promenade: grey paving with rings set in it, terraces of concrete and timber down to the sand, timber look-outs, square sun roofs

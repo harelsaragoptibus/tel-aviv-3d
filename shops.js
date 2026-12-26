@@ -1,3 +1,4 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // Real shop names over real shop fronts: the city's business licence register, street level only (shops.json), and shops
 // mapped in OpenStreetMap that the register lacks (fronts.json). fronts.js gives each name its bay. The nearest signs share one text atlas, so the city's five thousand names cost one small texture.
 import * as THREE from 'three';
@@ -23,7 +24,7 @@ export function createShops(ctx) { // { world, Lit, lowq, placed }
       const r = Math.ceil(R / C), cx = Math.floor(x / C), cy = Math.floor(y / C); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const s of cells.get((cx + i) + ',' + (cy + j)) || []) { const d = Math.hypot(s.x - x, s.y - y); if (d < R) near.push([d, s]); }
       near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, CAP); const keep = new Set(near.map((q) => q[1])); for (const [s, i] of slot) if (!keep.has(s)) { slot.delete(s); free.push(i); }
       let dirty = false; near.forEach(([, s], k) => { let i = slot.get(s); if (i == null) { i = free.pop(); slot.set(s, i); draw(s, i); dirty = true; } at.setXY(k, i % COLS, Math.floor(i / COLS)); o.position.set(s.x, s.v, -s.y); o.rotation.set(0, Math.atan2(s.nx, -s.ny), 0); o.scale.set(s.w, 0.56, 1); o.updateMatrix(); mesh.setMatrixAt(k, o.matrix); });
-      mesh.count = near.length; mesh.instanceMatrix.needsUpdate = true; at.needsUpdate = true; if (dirty) tex.needsUpdate = true;
+      mesh.count = near.length; uploadInstances(mesh, at); if (dirty) tex.needsUpdate = true;
     },
   };
 }

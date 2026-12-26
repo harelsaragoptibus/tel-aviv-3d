@@ -1,9 +1,10 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // Places with a look of their own: churches, the halls of Jaffa port, the Rabin Centre, a walled compound, and close to the
 // viewer painted roller doors (own abstract designs) and the triple arches of Ajami. Data: kinds.json (own, old, walled,
 // trees). Also the tiled hip roof laid on the real outline of a house, with an edge of its own thickness.
 import * as THREE from 'three';
 import { offsetRing } from './towers.js?v=3';
-import { bayOf } from './fronts.js?v=5';
+import { bayOf } from './fronts.js?v=6';
 
 const fr = (x) => x - Math.floor(x), hs = (i, k = 0) => fr(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; }, ccw = (p) => (area(p) < 0 ? p.slice().reverse() : p);
@@ -177,4 +178,4 @@ export function createNear(ctx, KD) { // painted doors, tags, triple arches: wit
   let fx = 1e9, fy = 1e9, was = null; const M = { paint, tri, awn, clut }, TIN = [[.62, .66, .66], [.45, .55, .62], [.66, .50, .40], [.78, .76, .70]].map((c) => new THREE.Color(...c));
   return { meshes: M, tick(x, y, show) { if (show === was && Math.hypot(x - fx, y - fy) < 12) return; fx = x; fy = y; was = show; paint.count = tri.count = awn.count = clut.count = 0; if (show) { const near = [], g = Math.floor(x / C), h = Math.floor(y / C); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const q of G.get((g + i) + '_' + (h + j)) || []) { const d = Math.hypot(q[0].cx - x, q[0].cy - y); if (d < R + 40) near.push([d, q]); } near.sort((a, b) => a[0] - b[0]);
       for (const [, q] of near) { let it = cache.get(q[0]); if (!it) cache.set(q[0], (it = build(q))); for (const [k, px, py, m, c] of it) { const t = M[k]; if (t.count >= t.instanceMatrix.count || Math.hypot(px - x, py - y) > R) continue; t.instanceMatrix.array.set(m, t.count * 16); if (k === 'paint') at.array[t.count] = c; else if (k === 'awn') t.setColorAt(t.count, TIN[c]); t.count++; } } if (cache.size > 500) cache.clear(); }
-    awn.instanceColor.needsUpdate = awn.instanceMatrix.needsUpdate = clut.instanceMatrix.needsUpdate = paint.instanceMatrix.needsUpdate = tri.instanceMatrix.needsUpdate = at.needsUpdate = true; } }; }
+    uploadInstances(awn); uploadInstances(clut); uploadInstances(paint, at); uploadInstances(tri); } }; }

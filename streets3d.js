@@ -1,3 +1,5 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
+import { StreetSolids } from './street-solids.mjs?v=4';
 // Solid things that make particular streets themselves: tram stops, station entrances, market stalls, works on Allenby,
 // fences round building sites, and (only near the viewer) tree pits, covers in the road and low planting in beds.
 import * as THREE from 'three';
@@ -9,15 +11,20 @@ const h = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + 7.3) * 4375
 export async function createStreets3d(ctx) { // { world, Lit, lowq, data, R, rcls, gap, inside, railGap, trees(x, y, r), cls(x, y), line }
   const D = ctx.data, log = {}, groups = []; const C = (c) => new THREE.Color(c);
   // a bucket of boxes, slopes and panels with their own colours, drawn as one mesh
-  class Bin { constructor(reach = 900) { this.p = []; this.n = []; this.c = []; this.g = []; this.reach = reach; }
-    tri(a, b, d, col, T = this) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; for (const q of [a, b, d]) { this.p.push(...q); this.n.push(x / l, y / l, z / l); this.c.push(col.r, col.g, col.b); } }
-    quad(a, b, c, d, col) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
-    // a box standing at map point x, y: along a, across, from z0 to z1; tl and tr lift the top on either side to make a slope
-    box(x, y, z0, z1, len, wid, a, color, slope = 0, lift = 0) { const col = color.isColor ? color : C(color), ca = Math.cos(a), sa = Math.sin(a), P = (u, v, z) => [x + ca * u - sa * v, z, -(y + sa * u + ca * v)], L = len / 2, W = wid / 2; const b = [P(-L, -W, z0), P(L, -W, z0), P(L, W, z0 + lift), P(-L, W, z0 + lift)], t = [P(-L, -W, z1), P(L, -W, z1), P(L, W, z1 + slope), P(-L, W, z1 + slope)];
-      this.quad(t[0], t[1], t[2], t[3], col); this.quad(b[0], b[1], t[1], t[0], col); this.quad(b[1], b[2], t[2], t[1], col); this.quad(b[2], b[3], t[3], t[2], col); this.quad(b[3], b[0], t[0], t[3], col); if (z0 > 0.4) this.quad(b[3], b[2], b[1], b[0], col); }
+  const faces = new Map();
+  class Bin extends StreetSolids {
+    constructor(reach = 900) { super(); this.g = []; this.reach = reach; }
     lump(x, z, y, r, col) { const P = [[x + r, z, -y], [x, z, -(y + r)], [x - r, z, -y], [x, z, -(y - r)]], T = [x, z + r * 0.95, -y]; for (let i = 0; i < 4; i++) this.tri(P[i], P[(i + 1) % 4], T, col); }
     glass(x, y, z0, z1, len, a) { const ca = Math.cos(a) * len / 2, sa = Math.sin(a) * len / 2; this.g.push([x - ca, y - sa, x + ca, y + sa, z0, z1]); }
-    done(shadow = true) { const r = []; if (this.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, solid); m.castShadow = shadow; m.receiveShadow = true; r.push(m); }
+    done(shadow = true) {
+      const r = [];
+      if (this.triangles) {
+        const m = new THREE.Mesh(this.seal(), solid);
+        m.castShadow = shadow;
+        m.receiveShadow = true;
+        faces.set(m, { source:this, enabled:true });
+        r.push(m);
+      }
       if (this.g.length) { const p = [], n = [], ix = []; for (const [x0, y0, x1, y1, a, b] of this.g) { const k = p.length / 3, l = Math.hypot(x1 - x0, y1 - y0) || 1; p.push(x0, a, -y0, x1, a, -y1, x1, b, -y1, x0, b, -y0); for (let i = 0; i < 4; i++) n.push(-(y1 - y0) / l, 0, -(x1 - x0) / l); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); g.computeBoundingSphere(); const m = new THREE.Mesh(g, glassM); r.push(m); }
       for (const m of r) { m.raycast = () => {}; m.userData.noPhoto = false; ctx.world.add(m); groups.push([m, this.reach, this.when]); } return r; } }
   const solid = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide }), glassM = new ctx.Lit({ color: 0x9fc4bd, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, ...(ctx.lowq ? {} : { roughness: 0.12 }) });
@@ -124,8 +131,29 @@ export async function createStreets3d(ctx) { // { world, Lit, lowq, data, R, rcl
     for (const r of ctx.roadsNear(x, y, R)) { const L = r.ln.L; for (let s = 9 + h(r.i) * 12; s < L - 4; s += 21 + 16 * h(r.i, s)) { const p = r.ln.at(s); if (Math.hypot(p.x - x, p.y - y) > R) continue; const v = (h(s, r.i) - 0.5) * r.w * 0.6; put(lids, p.x + p.nx * v, p.y + p.ny * v, h(s) * 6); const sd = h(s, 2) > 0.5 ? 1 : -1, e = (r.edge(s, sd) || r.w / 2 + 0.2) + 1.5 + h(s, 3) * 0.8, bx = p.x + p.nx * e * sd, by = p.y + p.ny * e * sd, k = ctx.cls(bx, by); if (k > 1 && k < 6 && !ctx.inside(bx, by) && ctx.gap(bx, by) > 0.8) put(boxes, bx, by, Math.atan2(p.dy, p.dx)); } }
     if (bush) { const G = 0.62, Rb = 26, i0 = Math.floor((x - Rb) / G), j0 = Math.floor((y - Rb) / G), N = Math.ceil(Rb * 2 / G); const cand = []; for (let i = i0; i < i0 + N; i++) for (let j = j0; j < j0 + N; j++) { const px = (i + 0.2 + 0.6 * h(i, j)) * G, py = (j + 0.2 + 0.6 * h(j, i)) * G, d = Math.hypot(px - x, py - y); if (d > Rb || h(Math.floor(px / 3.1), Math.floor(py / 2.7)) < 0.3 || ctx.cls(px, py) !== 7) continue; cand.push([d, px, py, i, j]); } cand.sort((a, b) => a[0] - b[0]);
       for (const [, px, py, i, j] of cand.slice(0, cap[2])) { if (ctx.inside(px, py) || ctx.gap(px, py) < 0.4) continue; const z = 0.35 + 0.55 * h(i, j + 3) * (0.5 + h(Math.floor(px / 4), Math.floor(py / 4))); put(bush, px, py, h(i, j) * 6.28, 0.5 + z * 0.6, z, GREEN[Math.floor(h(Math.floor(px / 3.1) + 5, Math.floor(py / 2.7)) * GREEN.length)]); } }
-    for (const m of [pits, grates, lids, boxes, bush]) if (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; } }
-  function tick(x, y, on, cam) { for (const [m, r, w] of groups) { const s = m.boundingSphere || m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere); m.visible = (!w || w()) && Math.hypot(m.position.x + s.center.x - cam.x, m.position.z + s.center.z - cam.z) - s.radius < r && cam.y < r * 1.6; }
+    for (const m of [pits, grates, lids, boxes, bush]) if (m) { uploadInstances(m); m.visible = m.count > 0; } }
+  // Sink station vertices first. Keep those final positions and the original
+  // per-face attributes, including normals computed before the adjustment.
+  function streamFaces(stream) {
+    for (const [mesh, face] of faces) {
+      const g = mesh.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      face.sphere = g.boundingSphere;
+      stream.add(mesh, g.boundingBox, () => face.source.expand(face.sphere), null, () => face.enabled, null, {
+        task:'street', input:() => face.source.input(), finish:data => face.source.finish(data, face.sphere)
+      });
+      mesh.geometry = null;
+    }
+  }
+
+  function tick(x, y, on, cam) {
+    for (const [m, r, w] of groups) {
+      const face = faces.get(m);
+      const s = face?.sphere || m.boundingSphere || m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere);
+      const visible = (!w || w()) && Math.hypot(m.position.x + s.center.x - cam.x, m.position.z + s.center.z - cam.z) - s.radius < r && cam.y < r * 1.6;
+      if (face) face.enabled = visible;
+      else m.visible = visible;
+    }
     if (!on) { if (was) for (const m of [pits, grates, lids, boxes, bush]) if (m) m.visible = false; was = false; lx = 1e9; return; } if (was && Math.hypot(x - lx, y - ly) < 5) return; was = true; lx = x; ly = y; near(x, y); }
-  return { tick, log, setTime(d, t) { fixed = d == null ? null : { d, h: t }; }, open: () => ({ ...time(), fair: fair(), carmel: market() }), reset() { lx = 1e9; }, near: () => ({ pits: pits.count, grates: grates.count, lids: lids.count, boxes: boxes.count, bush: bush ? bush.count : 0 }), pits: [pits, grates] };
+  return { tick, log, streamFaces, setTime(d, t) { fixed = d == null ? null : { d, h: t }; }, open: () => ({ ...time(), fair: fair(), carmel: market() }), reset() { lx = 1e9; }, near: () => ({ pits: pits.count, grates: grates.count, lids: lids.count, boxes: boxes.count, bush: bush ? bush.count : 0 }), pits: [pits, grates] };
 }

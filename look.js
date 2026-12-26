@@ -23,11 +23,27 @@ void mSample(float layer, vec2 uv, bool free, out vec3 detail, out vec3 nr){
 
 export async function loadMaterials(lowq, renderer) {
   const S = lowq ? 512 : 1024, bytes = S * S * 4, C = new Uint8Array(N * bytes), R = new Uint8Array(N * bytes);
-  const one = async (kind, i, out) => {
-    const im = await createImageBitmap(await (await fetch(`tex/${kind}${i}_${S}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); out.set(x.getImageData(0, 0, S, S).data, i * bytes); im.close();
-  };
-  const jobs = []; for (let i = 0; i < N; i++) jobs.push(one('c', i, C), one('n', i, R)); await Promise.all(jobs);
+  // Reuse one scratch canvas, releasing its backing store immediately.
+  // Network requests overlap but only one bitmap is decoded at a time.
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d', { willReadFrequently:true });
+  const jobs = [];
+  for (let i = 0; i < N; i++) for (const kind of ['c','n']) {
+    const body = fetch(`tex/${kind}${i}_${S}.webp`).then(r => r.blob());
+    body.catch(() => {});
+    jobs.push({ body, out:kind === 'c' ? C : R, i });
+  }
+  try {
+    for (const { body, out, i } of jobs) {
+      const im = await createImageBitmap(await body, { colorSpaceConversion:'none', premultiplyAlpha:'none' });
+      try {
+        x.clearRect(0,0,S,S);
+        x.drawImage(im,0,0);
+        out.set(x.getImageData(0,0,S,S).data, i*bytes);
+      } finally { im.close(); }
+    }
+  } finally { cv.width = cv.height = 0; }
   const tex = (d) => { const t = new THREE.DataArrayTexture(d, S, S, N); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(lowq ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
   matU.uMC.value = tex(C); matU.uMN.value = tex(R); matU.uMOn.value = 1;
 }

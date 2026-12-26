@@ -1,7 +1,9 @@
+import { encodePreview } from './encode_preview.mjs';
 // Rebuild the first, navigable level of detail from the same surveys as app.js.
 // Work in quarter metres until rendering. Gzip bytes explicitly for static hosts.
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { readPreview } from '../preview-tile.mjs';
 import { ShapeUtils, Vector2 } from 'three';
 
 const json = name => JSON.parse(readFileSync(name + '.json', 'utf8'));
@@ -58,8 +60,15 @@ for (let i = 4; i < trees.length; i += 8) {
   const x = trees.readInt16LE(i), y = trees.readInt16LE(i + 2);
   if (trees[i + 6] >= 22) tile(x, y).trees.push(x, y, trees[i + 6]);
 }
-mkdirSync('preview', { recursive: true });
+const check = process.argv.includes('--check');
+if (!check) mkdirSync('preview', { recursive: true });
 for (const [key, data] of tiles) {
-  writeFileSync('preview/' + key + '.bin', gzipSync(JSON.stringify(data), { level: 9 }));
+  const path = 'preview/' + key + '.bin';
+  if (check) {
+    const actual = readPreview(gunzipSync(readFileSync(path)));
+    if (JSON.stringify(actual) !== JSON.stringify(data)) throw Error('Rebuild ' + path);
+  } else writeFileSync(path, gzipSync(encodePreview(data), { level: 9 }));
 }
-writeFileSync('preview/index.json', JSON.stringify({ size, q: meta.q, places: meta.places, keys: [...tiles.keys()].sort() }) + '\n');
+const manifest = JSON.stringify({ size, q: meta.q, places: meta.places, keys: [...tiles.keys()].sort() }) + '\n';
+if (!check) writeFileSync('preview/index.json', manifest);
+else if (readFileSync('preview/index.json', 'utf8') !== manifest) throw Error('Rebuild preview index');

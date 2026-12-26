@@ -1,3 +1,4 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // What a building is for, and the form that goes with it: offices, workshops, garages, halls, schools, kindergartens,
 // hospitals, synagogues, hotels, malls, car parks. Data: kinds.json (use from the municipal register of business
 // premises, OpenStreetMap and the school layers; courtyards, hall roofs, solar fields and sails read off the aerial).
@@ -6,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { offsetRing } from './towers.js?v=3';
-import { buildPlaces, createNear } from './quarters.js?v=8'; // churches, port halls, painted doors
+import { buildPlaces, createNear } from './quarters.js?v=9'; // churches, port halls, painted doors
 
 const SKIN = 11, SOLID = 6, PLASTER = 9;
 import { fr, hs, clamp, pick, area, inPoly, edgeD, boxOf } from './roof-layout.mjs?v=1';
@@ -238,7 +239,7 @@ export async function createKinds(ctx, KD) { // ctx: world, Lit, grain, lowq, ch
   let fx = 1e9, fy = 1e9, was = null;
   return { stat, statics, meshes: M, reset() { fx = 1e9; }, places, painted, tick(x, y, show) { painted.tick(x, y, show); if (show === was && Math.hypot(x - fx, y - fy) < 15) return; fx = x; fy = y; was = show; for (const k in M) M[k].count = 0; if (show) { const near = []; const g = Math.floor(x / 200), h = Math.floor(y / 200); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of G.get((g + i) + '_' + (h + j)) || []) { const d = Math.hypot(b.cx - x, b.cy - y) - Math.sqrt(Math.abs(area(b.pts))) / 2; if (d < R) near.push([d, b]); } near.sort((a, b) => a[0] - b[0]);
       for (const [, b] of near) { let it = cache.get(b); if (!it) cache.set(b, (it = build(b))); for (const [k, px, py, m, c] of it) { const t = M[k]; if (t.count >= CAP || Math.hypot(px - x, py - y) > R) continue; t.instanceMatrix.array.set(m, t.count * 16); t.setColorAt(t.count, c); t.count++; } } if (cache.size > 700) cache.clear(); }
-    for (const k in M) { M[k].instanceMatrix.needsUpdate = true; if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true; } } }; }
+    for (const k in M) uploadInstances(M[k]); } }; }
 // Two walls in one plane that face the same way flicker. The higher house stands 8 cm behind the lower one there; the list was measured on the drawn city: record, a point of the wall, its direction outwards, its length
 export function setBack(L = [], low = [], tiles) {
   const lo = new Map(); for (const [i, y] of low) { if (!lo.has(i)) lo.set(i, []); lo.get(i).push(y); }

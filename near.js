@@ -1,10 +1,11 @@
+import { uploadInstances, uploadSpan } from './dynamic-buffers.mjs?v=1';
 // Detail that exists only around the viewer: full tree crowns with trunks and branches, and street-lamp posts.
 // Far away the city keeps its light stand-ins; within a short radius of the camera those are swapped for these, so
 // the cost follows what is on screen and nothing heavy is built for the whole city up front.
 import * as THREE from 'three';
-import { matU, MAT_GLSL } from './look.js?v=3';
+import { matU, MAT_GLSL } from './look.js?v=4';
 import { mergeGeometries as mergeG } from 'three/addons/utils/BufferGeometryUtils.js';
-import { leafSheet, nearModels } from './trees.js?v=5';
+import { leafSheet, nearModels } from './trees.js?v=6';
 
 // every piece carries uv: leaves and fronds point into the leaf sheet, wood is marked with a negative u
 function mergeGeometries(list) { for (const g of list) if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return mergeG(list.map((g) => (g.index ? g.toNonIndexed() : g))); }
@@ -49,7 +50,7 @@ export async function createNear(ctx) {
   const LC = 64, lgrid = new Map(); for (const l of ctx.lamps) { const k = Math.floor(l[0] / LC) * 100003 + Math.floor(l[1] / LC); let a = lgrid.get(k); if (!a) lgrid.set(k, (a = [])); a.push(l); }
   const dummy = new THREE.Object3D(), zero = new THREE.Matrix4().makeScale(0, 0, 0), tint = new THREE.Color();
   let active = new Set(), fx = 1e9, fy = 1e9, was = true;
-  const setTile = (tr, on) => { const m = tr[5]; if (!m) return; if (on) { dummy.position.set(tr[0], 0, -tr[1]); dummy.rotation.set(0, tr[9], 0); dummy.scale.set(tr[7] * tr[11], tr[8] * tr[12], tr[7] * tr[11]); dummy.updateMatrix(); m.setMatrixAt(tr[6], dummy.matrix); } else m.setMatrixAt(tr[6], zero); m.instanceMatrix.needsUpdate = true; };
+  const setTile = (tr, on) => { const m = tr[5]; if (!m) return; if (on) { dummy.position.set(tr[0], 0, -tr[1]); dummy.rotation.set(0, tr[9], 0); dummy.scale.set(tr[7] * tr[11], tr[8] * tr[12], tr[7] * tr[11]); dummy.updateMatrix(); m.setMatrixAt(tr[6], dummy.matrix); } else m.setMatrixAt(tr[6], zero); uploadSpan(m.instanceMatrix, tr[6], tr[6] + 1); };
   function refresh(x, y, show) {
     const next = new Set();
     if (show) { const c0 = Math.floor((x - R) / ctx.TCELL), c1 = Math.floor((x + R) / ctx.TCELL), d0 = Math.floor((y - R) / ctx.TCELL), d1 = Math.floor((y + R) / ctx.TCELL);
@@ -59,12 +60,12 @@ export async function createNear(ctx) {
     active = next; for (const m of meshes) m.count = 0;
     for (const tr of next) { let m = (Math.hypot(tr[0] - x, tr[1] - y) < RH ? full : mid)[tr[2]] || mid[0]; if (m.count >= m.instanceMatrix.count) m = mid[tr[2]] || mid[0]; if (m.count >= m.instanceMatrix.count) { setTile(tr, true); active.delete(tr); continue; }
       dummy.position.set(tr[0], 0, -tr[1]); dummy.rotation.set(0, tr[9], 0); dummy.scale.set(tr[7], tr[8], tr[7]); dummy.updateMatrix(); m.setMatrixAt(m.count, dummy.matrix); { const t = tr[10] || 1, d = (tr[9] % 1 - 0.5) * 0.14; tint.setRGB(t * (1 + d), t, t * (1 - d)); } m.setColorAt(m.count, tint); m.count++; }
-    for (const m of meshes) { m.visible = m.count > 0; if (!m.count) continue; for (const [a, k] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * k); a.needsUpdate = true; } } // only what is drawn is sent
+    for (const m of meshes) { m.visible = m.count > 0; uploadInstances(m); } // only what is drawn is sent
     let n = 0; const cap = postMesh.instanceMatrix.count;
     if (show) { const c0 = Math.floor((x - RL) / LC), c1 = Math.floor((x + RL) / LC), d0 = Math.floor((y - RL) / LC), d1 = Math.floor((y + RL) / LC);
       for (let i = c0; i <= c1 && n < cap; i++) for (let j = d0; j <= d1 && n < cap; j++) for (const l of lgrid.get(i * 100003 + j) || []) { if (n >= cap) break; if (Math.hypot(l[0] - x, l[1] - y) > RL) continue;
         dummy.position.set(l[0], 0, -l[1]); dummy.rotation.set(0, l[2], 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); postMesh.setMatrixAt(n++, dummy.matrix); } }
-    postMesh.count = n; postMesh.instanceMatrix.needsUpdate = true;
+    postMesh.count = n; uploadInstances(postMesh);
   }
   return {
     leafMat,

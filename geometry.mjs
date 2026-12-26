@@ -11,16 +11,24 @@ export function curvedEdges(P) { // edges that approximate a round corner: at le
   return out; }
 
 export function buildTile(buildings, THREE) {
+  const job = buildTileSteps(buildings, THREE);
+  let step;
+  do { step = job.next(); } while (!step.done);
+  return step.value;
+}
+
+export function* buildTileSteps(buildings, THREE) {
   let nv = 0, ni = 0;
   const all = [], metadata = [], spots = [];
   for (const { volumes: vols } of buildings) {
     const vs = vols.map((vol) => { let f; try { f = THREE.ShapeUtils.triangulateShape(vol.pts.map((q) => new THREE.Vector2(q[0], q[1])), []); } catch { f = []; } nv += vol.pts.length * (vol.open ? 6 : 5); ni += vol.pts.length * 6 + f.length * (vol.open ? 6 : 3); return { vol, f }; });
     all.push(vs);
+    if (all.length % 32 === 0) yield;
   }
   const pos = new Float32Array(nv * 3), wall = new Float32Array(nv * 3), info = new Uint8Array(nv * 4), tint = new Uint8Array(nv * 4), nrm = new Int8Array(nv * 4), door = new Uint8Array(nv * 4), year = new Float32Array(nv), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const starts = new Int32Array(buildings.length + 1);
   let v = 0, ii = 0;
-  buildings.forEach((b, bi) => {
+  for (const [bi,b] of buildings.entries()) {
     starts[bi] = v;
     const { seed, multi, roof } = b, rk = roof[3];
     let roofY, curved;
@@ -30,23 +38,59 @@ export function buildTile(buildings, THREE) {
       const setInfo = (k) => { info[k * 4] = b.style; info[k * 4 + 1] = seed; info[k * 4 + 2] = fl; info[k * 4 + 3] = (b.flags & (b.fr || b.arc ? 62 : 63) & 127) | (b.nohome ? 128 : 0); year[k] = b.year + (b.wear === 1 ? .5 : b.wear === 2 ? .75 : 0); tint[k * 4] = tn[0]; tint[k * 4 + 1] = tn[1]; tint[k * 4 + 2] = tn[2]; tint[k * 4 + 3] = tv; };
       let per = 0; if (vol.wrap) for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n]; per += Math.hypot(c[0] - a[0], c[1] - a[1]); }
       let run = 0; const ring = b.arc && p === b.arc.ring, wd = (p === b.pts || ring) && !vol.wrap && (b.style <= 7), cv = wd && b.style === 2 ? (curved = curvedEdges(p)) : null;
+      // Write directly into the final arrays. An overview tile can have
+      // hundreds of thousands of corners, each with the same attribute layout.
+      function vertex(q, y, u, length, height, nx, ny, nz, nw) {
+        const a = v*3, b = v*4;
+        pos[a] = q[0]; pos[a+1] = y; pos[a+2] = -q[1];
+        wall[a] = u; wall[a+1] = length; wall[a+2] = height;
+        nrm[b] = nx; nrm[b+1] = ny; nrm[b+2] = nz; nrm[b+3] = nw;
+        setInfo(v++);
+      }
+      function triangle(a,b,c) {
+        idx[ii++] = a;
+        idx[ii++] = b;
+        idx[ii++] = c;
+      }
       for (let i = 0; i < n; i++) {
         const a = p[i], c = p[(i + 1) % n], len = Math.hypot(c[0] - a[0], c[1] - a[1]), dw = b.volumes[b.front] === vol ? frontAttr(b, i, [0, 0, 0, 0]) : wd ? ring || !b.arc ? frontAttr(b, i, wallDoors(b, i, cv && cv.has(i))) : wallDoors(b, i, cv && cv.has(i), true) : null;
         const u0 = vol.wrap ? run : 0, L = vol.wrap ? per : len; run += len;
-        const hw = b.br && p === b.pts && b.br.has(i) ? y0 : h, corners = [[a, y0, u0], [c, y0, u0 + len], [pt[(i + 1) % n], hw, u0 + len], [pt[i], hw, u0]], v0 = v; // the seam to a courtyard is no wall
-        for (const [q, y, u] of corners) { pos.set([q[0], y, -q[1]], v * 3); wall.set([u, L, vol.H || h], v * 3); if (len) nrm.set([(c[1] - a[1]) / len * 127 * ccw, 0, (c[0] - a[0]) / len * 127 * ccw, 127 * ccw], v * 4); if (dw) door.set(dw, v * 4); setInfo(v); v++; }
+        const hw = b.br && p === b.pts && b.br.has(i) ? y0 : h, v0 = v;
+        const nx = len ? (c[1]-a[1])/len*127*ccw : 0;
+        const nz = len ? (c[0]-a[0])/len*127*ccw : 0;
+        const nw = len ? 127*ccw : 0;
+        vertex(a, y0, u0, L, vol.H || h, nx, 0, nz, nw);
+        vertex(c, y0, u0+len, L, vol.H || h, nx, 0, nz, nw);
+        vertex(pt[(i+1)%n], hw, u0+len, L, vol.H || h, nx, 0, nz, nw);
+        vertex(pt[i], hw, u0, L, vol.H || h, nx, 0, nz, nw);
+        if (dw) for (let k = v0; k < v; k++) door.set(dw, k*4);
         if (vol.skE) for (let k = v0; k < v; k++) { tint[k * 4] = vol.skE[i] & 255; tint[k * 4 + 1] = vol.skE[i] >> 8; }
-        const o = v - 4; idx.set([o, o + 1, o + 2, o, o + 2, o + 3], ii); ii += 6;
+        triangle(v0, v0+1, v0+2);
+        triangle(v0, v0+2, v0+3);
       }
       const r0 = v, ry = !multi && !vol.crown && b.style >= 0 && b.style <= 7 && h > 5 ? h - 0.75 : vol.ry ?? h; // the roof lies behind a parapet
       if (!vol.crown) roofY = ry;
-      for (let i = 0; i < n; i++) { pos.set([pt[i][0], ry, -pt[i][1]], v * 3); wall.set([0, -1, h], v * 3); nrm.set([0, 127, 0, 127], v * 4); setInfo(v); if (rk !== 255) { tint[v * 4] = Math.max(1, roof[0]); tint[v * 4 + 1] = roof[1]; tint[v * 4 + 2] = roof[2]; info[v * 4 + 3] |= rk === 1 ? 64 : 0; } else { tint[v * 4] = tint[v * 4 + 1] = tint[v * 4 + 2] = 0; } v++; } // the roof's own colour, measured from the aerial photograph
-      for (const tr of f) { idx.set([r0 + tr[0], r0 + tr[1], r0 + tr[2]], ii); ii += 3; }
-      if (vol.open) { const s0 = v; for (let i = 0; i < n; i++) { pos.set([p[i][0], y0, -p[i][1]], v * 3); wall.set([0, -2, h], v * 3); nrm.set([0, -127, 0, 127], v * 4); setInfo(v); tint[v * 4] = tn[0]; tint[v * 4 + 1] = tn[1]; tint[v * 4 + 2] = tn[2]; tint[v * 4 + 3] = tv; v++; } for (const tr of f) { idx.set([s0 + tr[0], s0 + tr[2], s0 + tr[1]], ii); ii += 3; } } // the ceiling over the pillars
+      for (let i = 0; i < n; i++) {
+        const offset = v*4;
+        vertex(pt[i], ry, 0, -1, h, 0, 127, 0, 127);
+        if (rk !== 255) {
+          tint[offset] = Math.max(1, roof[0]);
+          tint[offset+1] = roof[1];
+          tint[offset+2] = roof[2];
+          if (rk === 1) info[offset+3] |= 64;
+        } else tint.fill(0, offset, offset+4);
+      }
+      for (const tr of f) triangle(r0+tr[0], r0+tr[1], r0+tr[2]);
+      if (vol.open) {
+        const s0 = v;
+        for (let i = 0; i < n; i++) vertex(p[i], y0, 0, -2, h, 0, -127, 0, 127);
+        for (const tr of f) triangle(s0+tr[0], s0+tr[2], s0+tr[1]);
+      }
     }
     if (b.residential) spots.push({ b, h: roofY ?? b.h, A: b.area });
     metadata.push({ roofY, curved });
-  });
+    if (bi % 16 === 15) yield;
+  }
   starts[buildings.length] = v;
   const { heaters, rooms } = homeRoofs(spots);
   buildings.forEach((b, i) => {

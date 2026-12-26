@@ -1,3 +1,4 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // What stands on the ground floor of the shopping streets: which bay of which wall is a shop and of what trade, the rooms
 // seen through the shop windows, the covered walks of Ibn Gabirol, and the main entrances of towers, hospitals and malls.
 // Trades: municipal register of businesses by use, licence register, OpenStreetMap (fronts.json, shops.json). One byte a
@@ -11,7 +12,7 @@ export const TRADE = { R: 2, C: 3, G: 4, W: 5, H: 6, P: 7, B: 8, K: 9, L: 10, F:
 const LEFT = 16, RIGHT = 32; // the shop goes on into the bay before, the bay after
 let DATA = new Uint8Array(0);
 export const bayOf = (b, e, k) => (b.fr && b.fr[e] !== undefined ? DATA[b.fr[e] + k] : 0);
-export { frontAttr } from './geometry.mjs?v=1';
+export { frontAttr } from './geometry.mjs?v=2';
 
 // ---- the covered walks: post-war blocks whose upper floors stand on piers over the pavement
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };
@@ -207,5 +208,5 @@ export function createGates(ctx) { // ctx: world, Lit, grain, lowq, glow(mat), l
   return { count: ctx.list.length, shown: () => [cubes.count, panes.count, names.count], reset() { lx = 1e9; }, night(v) { paneMat.emissiveIntensity = v * .62; nameMat.emissiveIntensity = v * .6; },
     tick(x, y, show) { if (show === was && Math.hypot(x - lx, y - ly) < 14) return; lx = x; ly = y; was = show; cubes.count = panes.count = names.count = 0; if (show) { const near = []; for (const b of ctx.list) { const d = Math.hypot(b.gate.x - x, b.gate.y - y); if (d < R) near.push([d, b]); } near.sort((p, q) => p[0] - q[0]); const want = [];
       for (const [, b] of near) { let it = cache.get(b); if (!it) cache.set(b, (it = build(b))); for (const [m, c] of it.C) if (cubes.count < CAP) { cubes.instanceMatrix.array.set(m, cubes.count * 16); cubes.setColorAt(cubes.count++, col.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace)); } for (const m of it.Q) if (panes.count < panes.instanceMatrix.count) panes.instanceMatrix.array.set(m, panes.count++ * 16); if (it.nm && want.length < ROWS && !lowq) want.push(it.nm); }
-      const keep = new Set(want); for (const [n, i] of slots) if (!keep.has(n)) { slots.delete(n); free.push(i); } let dirty = false; want.forEach((n, k) => { let i = slots.get(n); if (i == null) { i = free.pop(); slots.set(n, i); draw(i, n); dirty = true; } at.setX(k, i); names.instanceMatrix.array.set(M(n.x[0], n.x[1], n.y, n.yaw, n.w, .5, 1), k * 16); }); names.count = want.length; at.needsUpdate = true; if (dirty) tex.needsUpdate = true; if (cache.size > 300) cache.clear(); }
-      cubes.instanceMatrix.needsUpdate = panes.instanceMatrix.needsUpdate = names.instanceMatrix.needsUpdate = true; if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true; } }; }
+      const keep = new Set(want); for (const [n, i] of slots) if (!keep.has(n)) { slots.delete(n); free.push(i); } let dirty = false; want.forEach((n, k) => { let i = slots.get(n); if (i == null) { i = free.pop(); slots.set(n, i); draw(i, n); dirty = true; } at.setX(k, i); names.instanceMatrix.array.set(M(n.x[0], n.x[1], n.y, n.yaw, n.w, .5, 1), k * 16); }); names.count = want.length; if (dirty) tex.needsUpdate = true; if (cache.size > 300) cache.clear(); }
+      uploadInstances(cubes); uploadInstances(panes); uploadInstances(names, at); } }; }

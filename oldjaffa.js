@@ -2,7 +2,7 @@
 // the stone fronts to the sea, the open-air theatre on the hill and the Wishing Bridge. The hill itself is not drawn: the
 // ground of this city is flat, so every house stands at street level.
 import * as THREE from 'three';
-import { stoneWall } from './shore.js?v=4';
+import { stoneWall } from './shore.js?v=5';
 export const OWN = { 5041: ["St Peter's Church", 16], 3042: ['The Sea Mosque', 7.4], 35023: ['Old Jaffa sea front', 14], 5623: ["St Michael's Monastery", 14], 3774: ['Old Jaffa', 5], 37963: ['Old Jaffa', 5], 5137: ['Old Jaffa', 10.8], 5655: ['Old Jaffa', 11.5], 3029: ['Old Jaffa', 11], 21068: ['Old Jaffa', 11], 5038: ['Old Jaffa', 8.5], 4934: ['Old Jaffa', 4.6], 5757: ['Old Jaffa', 4.6], 5756: ['Old Jaffa', 3.2], 34548: ['Kedumim Square', 0.2] };
 export function buildOldJaffa({ world, Lit, grain, LAYER, lowq, list, open }) {
   const P = [], C = [], SP = [], SC = [], STONE = new Set(['#c2b190', '#c5b391', '#cdbd9d', '#cfc0a2', '#c4b594', '#bdac8a', '#c6b595', '#c8b184', '#b9a884']), rnd2 = (v) => { const q = Math.sin(v * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); }, c0 = new THREE.Color(), col = new Map(), rgb = (c) => { let v = col.get(c); if (!v) { c0.set(c); col.set(c, (v = [c0.r, c0.g, c0.b])); } return v; };

@@ -12,6 +12,15 @@ export async function measure({ scene, frames, warmup }) {
   const gl = renderer.getContext();
   const raf = () => new Promise(resolve => requestAnimationFrame(resolve));
   const draw = window.benchDraw;
+  // Establish the requested neighborhood before warm-up. The separate
+  // cold-travel benchmark includes download and activation time.
+  await window.__city.localDetail?.update(...scene.target, Math.hypot(...scene.offset));
+  const { models } = window.__city;
+  if (models && Math.hypot(...scene.offset) <= 650) {
+    models.update(Math.hypot(...scene.offset));
+    await models.ready;
+    if (!models.loaded) throw Error('Missing simulation assets');
+  }
   setTod(scene.time);
   const records = [];
   let previous;
@@ -37,7 +46,7 @@ export async function measure({ scene, frames, warmup }) {
 // Run after timing. Check the city as a whole, including areas outside snapshots.
 export function inventory() {
   const counts = { busstop: 0, signal: 0, road: 0, deco: 0 };
-  window.__city.world.traverse(obj => {
+  function visit(obj) {
     const { kind, list } = obj.userData;
     if (kind === 'busstop' || kind === 'signal') {
       if (list.length !== obj.count) throw Error('Lost instance metadata for ' + kind);
@@ -52,9 +61,14 @@ export function inventory() {
     if (kind === 'road' || kind === 'deco') {
       const g = obj.geometry;
       if (kind === 'road' && !g.attributes.rid) throw Error('Missing road IDs');
-      counts[kind] += (g.index || g.attributes.position).count / 3;
+      // Pooled road buffers have unused capacity beyond the live indices.
+      counts[kind] += Math.min(g.drawRange.count, (g.index || g.attributes.position).count) / 3;
     }
-  });
+  }
+  window.__city.world.traverse(visit);
+  // After timing, regenerate evicted pages individually using the live
+  // surface generator. Count real triangles and verify road IDs there too.
+  window.__city.visitUnloadedRoads?.(visit);
   if (!Object.values(counts).every(v => v > 0)) throw Error('Incomplete city');
   return counts;
 }

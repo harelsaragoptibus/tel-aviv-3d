@@ -1,8 +1,8 @@
 // The streets and the railway of the Sarona block at eye level: HaArba'a Street with its green cycle lane, the Cinematheque and its square,
 // the wall of the Kirya along Kaplan Street, HaShalom station with its wave roofs, platforms and overhead line. Photographs of 2022 to 2026.
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, bin, bollard, lamp, picnic, hoop, shrub } from './kirya_kit.js?v=8';
-import { ccw, edges } from './kirya_towers.js?v=9';
+import { Bag, COL, rnd, bench, bin, bollard, lamp, picnic, hoop, shrub } from './kirya_kit.js?v=12';
+import { ccw, edges } from './kirya_towers.js?v=13';
 
 const D = {
   cinema: { main: 27503, wing: 26693, h: 12.8, a: [-979, -1873.2], b: [-960.5, -1879.5] },

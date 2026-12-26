@@ -1,9 +1,12 @@
+import { positionBox } from './geometry-steps.mjs?v=2';
+import { Column } from './packed-columns.mjs?v=2';
+import { BridgeTile } from './bridge-tile.mjs?v=5';
 // Roads, tracks and paths above each other: the walled channel of the Ayalon with its lanes, railway and stream, the slip roads in and out
 // of it, the viaduct over the Yarkon and Rokach, the streets that pass over, and every bridge of the city that is raised. The heights
 // live in level.js (setDecks); this file takes the affected pieces out of the flat street layers, draws them at their height, and builds
 // what holds them: walls, slabs, piers, parapets, barriers, sign gantries, overhead line, lamp masts.
 import * as THREE from 'three';
-import { setDecks, bodyLevel } from './level.js?v=5';
+import { setDecks, bodyLevel } from './level.js?v=6';
 
 const LAY = { sidewalk: 0, walk: 1, plazaWalk: 1, tramBed: 1, ballast: 1, cycle: 2, asphalt: 3, motorway: 4, kerb: 2.5, kerbK: 2.5, kerbD: 2.5, kerbFace: 2.6, /* under the asphalt, as in town: where a link road runs into the street, the street lies over its kerbs */ tact: 6, bike: 6, rail: 7, mark: 8, zebra: 8, arrow: 8, yell: 8 };
 const TUNNEL = new Set([14330, 753]); // Shtrit and Wallenberg Streets, which pass below Pinhas Rosen in a tunnel that the road data leave out
@@ -30,10 +33,14 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
   let owner = null, S0 = null; const from = new Map(); function own(strips, o) { S0 = strips; for (const k in strips) { const S = strips[k]; if (!S.own) S.own = []; while (S.own.length < S.n) S.own.push(owner); } owner = o; }
   const zOn = (w, x, y) => { let b = 1e9, z = 0; for (const id of segs(x, y)) if (ways[id >> 12] === w && hit(id, x, y, 4)) { const s = Math.abs(h.l) + h.e * 3; if (s < b) { b = s; z = h.z; } } if (b < 1e9) return z; for (let i = 0; i < w.pts.length; i++) { const d = Math.hypot(w.pts[i][0] - x, w.pts[i][1] - y); if (d < b) { b = d; z = w.z[i]; } } return z; };
   const O = [0, 0, 0], up = {};
-  async function split(strips, tick) { own(strips, null); for (const k in strips) { const S = strips[k]; if (!(k in LAY) || !S.n) { delete S.own; continue; } const P = S.pos, I = S.idx, keep = [], U = { pos: [], idx: [], n: 0, ka: S.ka && [] }, map = new Map(), ka = S.ka && S.ka.length / S.n;
+  async function split(strips, tick) { own(strips, null); for (const k in strips) { const S = strips[k]; S.seal(); if (!(k in LAY) || !S.n) { delete S.own; continue; } const P = S.pos, I = S.idx, U = { pos: new Column(Float32Array), idx: new Column(Uint32Array), n: 0, ka: S.ka && new Column(Float32Array) }, map = new Map(), ka = S.ka && S.ka.length / S.n;
       // Most of the city's triangles stay flat. Only allocate projected
       // vertices for a deck or a triangle near the channel. Adjacent faces
       // on the same deck share vertex elevations.
+      // Surviving triangles keep their original order. The write cursor
+      // never overtakes the read cursor, even when a deck is removed.
+      let kept = 0;
+      function keep(a, b, c) { I[kept++] = a; I[kept++] = b; I[kept++] = c; }
       const heights = new Map();
       let deck;
       function height(q) {
@@ -48,7 +55,7 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
         const w = o == null ? null : typeof o === 'string' ? byRail.get(+o.slice(1)) : byRoad.get(o);
         const cx = (P[a*3] + P[b*3] + P[c*3]) / 3;
         const cy = (-P[a*3+2] - P[b*3+2] - P[c*3+2]) / 3;
-        if (!w && !H.near(cx, cy)) { keep.push(a, b, c); continue; }
+        if (!w && !H.near(cx, cy)) { keep(a, b, c); continue; }
         const v = [a, b, c], X = [P[a*3], P[b*3], P[c*3]], Y = [-P[a*3+2], -P[b*3+2], -P[c*3+2]];
         let z = null;
         if (w && !w.over) {
@@ -59,8 +66,8 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
           else if (k === 'sidewalk') continue;
         }
         else if (w) { if (hole(cx, cy) || X.some((x, i) => hole(x, Y[i]))) { if (k === 'sidewalk') continue; z = [0, 0, 0]; } }
-        else { if (segs(cx, cy).some((id) => ways[id >> 12].own && hit(id, cx, cy, 0.5))) continue; H.stand(cx, cy, O); if (typeof o === 'number' && O[0] > 2 && !hole(cx, cy)) { keep.push(v[0], v[1], v[2]); continue; } /* a road of its own that passes below the deck stays down */ if (Math.abs(O[0]) > 0.03 || hole(cx, cy)) { if (hole(cx, cy) && O[0] < -0.05) continue; z = X.map((x, i) => O[0] + O[1] * (x - cx) + O[2] * (Y[i] - cy)); } }
-        if (!z) { keep.push(v[0], v[1], v[2]); continue; }
+        else { if (segs(cx, cy).some((id) => ways[id >> 12].own && hit(id, cx, cy, 0.5))) continue; H.stand(cx, cy, O); if (typeof o === 'number' && O[0] > 2 && !hole(cx, cy)) { keep(v[0], v[1], v[2]); continue; } /* a road of its own that passes below the deck stays down */ if (Math.abs(O[0]) > 0.03 || hole(cx, cy)) { if (hole(cx, cy) && O[0] < -0.05) continue; z = X.map((x, i) => O[0] + O[1] * (x - cx) + O[2] * (Y[i] - cy)); } }
+        if (!z) { keep(v[0], v[1], v[2]); continue; }
         // Reuse a vertex only on its own deck. Channel projections are
         // per triangle, so their keys occupy a separate (negative) range.
         const base = (w ? w.i : -1 - t) * S.n;
@@ -70,15 +77,27 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
           if (m === undefined) {
             m = U.n++;
             map.set(key, m);
-            U.pos.push(P[q * 3], z[i], P[q * 3 + 2]);
+            U.pos.push(P[q * 3], z[i] + 0.006 * LAY[k], P[q * 3 + 2]);
             if (ka) for (let e = 0; e < ka; e++) U.ka.push(S.ka[q * ka + e]);
           }
           U.idx.push(m);
         }
       }
-      S.idx = keep; if (U.n) up[k] = U; delete S.own; } }
+      S.idx = I.subarray(0, kept); if (U.n) {
+        up[k] = { pos:U.pos.finish(), idx:U.idx.finish(), ka:U.ka?.finish() };
+      } delete S.own; } }
   // a flat layer's material, drawn at its height: with depth, each layer a hair above the one below
-  function raise(k, make) { const U = up[k]; if (!U) return null; const g = new THREE.BufferGeometry(), y = LAY[k]; for (let i = 1; i < U.pos.length; i += 3) U.pos[i] += 0.006 * y; g.setAttribute('position', new THREE.Float32BufferAttribute(U.pos, 3)); const nn = new Float32Array(U.n * 3); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); if (U.ka) g.setAttribute('ka', new THREE.Float32BufferAttribute(U.ka, U.ka.length / U.n)); g.setIndex(new THREE.Uint32BufferAttribute(U.idx, 1)); const mat = make(); Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -y * 0.5, polygonOffsetUnits: -y * 6 }); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = y; m.userData.kind = 'deco'; m.userData.noPhoto = true; m.raycast = () => {}; return m; }
+  function raise(k, make) {
+    const y = LAY[k], mat = make();
+    Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -y * 0.5, polygonOffsetUnits: -y * 6 });
+    const m = new THREE.Mesh(undefined, mat);
+    m.receiveShadow = true;
+    m.renderOrder = y;
+    m.userData.kind = 'deco';
+    m.userData.noPhoto = true;
+    m.raycast = () => {};
+    return m;
+  }
 
   // ================= what is built
   async function build(B) { // { world, Lit, grain, LAYER, surface, SURF, lowq, roadGap, inside, streets, rcls }
@@ -87,8 +106,11 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
       solid: grain(new Lit({ vertexColors: true }), LAYER.concrete, 2.2, 0.9), metal: new Lit({ vertexColors: true, roughness: 0.5, metalness: 0.25 }), steel: new Lit({ color: 0x858c90, roughness: 0.5, metalness: 0.4 }), black: new THREE.MeshBasicMaterial({ color: 0x07080a }) };
     for (const k in M) M[k].side = THREE.DoubleSide;
     const TINT = { conc: ['solid', 0xb9b4a8], dark: ['solid', 0x8b877d], noise: ['solid', 0xa8a394], white: ['metal', 0xe4e4df], steel: ['metal', 0x858c90] }; for (const k in TINT) { const c = new THREE.Color(TINT[k][1]); TINT[k][1] = [c.r, c.g, c.b]; } // one material for all concrete, one for all metal: the shade is in the vertices
-    const bag = (m, x, y, near) => { const k = m + '|' + Math.floor(x / CELL) + '|' + Math.floor(y / CELL) + (near ? '|n' : ''); let b = bags.get(k); if (!b) bags.set(k, (b = { m, near, p: [], c: [] })); return b; };
-    const quad = (m, a, b, c, d, near) => { const t = TINT[m], g = bag(t ? t[0] : m, a[0], a[1], near), p = g.p; for (const q of [a, b, c, a, c, d]) p.push(q[0], q[2], -q[1]); if (t) for (let i = 0; i < 6; i++) g.c.push(t[1][0], t[1][1], t[1][2]); }; // points are east, north, height
+    const bag = (m, x, y, near) => { const k = m + '|' + Math.floor(x / CELL) + '|' + Math.floor(y / CELL) + (near ? '|n' : ''); let b = bags.get(k); if (!b) bags.set(k, (b = new BridgeTile(m, near))); return b; };
+    const quad = (m, a, b, c, d, near) => {
+      const t = TINT[m];
+      bag(t ? t[0] : m, a[0], a[1], near).quad(a, b, c, d, t?.[1]);
+    };
     const box = (m, a, b, w, t, z0 = 0, near) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2, P = (q, s, z) => [q[0] + nx * s, q[1] + ny * s, q[2] + z]; quad(m, P(a, 1, z0), P(b, 1, z0), P(b, 1, t), P(a, 1, t), near); quad(m, P(b, -1, z0), P(a, -1, z0), P(a, -1, t), P(b, -1, t), near); quad(m, P(a, 1, t), P(b, 1, t), P(b, -1, t), P(a, -1, t), near); quad(m, P(a, -1, z0), P(b, -1, z0), P(b, 1, z0), P(a, 1, z0), near); quad(m, P(a, -1, z0), P(a, 1, z0), P(a, 1, t), P(a, -1, t), near); quad(m, P(b, 1, z0), P(b, -1, z0), P(b, -1, t), P(b, 1, t), near); }; // a beam from a to b, its height between z0 and t above them
     const post = (m, x, y, z0, z1, r, near, n = 8) => { for (let i = 0; i < n; i++) { const a = i / n * 6.28319, b = (i + 1) / n * 6.28319, A = [x + Math.cos(a) * r, y + Math.sin(a) * r], C = [x + Math.cos(b) * r, y + Math.sin(b) * r]; quad(m, [...A, z0], [...C, z0], [...C, z1], [...A, z1], near); } };
     const nrm = (w, k) => { const a = w.d[Math.max(0, k - 1)], b = w.d[Math.min(w.d.length - 1, k)]; let x = -(a[1] + b[1]), y = a[0] + b[0]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const c = Math.max(0.6, x * -b[1] + y * b[0]); return [x / c, y / c]; };
@@ -182,13 +204,30 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
       for (let s = 1.9; s < L; s += 3.8) { box('rust', P(s, -HW + 1.6, TOPZ - 0.5), P(s, HW - 1.6, TOPZ - 0.5), 0.3, 0.32, -0.3); for (const e of [-1, 1]) box('rust', P(s, e * (HW - 1.6), TOPZ - 0.45), P(s, e * HW, TOPZ - 0.2), 0.2, 0.12, -0.12); } for (let s = L + 1; s < L + 13; s += 4.4) box(yel, P(s, -HW + 1.6, TOPZ - B1 + 0.5), P(s, HW - 1.6, TOPZ - B1 + 0.5), 0.24, 0.12, -0.12);
       for (const e of [-1, 1]) { for (const u of [0.55, 1.1]) box(yel, P(0, e * HW, TOPZ + u), P(L, e * HW, TOPZ + u), 0.05, 0.03, -0.03); for (let s = 0; s <= L; s += 2.3) { const q = P(s, e * HW, 0); post(yel, q[0], q[1], TOPZ - 0.1, TOPZ + 1.12, 0.03, true, 4); } }
       st.navon = 0; for (const s of [5, 40.5, 48]) for (const o of [-HW + 1.6, HW - 1.6]) { const q = P(s, o, 0), g = groundAt(q[0], q[1]); if (lanes(q[0], q[1], 1)) continue; st.navon++; for (const [a, b] of [[-0.6, -0.6], [0.6, -0.6], [0.6, 0.6], [-0.6, 0.6]]) post(yel, q[0] + a, q[1] + b, g - 1.7, TOPZ - B1 - 0.3, 0.11, false, 6); box('steel', P(s - 1, o, TOPZ - B1 - 0.06), P(s + 1, o, TOPZ - B1 - 0.06), 1.6, 0, -0.3); } }
-    // ---- all of it as meshes, in blocks of 480 m; small parts only near the viewer
+    // Keep distance and photo visibility independent from residency.
     await B.yieldBatch();
     let vertices = 0;
-    for (const b of bags.values()) {
-      vertices += b.p.length / 3;
+    for (const tile of bags.values()) {
+      vertices += tile.points.length / 3;
       if (vertices > 80000) { await B.yieldBatch(); vertices = 0; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); if (b.c.length) { const u = new Uint8Array(b.c.length); for (let i = 0; i < u.length; i++) u[i] = Math.round(b.c[i] * 255); g.setAttribute('color', new THREE.BufferAttribute(u, 3, true)); } g.computeVertexNormals(); const flatTop = /asphalt|ballast|soil|verge|pavers/.test(b.m); if (flatTop) { const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); } const m = new THREE.Mesh(g, M[b.m]); g.computeBoundingSphere(); m.castShadow = !flatTop && !B.lowq; m.receiveShadow = true; m.raycast = () => {}; m.userData.noPhoto = true; m.userData.bridge = b.m; if (b.near) { m.userData.reach = B.lowq ? 250 : 600; nearM.push(m); } else if (b.m === 'metal' || b.m === 'steel') { m.userData.reach = 2600; nearM.push(m); } /* rails and signs are thinner than a dot from further off */ world.add(m); }
+      tile.seal();
+      const group = new THREE.Group(), m = new THREE.Mesh(undefined, M[tile.m]);
+      m.castShadow = !tile.flat && !B.lowq;
+      m.receiveShadow = true;
+      m.raycast = () => {};
+      group.userData.noPhoto = true;
+      group.userData.bridge = tile.m;
+      group.userData.sphere = tile.sphere;
+      if (tile.near) group.userData.reach = B.lowq ? 250 : 600;
+      else if (tile.m === 'metal' || tile.m === 'steel') group.userData.reach = 2600;
+      if (group.userData.reach) nearM.push(group);
+      group.add(m);
+      world.add(group);
+      B.stream.add(m, tile.bounds, () => tile.expand(), null, null, null, {
+        task:'bridge', input:() => ({ points:tile.points, colors:tile.colors, flat:tile.flat }),
+        finish:data => tile.finish(data)
+      });
+    }
     // ---- the hole in the flat town: everything drawn flat skips it (see flatLayer in app.js)
     { const p = [], tri = (a, b, c) => { for (const q of [a, b, c]) p.push(q[0], 0, -q[1]); }; for (const q of floor) for (let i = 0; i + 1 < q.n; i++) { if (Math.min(q.f[i], q.f[i + 1]) > -0.02) continue; const V = (k, g) => [q.x[k] + q.nx[k] * q.b[k][g], q.y[k] + q.ny[k] * q.b[k][g]]; tri(V(i, 0), V(i, 7), V(i + 1, 7)); tri(V(i, 0), V(i + 1, 7), V(i + 1, 0)); }
       for (const w of ways) if (!w.over) { const N = w.pts.map((_, k) => nrm(w, k)); for (let k = 0; k + 1 < w.pts.length; k++) { if (Math.min(w.z[k], w.z[k + 1]) > -0.02) continue; const V = (i, s) => [w.pts[i][0] + N[i][0] * s * w.hw, w.pts[i][1] + N[i][1] * s * w.hw]; tri(V(k, 1), V(k, -1), V(k + 1, -1)); tri(V(k, 1), V(k + 1, -1), V(k + 1, 1)); } }
@@ -236,12 +275,37 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
         await tick();
         start = performance.now();
       }
-      if (!m.isMesh || m.isInstancedMesh || m.material.depthTest === false || m.userData.bridge || m.userData.kind === 'building' || m.userData.kind === 'deco' || m.userData.kind === 'area') continue; const p = m.geometry.attributes.position; if (!p) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; if (b.max.x < -900 || b.min.x > 1300 || -b.min.z < -3850 || -b.max.z > 1850 || m.position.lengthSq() > 0.01) continue; let hit2 = false;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = -p.getZ(i), z = p.getY(i); let d = 0; if (x > 380 && x < 640 && y > -560 && y < -240) d = -6.5; else if (x > -870 && x < -780 && y > -3830 && y < -3600) d = -6.5; else if (x > 990 && x < 1110 && y > 1700 && y < 1870) { const f = floorAt(x, y, 3); d = f ? f.z : 5; } else if (x > -150 && x < 110 && y > -2360 && y < -1235) { if (z > 6.8 && x > -96 && x < -38 && y > -1552 && y < -1488) d = -6.5 * Math.max(0, Math.min(1, (x + 88.6) / 45)); else { const f = floorAt(x, y); if (f && f.z < -0.3) d = f.z; } } if (d) { p.setY(i, z + d); hit2 = true; n++; } } if (hit2) { p.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); } } return n; }
+      if (!m.isMesh || m.isInstancedMesh || m.material.depthTest === false || m.userData.bridge || m.userData.kind === 'building' || m.userData.kind === 'deco' || m.userData.kind === 'area') continue;
+      if (m.position.lengthSq() <= 0.01) n += sinkGeometry(m.geometry);
+    }
+    return n;
+  }
+  function sinkGeometry(geometry) {
+    const job = sinkSteps(geometry);
+    let step;
+    do { step = job.next(); } while (!step.done);
+    if (step.value) geometry.computeBoundingSphere();
+    return step.value;
+  }
+  function* sinkSteps(geometry) {
+    let n = 0;
+    const p = geometry.attributes.position;
+    if (!p) return 0;
+    if (!geometry.boundingBox) geometry.boundingBox = yield* positionBox(p.array);
+    const { min, max } = geometry.boundingBox;
+    const overlaps = (x0, x1, y0, y1) => max.x > x0 && min.x < x1 && -min.z > y0 && -max.z < y1;
+    if (-max.z > 1850 || !(overlaps(380,640,-560,-240) || overlaps(-870,-780,-3830,-3600)
+        || overlaps(990,1110,1700,1870) || overlaps(-150,110,-2360,-1235))) return 0;
+    let hit2 = false;
+      for (let i = 0; i < p.count; i++) {
+        if (i && i % 1024 === 0) yield;
+        const x = p.getX(i), y = -p.getZ(i), z = p.getY(i); let d = 0; if (x > 380 && x < 640 && y > -560 && y < -240) d = -6.5; else if (x > -870 && x < -780 && y > -3830 && y < -3600) d = -6.5; else if (x > 990 && x < 1110 && y > 1700 && y < 1870) { const f = floorAt(x, y, 3); d = f ? f.z : 5; } else if (x > -150 && x < 110 && y > -2360 && y < -1235) { if (z > 6.8 && x > -96 && x < -38 && y > -1552 && y < -1488) d = -6.5 * Math.max(0, Math.min(1, (x + 88.6) / 45)); else { const f = floorAt(x, y); if (f && f.z < -0.3) d = f.z; } } if (d) { p.setY(i, z + d); hit2 = true; n++; } } if (hit2) { p.needsUpdate = true; geometry.boundingBox = yield* positionBox(p.array); }
+    return n;
+  }
   const A3 = [0, 0, 0], above = (x, y) => { if (!H.near(x, y)) return false; const z = H.stand(x, y, A3)[0]; return z - groundAt(x, y) > 2; };
   // how far the ends of something on wheels stand above or below the deck under them (it is drawn as a straight body on the slope at its middle)
   const Q0 = [0, 0, 0], Q1 = [0, 0, 0], offDeck = (x, y, yaw, half, at = [-half, -half / 2, 0, half / 2, half]) => { if (!H.near(x, y)) return 0; const c = Math.cos(yaw), s = Math.sin(yaw); bodyLevel(x, y, yaw, half, Q0); let m = 0; for (const f of at) { const px = x + c * f, py = y + s * f; if (!H.near(px, py)) continue; const body = Q0[0] + (Q0[1] * c + Q0[2] * s) * f, on = H.surface(px, py, c, s, body); if (on === null) continue; const d = on - body; if (Math.abs(d) > Math.abs(m)) m = d; } return m; };
-  return { tube: byRoad.has(14330) && byRoad.has(753) ? TUBE : [], offDeck, H, above, own, split, raise, up, build, masts, sink, hidden, hole, over: ways.filter((w) => w.over).length,
+  return { tube: byRoad.has(14330) && byRoad.has(753) ? TUBE : [], offDeck, H, above, own, split, raise, up, build, masts, sink, sinkGeometry, sinkSteps, hidden, hole, over: ways.filter((w) => w.over).length,
     lane: (x, y) => { if (!H.near(x, y)) return false; const f = floorAt(x, y); if (f && Math.abs(f.z) > 0.05) { for (const id of segs(x, y)) if (ways[id >> 12].str && hit(id, x, y, 0)) return false; return true; } for (const id of segs(x, y)) { const w = ways[id >> 12]; if (!w.str && hit(id, x, y, 0.3) && (Math.abs(h.z) > 0.05 || w.over)) return true; } return false; }, // ground of the motorway or a slip road: nothing of the town stands there
-    tick(cam, on) { if (holeM) holeM.visible = on; for (const m of nearM) { const b = m.geometry.boundingSphere; m.visible = on && cam.distanceTo(b.center) - b.radius < m.userData.reach; } } };
+    tick(cam, on) { if (holeM) holeM.visible = on; for (const m of nearM) { const b = m.userData.sphere || m.geometry.boundingSphere; m.visible = on && cam.distanceTo(b.center) - b.radius < m.userData.reach; } } };
 }

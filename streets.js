@@ -3,7 +3,7 @@ import { kerbClearance } from './clearance.mjs?v=1';
 // the ground of every pavement, yard and park by what it is made of, and the paint on the road.
 // Everything flat is drawn on top of or beside the roads of app.js; no road moves.
 import * as THREE from 'three';
-import { LAYER, matU, MAT_GLSL } from './look.js?v=3';
+import { LAYER, matU, MAT_GLSL } from './look.js?v=4';
 
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 const WIN = 8; // metres of street per kerb reading
@@ -25,7 +25,7 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   const parkOff = (r, s, sd) => { const k = K.get(r.i); if (!k) return undefined; const w = Math.max(0, Math.min(k.m - 1, Math.floor(s / WIN))); return ((k.p[w] >> (sd > 0 ? 0 : 4)) & 15) === 2 ? kerbOff(r, s, sd) : null; }; // the same, but only where cars were seen standing
   const kerbMax = (r, sd, s) => { const k = K.get(r.i); if (!k) return r.w / 2 + 0.45; let m = 0, n = 0; const a = sd > 0 ? k.l : k.r; for (const d of [-16, -8, 0, 8, 16]) { const v = a[Math.max(0, Math.min(k.m - 1, Math.floor((s + d) / WIN)))]; if (v !== 255) { m = Math.max(m, v * (1 - Math.abs(d) / 40)); n++; } } return r.w / 2 + (n ? m / 20 : 0.45); }; // the line a walker keeps to: outside the kerb here and just ahead
   const strip4 = (T, a, b, o0, o1, sd, rid) => { const n = T.n; for (const [q, u] of [[a, o0], [a, o1], [b, o0], [b, o1]]) { const o = u[q === a ? 0 : 1]; T.pos.push(q.x + q.nx * o * sd, 0, -(q.y + q.ny * o * sd)); if (rid != null) T.rid.push(rid); } T.idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); T.n += 4; };
-  function road(r) { // the piece of street between the drawn carriageway and the real kerb, and the kerb itself
+  function road(r, S = ctx.strips) { // the piece of street between the drawn carriageway and the real kerb, and the kerb itself
     const k = K.get(r.i); if (!k) return false; const L = line(r), hw = r.w / 2;
     for (const sd of [1, -1]) { const a = sd > 0 ? k.l : k.r, cut = [0]; for (const q of L.s) if (q > 0 && q < L.L) cut.push(q);
       for (let w = 1; w < k.m; w++) if (a[w] !== a[w - 1] || ((k.p[w] >> (sd > 0 ? 0 : 4)) & 15) !== ((k.p[w - 1] >> (sd > 0 ? 0 : 4)) & 15)) { const e = w * WIN; if (a[w] !== 255 && a[w - 1] !== 255 && a[w] !== a[w - 1]) cut.push(e - 0.7, e + 0.7); else cut.push(e); } const gp = gapsOf(r, sd); for (const [p, q] of gp) cut.push(Math.min(p, L.L), Math.min(q, L.L)); cut.push(L.L); cut.sort((p, q) => p - q);
@@ -97,15 +97,32 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   function bikeways() { const T = S.bike; for (const [, w4, f, z] of ctx.ways.bike) { const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i] / 4, f[i + 1] / 4]); const L = p.length > 1 ? line({ pts: p }) : null; if (!L) continue; const hw = w4 / 8, cut = [0]; for (const q of L.s) if (q > 0 && q < L.L) cut.push(q); for (let k = 1; k < z.length; k++) if (z[k] !== z[k - 1] && k * 16 < L.L) cut.push(k * 16); cut.push(L.L); cut.sort((a, b) => a - b);
       for (let i = 1; i < cut.length; i++) { const a = cut[i - 1], b = cut[i]; if (b - a < 0.05) continue; const ty = 'agrp'.indexOf(z[Math.min(z.length - 1, Math.floor((a + b) / 32))]); if (ty < 0) continue; const A = L.at(a + 1e-3), B = L.at(b - 1e-3); strip4(T, A, B, [-hw, -hw], [hw, hw], 1); T.ka.push(a, -hw, ty, hw, a, hw, ty, hw, b, -hw, ty, hw, b, hw, ty, hw); } } }
   // ---- meshes of the painted kerbs and the paint
-  const remake = {}; function painted(T, n, color, kind, y, key, pars, body) { if (!T.n) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T.pos, 3)); const nn = new Float32Array(T.n * 3); for (let i = 1; i < nn.length; i += 3) nn[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('ka', new THREE.Float32BufferAttribute(T.ka, n)); g.setIndex(new THREE.Uint32BufferAttribute(T.idx, 1));
+  let kerbMaterial;
+  const remake = {};
+  async function painted(T, n, color, kind, y, key, body) {
+    if (!T.n && key !== 'kerbK') return;
     const make = remake[key] = () => { const m = ctx.surface(new ctx.Lit({ color, side: THREE.DoubleSide }), kind), f = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { f(sh, r); sh.vertexShader = `attribute vec${n} ka; varying vec${n} vKa;\n` + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKa = ka;'); sh.fragmentShader = `varying vec${n} vKa;\n` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + body); }; m.customProgramCacheKey = () => key; return m; };
-    const o = new THREE.Mesh(g, make()); o.receiveShadow = true; o.userData.kind = 'deco'; ctx.flatLayer(o, y); ctx.world.add(o); }
-  function finish() {
-    painted(S.kerbK, 2, 0xb4b1a9, 9, 0.121, 'kerbK', '', `{ float ty = floor(vKa.y + 0.5), aa = fwidth(vKa.x) + 1e-4, q = abs(fract(vKa.x * 0.5) * 2.0 - 1.0) - 0.5, b = clamp(0.5 + q / aa, 0.0, 1.0), far = smoothstep(0.35, 1.2, aa); b = mix(b, 0.5, far);
+    const mat = make();
+    if (key === 'kerbK') kerbMaterial = mat;
+    if (!T.n) return;
+    const o = new THREE.Mesh(undefined, mat);
+    o.receiveShadow = true;
+    o.userData.kind = 'deco';
+    await ctx.surfaces.street(o, {
+      pos: new Float32Array(T.pos), ka: new Float32Array(T.ka), idx: T.idx.slice(),
+    }, y, ctx.yieldBatch);
+  }
+  async function finish() {
+    // The intersection lookup is only used to paint arrows during startup.
+    node.clear();
+    // Desktop still needs each crossing to lower the 3D curb there.
+    if (ctx.lowq) crossed.length = 0;
+    seen.clear();
+    await painted(S.kerbK, 2, 0xb4b1a9, 9, 0.121, 'kerbK', `{ float ty = floor(vKa.y + 0.5), aa = fwidth(vKa.x) + 1e-4, q = abs(fract(vKa.x * 0.5) * 2.0 - 1.0) - 0.5, b = clamp(0.5 + q / aa, 0.0, 1.0), far = smoothstep(0.35, 1.2, aa); b = mix(b, 0.5, far);
           vec3 w = vec3(0.60, 0.60, 0.57), c = ty < 1.5 ? vec3(0.42, 0.045, 0.035) : ty < 2.5 ? vec3(0.04, 0.16, 0.42) : vec3(0.42, 0.045, 0.035); if (ty > 3.5) c = vec3(0.035); else if (ty > 2.5) w = vec3(0.62, 0.42, 0.04);
           float wear = smoothstep(0.42, 0.75, sN(vSW.xz * 5.0) * 0.6 + sN(vSW.xz * 21.0) * 0.4); if (ty > 0.5) diffuseColor.rgb = mix(mix(w, c, b), diffuseColor.rgb, wear * 0.55);
           float j = abs(fract(vKa.x) - 0.5) * 2.0; diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(1.0 - 0.03 - aa * 2.0, 1.0, j) * (1.0 - smoothstep(0.05, 0.3, aa)); }`);
-    painted(S.bike, 4, 0x5a5a5e, 6, 0.132, 'bikeK', '', `{ float ty = floor(vKa.z + 0.5), aa = fwidth(vKa.y) + 1e-4, ab = fwidth(vKa.x) + 1e-4;
+    await painted(S.bike, 4, 0x5a5a5e, 6, 0.132, 'bikeK', `{ float ty = floor(vKa.z + 0.5), aa = fwidth(vKa.y) + 1e-4, ab = fwidth(vKa.x) + 1e-4;
           if (ty == 1.0) diffuseColor.rgb = vec3(0.05, 0.172, 0.098); else if (ty == 2.0) diffuseColor.rgb = vec3(0.30, 0.10, 0.07); else if (ty == 3.0) diffuseColor.rgb = vec3(0.24, 0.235, 0.225);
           float worn = sN(vSW.xz * 1.7) * 0.5 + sN(vSW.xz * 0.3) * 0.5; diffuseColor.rgb *= 0.88 + 0.26 * worn;
           float e = vKa.w - abs(vKa.y), li = clamp((0.055 - abs(e - 0.10)) / aa + 0.5, 0.0, 1.0) * min(1.0, 0.11 / aa), da = ty == 1.0 ? clamp((0.5 - abs(fract(vKa.x * 0.5) * 2.0 - 1.0)) / ab + 0.5, 0.0, 1.0) : 1.0; da = mix(da, 0.5, smoothstep(0.4, 1.2, ab)); if (ty == 1.0 && ab > 1.2) da = 0.5;
@@ -115,7 +132,7 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
   const PRO = [[0, 0], [0.012, 0.105], [0.035, 0.12], [0.2, 0.12], [0.62, 0]], NP = PRO.length, KMAX = 9000; let kerb3 = null, kx = 1e9, ky = 1e9;
   const drops = new Map(); // street -> where along it people cross
   function kerbs3(x, y, on) { if (ctx.lowq || !remake.kerbK || !ctx.gap) return; if (!on) { if (kerb3) kerb3.visible = false; kx = 1e9; return; } if (Math.hypot(x - kx, y - ky) < 14) return; kx = x; ky = y; const RAD = 95;
-    if (!kerb3) { const g = new THREE.BufferGeometry(), at = (n) => new THREE.BufferAttribute(new Float32Array(KMAX * NP * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('ka', at(2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(KMAX * (NP - 1) * 6), 1).setUsage(THREE.DynamicDrawUsage)); kerb3 = new THREE.Mesh(g, remake.kerbK()); kerb3.frustumCulled = false; kerb3.receiveShadow = true; kerb3.raycast = () => {}; kerb3.userData.kind = 'deco'; kerb3.userData.noPhoto = true; ctx.world.add(kerb3); for (const { q, wd } of crossed) { let a = drops.get(q.r.i); if (!a) drops.set(q.r.i, (a = [])); a.push([q.s, (wd || 3) / 2 + 0.3]); } }
+    if (!kerb3) { const g = new THREE.BufferGeometry(), at = (n) => new THREE.BufferAttribute(new Float32Array(KMAX * NP * n), n).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', at(3)); g.setAttribute('normal', at(3)); g.setAttribute('ka', at(2)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(KMAX * (NP - 1) * 6), 1).setUsage(THREE.DynamicDrawUsage)); kerb3 = new THREE.Mesh(g, remake.kerbK()); kerb3.frustumCulled = false; kerb3.receiveShadow = true; kerb3.raycast = () => {}; kerb3.userData.kind = 'deco'; kerb3.userData.noPhoto = true; ctx.world.add(kerb3); for (const { q, wd } of crossed) { let a = drops.get(q.r.i); if (!a) drops.set(q.r.i, (a = [])); a.push([q.s, (wd || 3) / 2 + 0.3]); } crossed.length = 0; }
     const G = kerb3.geometry, P = G.attributes.position.array, N = G.attributes.normal.array, A = G.attributes.ka.array, I = G.index.array; let n = 0, m = 0;
     const near = new Set(); for (let i = Math.floor((x - RAD) / C); i <= Math.floor((x + RAD) / C); i++) for (let j = Math.floor((y - RAD) / C); j <= Math.floor((y + RAD) / C); j++) for (const r of cells.get(i * 100003 + j) || []) near.add(r);
     for (const r of near) { if (r.flags & 4) continue; const L = line(r), k = K.get(r.i), D = drops.get(r.i) || []; for (const sd of [1, -1]) { let prev = -1, up0 = 0; const st = [0], gp = gapsOf(r, sd); for (const [p, q] of gp) st.push(p, q); for (let s = 2; s < L.L; s += 2) st.push(s); for (const q of L.s) if (q > 0 && q < L.L) st.push(q); for (const [s, h] of D) st.push(s - h - 0.8, s - h, s + h, s + h + 0.8); st.push(L.L); st.sort((a, b) => a - b); let last = -1;
@@ -157,8 +174,9 @@ export async function createStreets(ctx) { // { kerbs, tiles, ways, names, R, rc
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(sNr.z, 0.45, 1.0);'); }; m.customProgramCacheKey = () => 'gndtile'; return m; }
   const plane = new THREE.PlaneGeometry(TS, TS); plane.rotateX(-Math.PI / 2);
   async function load(k, i, j) { const t = { m: null, used: 0 }; tiles.set(k, t); try { const im = await createImageBitmap(await (await fetch(`gnd/${i}_${j}.webp${ctx.v || ''}`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), H = TS + TS / 8, cv = document.createElement('canvas'); cv.width = TS; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); im.close(); const d = x.getImageData(0, 0, TS, H).data, c = new Uint8Array(TS * TS), a = new Uint8Array(TS * TS / 64), A = TS / 8;
+      cv.width = cv.height = 0; // Release the decoded tile canvas before the next request.
       for (let q = 0; q < c.length; q++) c[q] = Math.round(d[q * 4] / 20); for (let y = 0; y < A; y++) for (let u = 0; u < A; u++) a[y * A + u] = Math.round(d[((TS + y) * TS + u) * 4] / 4);
       const tx = (b, n) => { const t = new THREE.DataTexture(b, n, n, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t; }; const o = new THREE.Mesh(plane, groundMat(tx(c, TS), tx(a, A), i * TS, (j + 1) * TS)); o.position.set((i + 0.5) * TS, 0, -(j + 0.5) * TS); o.receiveShadow = true; o.userData.kind = 'area'; o.userData.noPhoto = true; o.raycast = () => {}; ctx.flatLayer(o, 0.085); o.userData.cls = c; ctx.world.add(o); t.m = o; live++; } catch (e) { console.warn('ground tile', k, e); } }
   function tick(x, y, dist) { kerbs3(x, y, dist < 260); const R = ctx.lowq ? 500 : Math.min(3200, 900 + dist * 1.2); let job = null, jd = 1e9; const on = !ctx.lowq || dist < 900; for (const k of idx) { const [i, j] = k.split('_').map(Number), dx = Math.max(0, Math.abs(x - (i + 0.5) * TS) - TS / 2), dy = Math.max(0, Math.abs(y - (j + 0.5) * TS) - TS / 2), d = Math.hypot(dx, dy), t = tiles.get(k); if (t && t.m) t.m.visible = on && d < R * 1.2; else if (!t && on && d < R && d < jd) { jd = d; job = [k, i, j]; } } if (job) load(...job); }
-  return { K, hide, bikes, zebras, bikeways, busLanes, boulevards, mids, kerb3: () => kerb3, gap(g, f) { ctx.gap = g; ctx.flat = f; }, lots, yards, arcade, roadsNear, road, has: (i) => K.has(i), kerbOff, parkOff, kerbMax, clear, line, onStreet, crossing, signals, finish, tick, tiles, count: () => ({ streets: K.size, tiles: live }), covers: (x, y) => idx.has(Math.floor(x / TS) + '_' + Math.floor(y / TS)), at(x, y) { const i = Math.floor(x / TS), j = Math.floor(y / TS), t = tiles.get(i + '_' + j); return t && t.m ? t.m.userData.cls[(TS - 1 - Math.floor(y - j * TS)) * TS + Math.floor(x - i * TS)] : 0; } };
+  return { get kerbMaterial() { return kerbMaterial; }, K, hide, bikes, zebras, bikeways, busLanes, boulevards, mids, kerb3: () => kerb3, gap(g, f) { ctx.gap = g; ctx.flat = f; }, lots, yards, arcade, roadsNear, road, has: (i) => K.has(i), kerbOff, parkOff, kerbMax, clear, line, onStreet, crossing, signals, finish, tick, tiles, count: () => ({ streets: K.size, tiles: live }), covers: (x, y) => idx.has(Math.floor(x / TS) + '_' + Math.floor(y / TS)), at(x, y) { const i = Math.floor(x / TS), j = Math.floor(y / TS), t = tiles.get(i + '_' + j); return t && t.m ? t.m.userData.cls[(TS - 1 - Math.floor(y - j * TS)) * TS + Math.floor(x - i * TS)] : 0; } };
 }

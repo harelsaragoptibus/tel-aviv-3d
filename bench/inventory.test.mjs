@@ -9,7 +9,7 @@ test('inventory checks picking data per batch and totals across batches', t => {
     return { count: 1, instanceMatrix: { array }, userData: { kind, list: [{ x: i, y: 1 }] } };
   });
   for (const kind of ['road', 'deco']) {
-    objects.push({ userData: { kind }, geometry: { attributes: { rid: {} }, index: { count: 12 } } });
+    objects.push({ userData: { kind }, geometry: { attributes: { rid: {} }, index: { count: 24 }, drawRange: { start: 0, count: 12 } } });
   }
   globalThis.window = { __city: { world: { traverse: visit => objects.forEach(visit) } } };
   t.after(() => { delete globalThis.window; });

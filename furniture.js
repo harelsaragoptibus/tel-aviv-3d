@@ -1,10 +1,11 @@
+import { uploadInstances } from './dynamic-buffers.mjs?v=1';
 // Street furniture for the whole city. The lamp posts are the municipality's own 52,458 poles, by type; hydrants, notice
 // boards, recycling points, drinking fountains, playgrounds, sculptures and the rest stand where the records put them.
 // What no record covers (bollards, most litter bins, utility boxes, name-sign poles) follows a rule, see furniture notes in README.
 // Lamps are placed when the page loads because the light on the ground needs them; everything else is worked out one
 // 48 m cell at a time, only where the viewer is.
 import { LampSum, POOL } from './night.js?v=6';
-import { level } from './level.js?v=5';
+import { level } from './level.js?v=6';
 import * as THREE from 'three';
 import { KITS, PLAY } from './furniture-kits.js?v=3';
 import { buildSculptures } from './sculptures.js?v=3';
@@ -102,7 +103,7 @@ function plates(ctx, W, H, cols, rows, geo, emissive, draw) {
   return { m, mat, CAP, show(list) { // [[key, matrix], ...] nearest first
       const keys = [...new Set(list.map((l) => l[0]))].slice(0, cols * rows), keep = new Set(keys); for (const [k, i] of slot) if (!keep.has(k)) { slot.delete(k); free.push(i); } let dirty = false, n = 0;
       for (const k of keys) if (!slot.has(k)) { const i = free.pop(); slot.set(k, i); const x0 = (i % cols) * W, y0 = Math.floor(i / cols) * H; g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip(); g.clearRect(x0, y0, W, H); g.translate(x0, y0); draw(g, k, W, H); g.restore(); dirty = true; }
-      for (const [k, M] of list) { if (n >= CAP) break; const i = slot.get(k); if (i == null) continue; at.setXY(n, i % cols, Math.floor(i / cols)); m.setMatrixAt(n++, M); } m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; at.needsUpdate = true; if (dirty) tex.needsUpdate = true; } };
+      for (const [k, M] of list) { if (n >= CAP) break; const i = slot.get(k); if (i == null) continue; at.setXY(n, i % cols, Math.floor(i / cols)); m.setMatrixAt(n++, M); } m.count = n; m.visible = n > 0; uploadInstances(m, at); if (dirty) tex.needsUpdate = true; } };
 }
 const rrect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 const HAS_TYPE = /^(שדרות|שד'|שדרה|כיכר|ככר|דרך|סמטת|סמטה|מבוא|גשר|טיילת|רחבת|מעלה|גן|פארק|מחלף|נתיבי|איילון|כביש|רחוב|רח')/;
@@ -152,17 +153,45 @@ export async function createFurniture(ctx, yieldBatch) { // world, Lit, lowq, da
   function settle(kind, x, y, r, max = 5, gap = .3, o) { if (free(x, y, r, gap, o)) { take(x, y, r); add1(st.kept, kind); return [x, y]; }
     const R = roadAt(ctx, x, y); if (R && R.gap < gap + r) { const d = gap + r + .03 - R.gap, ax = x - R.dx * d, ay = y - R.dy * d; if (d < max && free(ax, ay, r, gap, o)) { take(ax, ay, r); add1(st.moved, kind); return [ax, ay]; } }
     for (let q = .5; q <= max; q += .5) for (let k = 0; k < 12; k++) { const a = k * .5236 + q, ax = x + Math.cos(a) * q, ay = y + Math.sin(a) * q; if (free(ax, ay, r, gap, o)) { take(ax, ay, r); add1(st.moved, kind); return [ax, ay]; } } add1(st.dropped, kind); return null; }
-  const o3 = new THREE.Object3D(), col = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
-  const face = (dx, dy) => Math.atan2(dx, -dy); // turns a front of +z to look along (dx, dy)
-  function build(i, j) { // everything of one cell
-    const k0 = key(i, j); let cell = cells.get(k0); if (cell) return cell; cell = { it: [], names: [], signs: [], x: (i + .5) * C, y: (j + .5) * C }; cells.set(k0, cell);
-    const put = (kit, x, y, yaw = 0, h = .1, sx = 1, sy = 1, sz = 1, c = null) => { o3.position.set(x, h, -y); o3.rotation.set(0, yaw, 0); o3.scale.set(sx, sy, sz); o3.updateMatrix(); cell.it.push([kit, x, y, new Float32Array(o3.matrix.elements), c == null ? null : new THREE.Color(c)]); };
-    const plate = (sign, x, y, yaw, h, s = .6) => { o3.position.set(x + Math.sin(yaw) * .045, h, -(y - Math.cos(yaw) * .045)); o3.rotation.set(0, yaw, 0); o3.scale.set(s, s, 1); o3.updateMatrix(); cell.signs.push([sign, x, y, o3.matrix.clone()]); };
+  const o3 = new THREE.Object3D(), WHITE = new THREE.Color(1, 1, 1);
+  const face = (dx, dy) => Math.atan2(dx, -dy);
+  // Collision queries (including the city-wide parking pass) can create
+  // cells far from the camera. Keep scalar placements there. The renderer
+  // can assemble a matrix in scratch space once the item is within reach.
+  function matrix(row) {
+    const [, x, y, yaw, h, sx, sy, sz, , ox = x, oy = y] = row;
+    o3.position.set(ox, h, -oy);
+    o3.rotation.set(0, yaw, 0);
+    o3.scale.set(sx, sy, sz);
+    o3.updateMatrix();
+    return o3.matrix;
+  }
+  function build(i, j) {
+    const k0 = key(i, j);
+    let cell = cells.get(k0);
+    if (cell) return cell;
+    cell = {
+      placements: [], names: [], signs: [], x: (i + .5) * C, y: (j + .5) * C,
+      get it() {
+        return this.placements.map(r => [r[0], r[1], r[2], new Float32Array(matrix(r).elements),
+          r[8] == null ? null : new THREE.Color(r[8])]);
+      },
+    };
+    cells.set(k0, cell);
+    const put = (kit, x, y, yaw = 0, h = .1, sx = 1, sy = 1, sz = 1, c = null) => {
+      cell.placements.push([kit, x, y, yaw, h, sx, sy, sz, c]);
+    };
+    const plate = (sign, x, y, yaw, h, s = .6) => {
+      cell.signs.push([sign, x, y, yaw, h, s, s, 1, null, x + Math.sin(yaw)*.045, y - Math.cos(yaw)*.045]);
+    };
     const signPost = (sign, x, y, yaw, second) => { put('signP', x, y, yaw); plate(sign, x, y, yaw, 2.5); if (second) plate(second, x, y, yaw, 1.98, .5); };
     // ---- lamps
     for (const l of gLamp.get(k0) || []) { const [x, y, rot, kind, n, h, mode] = l; take(x, y, .16); if (kind !== WALL) { put(POST[kind], x, y, rot, .05, 1, h, 1); if (kind === SQUARE || kind === OCT || kind === CONE) put('lBase', x, y, rot, .1); if (kind === IRON || kind === IWOOD || kind === CONC) { const w = wireDir.get(l); put('aIec', x, y, w == null ? rot + Math.PI / 2 : w, h); } }
       for (const [o, hy, kit, s] of headsOf(l)) put(kit, x, y, o[1], kind === DECOR || kind === HIGH ? h + .05 : kit === 'aGround' ? .1 : hy, kit === 'aGround' ? 1 : s, 1, 1); }
-    for (const [a, b] of gWire.get(k0) || []) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); o3.position.set(a[0], Math.min(a[5], b[5]) - .22, -a[1]); o3.rotation.set(0, Math.atan2(dy, dx), 0); o3.scale.set(L, Math.max(.25, L * L * .00042), 1); o3.updateMatrix(); cell.it.push(['wire', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, new Float32Array(o3.matrix.elements), null]); }
+    for (const [a, b] of gWire.get(k0) || []) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      cell.placements.push(['wire', (a[0]+b[0])/2, (a[1]+b[1])/2, Math.atan2(dy,dx),
+        Math.min(a[5],b[5])-.22, L, Math.max(.25,L*L*.00042), 1, null, a[0], a[1]]);
+    }
     // ---- records
     for (const q of gItem.get(k0) || []) record(K[F.items.k[q]], F.items.xy[q * 2] / 5, F.items.xy[q * 2 + 1] / 5, F.items.v[q], q);
     for (const q of gPlay.get(k0) || []) play(F.play.xy[q * 2] / 5, F.play.xy[q * 2 + 1] / 5, F.play.m[q], q);
@@ -229,7 +258,8 @@ export async function createFurniture(ctx, yieldBatch) { // world, Lit, lowq, da
       if (q.named) { const pid = (c) => Math.min(c[0].name, c[1].name) + '_' + Math.max(c[0].name, c[1].name), done = new Set(), pick = corners.filter((c) => c[0].name !== c[1].name && q.named.has(pid(c))).sort((a, b) => h1(q.x, a[2]) - h1(q.x, b[2])); for (const c of pick) { const [u, v, mid] = c; if (done.has(pid(c))) continue; // one pole for each pair of streets, on one corner
           let p = null; for (let d = 2.5; d < 24 && !p; d += .4) { const x = q.x + Math.cos(mid) * d, y = q.y + Math.sin(mid) * d; if (ctx.roadGap(x, y) >= .75) { if (free(x, y, .12, .5)) p = [x, y]; else if (d > 20) break; } } if (!p || namePoles.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < 16)) continue; take(p[0], p[1], .14); done.add(pid(c)); namePoles.push(p); add1(st.typical, 'namePole'); put('nameP', p[0], p[1], 0);
           for (const [arm, hy] of [[u, 2.62], [v, 3.02]]) { const he0 = ctx.streets[arm.name - 1] || '', en0 = ctx.streetsEn[arm.name - 1] || '', ar0 = ctx.info.ar[he0] || ''; if (!he0) continue; const typed = HAS_TYPE.test(he0), he = typed ? he0 : `רח' ${he0}`, en = en0 && !/unknown|uknown/i.test(en0) ? (typed || /street|st\.|blvd|boulevard|avenue|square|road|sderot|kikar|derech|derekh/i.test(en0) ? en0 : `${en0} St.`).toUpperCase() : '', ar = ar0 ? (typed || /^(شارع|جادة|طريق|ميدان)/.test(ar0) ? ar0 : `ش. ${ar0}`) : '';
-            o3.position.set(p[0] + Math.cos(arm.a) * .7, hy, -(p[1] + Math.sin(arm.a) * .7)); o3.rotation.set(0, arm.a, 0); o3.scale.set(1, 1, 1); o3.updateMatrix(); cell.names.push([`${he}|${ar}|${en}`, p[0], p[1], o3.matrix.clone()]); } } }
+            cell.names.push([`${he}|${ar}|${en}`, p[0], p[1], arm.a, hy, 1, 1, 1, null,
+              p[0]+Math.cos(arm.a)*.7, p[1]+Math.sin(arm.a)*.7]); } } }
       if (n >= 3) for (const u of A) { if (!u.exit || u.L < 12) continue; if (A.some((v) => v !== u && v.one && !v.exit && Math.cos(v.a - u.a) < -.8 && v.name === u.name) && n < 3) continue; let p = null; for (let d = 4; d < 20 && !p; d += .5) { const x = q.x + Math.cos(u.a) * d + Math.sin(u.a) * (u.hw + .55), y = q.y + Math.sin(u.a) * d - Math.cos(u.a) * (u.hw + .55); const g = ctx.roadGap(x, y); if (g > .4 && g < .75 && free(x, y, .08, .35)) p = [x, y]; } if (p) { take(p[0], p[1], .1); signPost('noentry', p[0], p[1], face(-Math.cos(u.a), -Math.sin(u.a))); add1(st.typical, 'noEntrySign'); } } } // a one-way street that ends here may not be entered
   }
   // ---- mapped outlines used by the pieces above
@@ -239,13 +269,31 @@ export async function createFurniture(ctx, yieldBatch) { // world, Lit, lowq, da
   const pitches = ctx.areas.filter((a) => a.k === 'pitch').map(rect).filter((p) => p && p.L > 12), grounds = ctx.areas.filter((a) => a.k === 'playground').map(rect).filter(Boolean);
   const wireDir = new Map(); for (const a of gWire.values()) for (const [p, q] of a) { const d = Math.atan2(q[1] - p[1], q[0] - p[0]); if (!wireDir.has(p)) wireDir.set(p, d); if (!wireDir.has(q)) wireDir.set(q, d); }
   // ---- drawing
-  const mat = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide }), M = {}; for (const k in KITS) { const [make, reach, cap, sh] = KITS[k]; const m = new THREE.InstancedMesh(make(), mat, low ? Math.ceil(cap / 3) : cap); m.count = 0; m.visible = false; m.castShadow = !!sh && !low; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, WHITE); m.userData = { kind: 'furniture', reach: low ? reach * .5 : reach }; ctx.world.add(m); M[k] = m; }
+  const mat = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide }), M = {}; for (const k in KITS) { const [, reach, cap, sh] = KITS[k]; const m = new THREE.InstancedMesh(undefined, mat, low ? Math.ceil(cap / 3) : cap); m.count = 0; m.visible = false; m.castShadow = !!sh && !low; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, WHITE); m.userData = { kind: 'furniture', reach: low ? reach * .5 : reach }; ctx.world.add(m); M[k] = m; }
   const names = plates(ctx, 400, 176, 5, 11, new THREE.BoxGeometry(1.12, .49, .13), true, drawName), signs = plates(ctx, 128, 128, 4, 2, new THREE.PlaneGeometry(1, 1), false, drawSign); signs.mat.side = THREE.DoubleSide;
   { const u = names.m.geometry.attributes.uv; for (let i = 0; i < 16; i++) u.setXY(i, .5, .5 + .44); } // the edges of a light box take its white rim
   const art = buildSculptures({ ...ctx, take, free }); let lx = 1e9, ly = 1e9, shown = 0;
   function gather(x, y) { const R = low ? 150 : 300, near = [], names2 = [], signs2 = []; for (let i = Math.floor((x - R) / C); i <= Math.floor((x + R) / C); i++) for (let j = Math.floor((y - R) / C); j <= Math.floor((y + R) / C); j++) { const c = build(i, j); if (Math.hypot(c.x - x, c.y - y) > R + 34) continue; near.push([Math.hypot(c.x - x, c.y - y), c]); } near.sort((a, b) => a[0] - b[0]);
-    for (const k in M) M[k].count = 0; shown = 0; for (const [d0, c] of near) { for (const it of c.it) { const m = M[it[0]]; if (m.count >= m.instanceMatrix.count || Math.hypot(it[1] - x, it[2] - y) > m.userData.reach) continue; m.instanceMatrix.array.set(it[3], m.count * 16); m.instanceMatrix.array[m.count * 16 + 13] += it.lv ?? (it.lv = level(it[1], it[2])); m.setColorAt(m.count, it[4] || WHITE); m.count++; shown++; } if (d0 < 200) { for (const s of c.names) names2.push([s[0], s[3], Math.hypot(s[1] - x, s[2] - y)]); for (const s of c.signs) signs2.push([s[0], s[3], Math.hypot(s[1] - x, s[2] - y)]); } }
-    for (const k in M) { const m = M[k]; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } const by = (a, b) => a[2] - b[2], cut = low ? 80 : 160; names.show(names2.filter((s) => s[2] < cut).sort(by)); signs.show(signs2.filter((s) => s[2] < cut).sort(by)); }
+    for (const k in M) M[k].count = 0;
+    shown = 0;
+    for (const [d0, c] of near) {
+      for (const row of c.placements) {
+        const m = M[row[0]];
+        if (m.count >= m.instanceMatrix.count || Math.hypot(row[1]-x, row[2]-y) > m.userData.reach) continue;
+        if (!m.geometry.attributes.position) m.geometry = KITS[row[0]][0]();
+        // level.js also patches setMatrixAt. Write directly so each item
+        // gets exactly one height correction at its placement midpoint.
+        m.instanceMatrix.array.set(matrix(row).elements, m.count * 16);
+        m.instanceMatrix.array[m.count*16+13] += level(row[1],row[2]);
+        m.setColorAt(m.count++, row[8] == null ? WHITE : new THREE.Color(row[8]));
+        shown++;
+      }
+      if (d0 < 200) {
+        for (const s of c.names) names2.push([s[0], matrix(s).clone(), Math.hypot(s[1]-x, s[2]-y)]);
+        for (const s of c.signs) signs2.push([s[0], matrix(s).clone(), Math.hypot(s[1]-x, s[2]-y)]);
+      }
+    }
+    for (const k in M) { const m = M[k]; m.visible = m.count > 0; uploadInstances(m); } const by = (a, b) => a[2] - b[2], cut = low ? 80 : 160; names.show(names2.filter((s) => s[2] < cut).sort(by)); signs.show(signs2.filter((s) => s[2] < cut).sort(by)); }
   // ---- small structures and the tables round the kiosks (life.js seats people at them by the hour)
   const huts = createHuts({ world: ctx.world, Lit: ctx.Lit, lowq: low, inFootprint: ctx.inFootprint, gap: ctx.roadGap, level, roadAt: (x, y) => roadAt(ctx, x, y) }, ctx.huts || []), cafes = [];
   const sets = (x, y, spots, want, cols) => { let made = null; return { kind: 'food', x, y, get sets() { if (made) return made; made = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) build(Math.floor(x / C) + i, Math.floor(y / C) + j); for (const [a, b, yaw] of spots) { if (made.length >= want) break; if (!free(a, b, 1.12, .7)) continue; take(a, b, 1.12); made.push({ x: a, y: b, yaw, para: true, col: cols, ch: [.16, .08, .04], id: a * 1.3 + b * 2.1 }); } return made; } }; };
@@ -253,7 +301,11 @@ export async function createFurniture(ctx, yieldBatch) { // world, Lit, lowq, da
   for (const q of ctx.info.terraces || []) cafes.push(sets(q.x, q.y, q.at, 99, q.col));
   let was = false; st.ms = Math.round(performance.now() - T0);
   return {
-    cell: C, stats: st, lampStats: ctx.lamps.stats, sculptures: art.list, treesAtSculptures: art.trees, build, counts: () => ({ shown, cells: cells.size, kits: Object.fromEntries(Object.entries(M).filter(([, m]) => m.count).map(([k, m]) => [k, m.count])), names: names.m.count, signs: signs.m.count }),
+    cell: C, stats: st,
+    yaw(row) {
+      const e = matrix(row).elements;
+      return Math.atan2(-Math.fround(e[2]), Math.fround(e[0]));
+    }, lampStats: ctx.lamps.stats, sculptures: art.list, treesAtSculptures: art.trees, build, counts: () => ({ shown, cells: cells.size, kits: Object.fromEntries(Object.entries(M).filter(([, m]) => m.count).map(([k, m]) => [k, m.count])), names: names.m.count, signs: signs.m.count }),
     taken(x, y, r) { build(Math.floor(x / C), Math.floor(y / C)); return taken0(x, y, r); },
     huts, cafes, reset() { lx = 1e9; }, night(v) { names.mat.emissiveIntensity = v * .75; huts.night(v); },
     tick(x, y, on) { art.tick(x, y, on); huts.tick(x, y, on); if (!on) { if (was) { for (const k in M) { M[k].count = 0; M[k].visible = false; } names.show([]); signs.show([]); was = false; lx = 1e9; } return; } was = true; if (Math.hypot(x - lx, y - ly) < 12) return; lx = x; ly = y; gather(x, y); },

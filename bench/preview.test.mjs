@@ -1,3 +1,4 @@
+import { readPreview } from '../preview-tile.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ test('every place has a tile and uses the current survey coordinates', () => {
 
 test('all preview tiles decompress with valid roof faces and survey data', () => {
   for (const key of index.keys) {
-    const { buildings, roads, trees } = JSON.parse(gunzipSync(readFileSync('preview/' + key + '.bin')));
+    const { buildings, roads, trees } = readPreview(gunzipSync(readFileSync('preview/' + key + '.bin')));
     if (key === '0_0') {
       assert.ok(buildings.length && trees.length && roads.some(r => r[2]?.[0] && r[2]?.[1]));
     }

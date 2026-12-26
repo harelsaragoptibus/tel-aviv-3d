@@ -42,7 +42,7 @@ export function setLevel(L) { // L: { p: ring in decimetres, low side on the lef
   const g = new Set(); for (let j = 0; j < rows; j += 4) for (let k = 0; k < cols; k += 4) if (D[j * cols + k] > -3) g.add(Math.floor((X[j] + (k + .5) * C) / 16) * 100003 + Math.floor((-7700 + (j + .5) * C) / 16)); const G2 = new Set(); for (const k of g) for (const d of [0, 1, -1, 100003, -100003]) G2.add(k + d);
   touches = (x0, y0, x1, y1) => { if (x0 > 700 || y1 < -7700 || y0 > 7900) return false; if ((x1 - x0) * (y1 - y0) > 4e5) return true; for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) { const j = Math.max(0, Math.min(rows - 1, Math.floor((v * 16 + 7708) / C))); if (x0 < X[j] + 8) return true; for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) if (G2.has(u * 100003 + v)) return true; } return false; };
   hook();
-  return { P, T, cells, inside };
+  return { P, T, cells, inside, touches, cut };
 }
 
 const done = new WeakSet();

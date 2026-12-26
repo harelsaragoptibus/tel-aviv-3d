@@ -1,5 +1,9 @@
 # Browser benchmark
 
+See [the v96 comparison with main and the iPhone sweep](v96.md) for the
+latest measurements, limitations and reproduction steps. Earlier reports
+below describe individual experiments along the way.
+
 Use Node 20+ and Chrome. Run from the repository root on a quiet machine, with the same power and display settings. Each run creates a new directory. Nothing is sent to a server.
 
 ```sh
@@ -123,3 +127,230 @@ npm run bench -- --mobile --loading --full --pinch --network --warm --out .bench
 - Run `--mobile --interaction --network` separately to check panning, pinch and camera continuity. Retain `--mobile --loading --full` for the historical wheel comparison. Loading comparisons reject different inputs, link settings and cache modes.
 
 See [touch zoom measurements](zoom.md) for results.
+
+## On-demand building and street detail
+
+See [the neighborhood comparison](neighborhoods.md) for the results. Use the same harness against two local trees. Fixed camera runs wait for the selected neighborhood before warm-up. To include the first visit and the return after travel, use the following separate runs.
+
+```sh
+npm run bench -- --memory --mobile --network --root ../baseline --out .bench/route-before
+npm run bench -- --memory --mobile --network --out .bench/route-after
+node bench/compare-memory.mjs .bench/route-before .bench/route-after
+```
+
+The default link shares 10 Mbps with 50 ms added latency. Each visit reports compressed neighborhood bytes, decoded tile cache size, synchronous first draw time, the largest frame interval and `detailMs`. That timer starts at the camera jump and stops at the first animation callback following a visible entrance pass with local data installed. This includes the six-frame refresh cadence in both builds. It measures an opportunity to present a frame and excludes display latency. The check fails if detail does not settle within 24 frames. Continue to use the separate `--loading --full --mobile --pinch --network` run for initial full detail and input latency.
+
+## Spatial streaming and memory
+
+Use a fresh output directory for each run. For a checkout at `../baseline` with the previous app, run the same harness on both builds.
+
+```sh
+npm run bench -- --memory --mobile --root ../baseline --out .bench/memory-before
+npm run bench -- --memory --mobile --out .bench/memory-after
+node bench/compare-memory.mjs .bench/memory-before .bench/memory-after
+```
+
+The mobile memory run uses a 390 × 844 touch viewport with device scale factor 3. The app caps rendering at 1.5. The regular timing and screenshot workloads still use 1. Run them separately. The harness blocks external services and serves the app from loopback.
+
+Chrome runs with precise memory information enabled. The benchmark samples `performance.memory.usedJSHeapSize` at animation frames, at cooperative yields at least 2 ms apart and after each camera step. It records a high-water mark per loading stage and visit. Sampling can miss short-lived allocations. This main-thread Chrome counter can include external allocations. It does not measure total process RAM, worker heaps, GPU allocations or iOS memory limits.
+
+After startup, the benchmark jumps between five locations and returns to the first. Each stop gets 24 frames at the same camera offset. The report includes first-step CPU time, the resident building tile keys, and the bytes in unique backing buffers attached to world geometry, indices and instance attributes. This subset excludes compressed or procedural sources, detached objects, textures, and staging buffers. A collection requested after the last stop measures retained V8 heap and backing storage separately. Avoid adding these readings to the sampled peak.
+
+The comparison checks the Chrome version, GPU, benchmark configuration, city inventory and tree fingerprint before comparing every pixel at each stop. It exits with an error on a changed image. Review `report.json` for changes in memory and tile residency. For measured results and remaining limits, see [the streaming report](streaming.md).
+
+## District data
+
+[Measurements and trade-offs](districts.md) compare the partitioned data with the preceding geometry-streaming build. Keep the original surveys and models in the static site for recovery.
+
+```sh
+npm run build:districts
+npm run check:districts
+npm test
+```
+
+The build includes the preview generator. It needs Chrome to run the actual road corrections and deck clipping against local files. Regenerate after changes to road ownership, ribbon widths, junctions, clipping, preview inputs, the packed surveys or the models. For placement changes also rebuild the tree plan. Publish the generated files together with the new JS, and update the data release and model URL versions when replacing inputs. The check reads the generated files, compares preview records, decodes the survey and model bytes and recomputes the road cells from the unpartitioned sources.
+
+To exercise recovery from missing district files, compare a regular render to a run that returns empty district responses. Both use the current preview tiles.
+
+```sh
+npm run bench -- --mobile --out .bench/partitioned
+npm run bench -- --mobile --no-districts --out .bench/recovery
+npm run bench:compare -- .bench/recovery .bench/partitioned
+```
+
+The inventory step regenerates nonresident streets one cell at a time after the timing and memory measurements. This checks the whole city's triangle totals without making the timing test pay for offscreen geometry. The memory route still measures the actual attached scene, including the resident road buffers.
+
+## Simulation streaming
+
+See [simulation measurements](simulation.md). Use separate cold starts for the default overview, for the original all-assets requirement, and for a live street-level approach. Repeat against a local baseline with `--root` on the benchmark runner or the optional final directory argument on the live test.
+
+```sh
+npm run bench -- --mobile --network --loading --pinch --out .bench/overview
+npm run bench -- --mobile --network --loading --pinch --full --out .bench/all-models
+npm run bench -- --mobile --network --memory --out .bench/cold-route
+node bench/simulation.mjs chrome .bench/chrome-travel.json
+npx playwright install webkit
+node bench/simulation.mjs webkit .bench/webkit-travel.json
+```
+
+The default loading test stops on city handoff. With `--full` the harness requests models during preview, keeps them resident and requires all textures, animation and model groups to finish. Fixed-camera and memory runs hold the simulated clock during a model download so the same traffic frame is compared. The memory sampler continues running, and each visit records `modelWaitMs` separately from the 24-frame draw sequence. Use the live test for elapsed zoom latency. It runs the real app loop, waits nine seconds at a wide view, then revisits Rothschild. Browser routing blocks external requests and can disable HTTP caching. Treat the repeat visit as a cache stress test.
+
+## Road and terrain initialization
+
+See [the benchmark results and limits of these measurements](surfaces.md). Use a checkout of the comparison build as the first root and the current checkout as the second. Keep the same harness for both.
+
+```sh
+npm test
+npm run check:districts
+npm run bench -- --mobile --surfaces --frames 40 --root ../baseline --out .bench/surfaces-before
+npm run bench -- --mobile --surfaces --frames 40 --out .bench/surfaces-after
+npm run bench:compare -- .bench/surfaces-before .bench/surfaces-after
+```
+
+These additional views cover the coast, decks, channel at night and river. Run the normal desktop and mobile comparisons too. Desktop has raised curbs that the mobile renderer omits. The memory route's `surfaceMiB` counts distinct scene geometry buffers for the road, area and decoration categories, including their lower beach copies. It is a subset of `geometryMiB`. Neither includes offscreen source records, textures or driver buffers.
+
+On macOS, measure WebContent resident memory separately. Close other Playwright WebKit tests and run each command one at a time. Use three cold starts per build and keep the individual values to show variation.
+
+```sh
+npx playwright install webkit
+for i in 1 2 3; do
+  node bench/webkit-memory.mjs ".bench/before-webkit-$i.json" ../baseline
+  node bench/webkit-memory.mjs ".bench/after-webkit-$i.json"
+done
+```
+
+The script samples the largest new WebContent process from that Playwright installation, excluding PIDs already present at launch. It stops one second after street life is available and records elapsed milliseconds and RSS in MiB. It uses the mobile viewport and the same shared 10 Mbps link with 50 ms of added latency. This test allows the regular animation loop to run. It excludes separate GPU and networking processes. The units and accounting differ from Chrome's JS memory counter and from iOS jetsam.
+
+## Five-minute pan and zoom
+
+See [results and limitations](endurance.md) for the dynamic buffer comparison.
+
+Run the same harness on both revisions. Use an idle Mac for WebKit and keep
+each run in its own browser process. The default is 300 seconds of movement,
+starting once the simulation and city animation loop are running. Camera
+positions are sampled by elapsed time so slower frames cannot shorten the path.
+
+```sh
+node bench/endurance.mjs webkit .bench/endurance/before.json /path/to/baseline
+node bench/endurance.mjs webkit .bench/endurance/after.json .
+node bench/compare-endurance.mjs .bench/endurance/before.json .bench/endurance/after.json
+```
+
+Set `PLAYWRIGHT_BROWSERS_PATH` if your WebKit installation is outside the
+default location. Use `chrome` in place of `webkit` for JS heap sampling in
+installed Chrome. For smoke tests only, pass a shorter duration in seconds
+after the root. Use [phone diagnostics](phone.md) for the physical device.
+
+- The camera pans continuously through a 30-second loop while zooming from
+  the opening overview to street level and back. The animation loop, dynamic
+  resolution, shadows, streamed assets, simulation and GPU uploads stay active.
+  The harness uses scripted camera positions, so this does not measure touch latency.
+- A 390 × 844 CSS viewport, device scale 3, a shared 10 Mbps link and 50 ms
+  request delay exercise the mobile path. Daylight and traffic seeds are fixed.
+  External services, including live bus feeds, are blocked. Empty batches can
+  therefore account for a larger share of wasted writes than in production.
+- Compare callback intervals, cumulative WebGL buffer writes, new buffer
+  payloads and time series separately. The per-size histogram groups writes by
+  source array capacity. It cannot disambiguate two attributes with the same size.
+  Cumulative traffic includes repeated updates and cannot measure live GPU memory.
+- On macOS the harness samples the largest new Playwright WebContent process
+  about every 400 ms, including Enhanced Security processes. Shorter spikes may
+  be missed. This is resident memory for the process. Chrome's JS heap series
+  and a physical device's Jetsam footprint use different accounting.
+- Run the deterministic scene and memory comparisons separately for visual
+  checks. The real-time sweep neither captures frames nor forces garbage
+  collection. Lap resource counters use the first periodic sample on or after
+  each 30-second boundary. Overall FPS uses every measured interval.
+  Close-up FPS uses the intervals beginning below 150 m camera distance,
+  replayed from the recorded timestamps and verified against the browser count.
+
+For an additional visual test, use `npm run bench -- --mobile --fleet --root
+/path/to/build --out .bench/fleet-before` and repeat with the candidate
+root and a new output directory. Compare the two directories with
+`npm run bench:compare -- .bench/fleet-before .bench/fleet-after`.
+This fixture cycles through zero to 48 synthetic buses, including changes to
+opacity, headlights and signs. It runs only in the fixed scene benchmark.
+
+### Road buffer reuse
+
+See the [measurements and trade-offs](road-reuse.md).
+
+The endurance harness also marks the backing arrays of the streamed road
+meshes and their beach copies. Use the same harness on both versions. Run
+`node bench/compare-roads.mjs before.json after.json` on the two WebKit
+files. It compares the smaller number of complete laps, ending at the first
+sample on or after the last shared lap boundary. Check the printed durations
+and use equal-length runs for frame rate comparisons.
+
+`roadNewMiB` measures bufferData payloads. `roadUpdateMiB` measures
+bufferSubData payloads. Their sum counts submitted bytes, including repeated
+writes. The streaming CPU time includes the road flush. Ahead-of-camera
+preparation runs separately and is added once in `streamAndPrepareMs`.
+The surface and terrain flush, simulation, rendering and GPU execution are
+outside this timer. Short operations can round to zero in WebKit.
+
+For a visual check of the shoreline, decks, Ayalon channel and river use
+`npm run bench -- --mobile --surfaces --root /path/to/build --out .bench/shore-before`,
+repeat for the candidate, then run `npm run bench:compare` with the two
+directories. The inventory counts live triangles inside the draw range.
+
+### Scene streaming and resource lifetime
+
+Run the [endurance benchmark](endurance.md) on the two builds in sequence,
+using the current benchmark harness for both. Compare the two JSON files with
+`node bench/compare-scene.mjs before.json after.json` as well as
+`node bench/compare-endurance.mjs before.json after.json`.
+The first command checks the buffer balance against independently counted
+bufferData sizes at each sample. It shows explicit GL lifetimes, streaming
+time through road flush and the first sample at or after each lap boundary.
+The second command reports frame intervals and process memory. The camera
+path and the renderer pixel ratio should match. Phone logs have their
+[own data definitions](phone.md#scene-and-webgl-lifetime).
+
+See [scene streaming results](scene-streaming.md) for the device limitations,
+image comparisons and measurements.
+
+### Predictive zoom-out
+
+See [predictive streaming](predictive-streaming.md) for the implementation
+and results. For an additional CPU stress test, run these commands sequentially.
+
+```sh
+node bench/endurance.mjs chrome .bench/cpu-before.json path/to/control 60 4
+node bench/endurance.mjs chrome .bench/cpu-after.json . 60 4
+node bench/compare-endurance.mjs .bench/cpu-before.json .bench/cpu-after.json
+node bench/compare-scene.mjs .bench/cpu-before.json .bench/cpu-after.json
+```
+
+The optional final argument applies Chrome CPU throttling before navigation.
+The default is 1. Keep the engine, rate, duration and network identical in
+both runs. The zoom-out statistics cover the second half of each 30-second
+lap. Rates above 1 exercise scheduling with less CPU time. They do not
+emulate iOS memory limits or GPU performance.
+
+### Persistent geometry workers
+
+Run `node bench/check-runtime.mjs` to verify the real worker messages and
+transferred arrays against cooperative preparation for every registered
+worker recipe. This pass intentionally builds pages twice and must run
+separately from timing tests. See [the v93 measurements](runtime-workers.md)
+and [physical device diagnostics](phone.md) for the comparison and counters.
+
+### GPU timing and frame pacing
+
+See [v94 profiling and measurements](gpu-pacing.md) for the optional
+`--gpu` endurance trace and [phone diagnostics](phone.md) for the
+corresponding physical iPhone counters.
+
+### Instance buffer reuse
+
+See [the v93 and v95 comparison](instance-reuse.md) for CPU submission
+time, WebGL buffer updates, zoom-out intervals and image comparisons.
+
+### Display cadence and phase scheduling
+
+Run `node bench/compare-pacing.mjs before.json after.json` on two
+`--gpu` endurance runs recorded with the v96 harness. The traces include
+browser timestamps, callback entry and application frame number.
+See [frame pacing results](frame-pacing.md) and the optional
+[phone calibration](phone.md#display-cadence-in-v96).

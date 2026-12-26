@@ -4,12 +4,12 @@
 // createKirya adds everything that is not an extrusion. Sources and measurements: README.md, "Landmark and Sarona".
 import { lampHalo } from './night.js?v=6';
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=8';
+import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=12';
 import { A as LA, TREES, CLEAR, SARONA, HOUSES } from './kirya_data.js?v=8';
-import { shapeSarona, buildSarona } from './kirya_sarona.js?v=9';
-import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=9';
-import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=9';
-import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=8';
+import { shapeSarona, buildSarona } from './kirya_sarona.js?v=13';
+import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=13';
+import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=13';
+import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=12';
 
 // ---- Landmark tower A in its own frame: s runs north to south along the long side, t west to east, z up
 const FA = (() => { const [NE, NW, SW, SE] = LA.corners, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = m(NE, NW), s = m(SE, SW), c = m(n, s), hl = Math.hypot(s[0] - n[0], s[1] - n[1]) / 2, ux = (s[0] - n[0]) / hl / 2, uy = (s[1] - n[1]) / hl / 2, wx = -uy, wy = ux, hw = Math.hypot(NE[0] - NW[0], NE[1] - NW[1]) / 2;
@@ -69,7 +69,30 @@ export async function createKirya(ctx) { // { world, Lit, grain, LAYER, surface,
   };
   const flats = new Map(), flat = (kind, y, ...rings) => { const k = kind + '|' + y; if (!flats.has(k)) flats.set(k, { kind, y, p: [] }); const a = flats.get(k).p; for (const r of rings) for (const t of THREE.ShapeUtils.triangulateShape(r.map((q) => new THREE.Vector2(q[0], q[1])), [])) for (const i of t) a.push(r[i][0], 0, -r[i][1]); };
   const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], solid = []; // solid: what walkers must go round
-  const zones = [], put = (bag, mat, o = {}) => { if (o.cells) { const C = new Map(); for (let i = 0; i < bag.p.length; i += 9) { const k = Math.floor(bag.p[i] / o.cells) + '_' + Math.floor(bag.p[i + 2] / o.cells); let q = C.get(k); if (!q) C.set(k, (q = new Bag())); for (let j = 0; j < 9; j++) { q.p.push(bag.p[i + j]); q.c.push(bag.c[i + j]); } } for (const q of C.values()) put(q, mat, { ...o, cells: 0 }); return null; } const m = bag.mesh(mat, o.cast ?? true); if (m) { if (o.photo !== false) m.userData.noPhoto = false; world.add(m); if (o.near) { m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); const c = m.geometry.boundingSphere; zones.push({ m, x: c.center.x, y: -c.center.z, r: c.radius, d: o.near }); m.visible = false; } } return m; };
+  const zones = [];
+  function put(bag, mat, o = {}) {
+    if (!bag.p.length) return null;
+    if (o.cells) {
+      const byCell = new Map();
+      for (let i = 0; i < bag.p.length; i += 9) {
+        const k = Math.floor(bag.p[i]/o.cells) + '_' + Math.floor(bag.p[i+2]/o.cells);
+        let q = byCell.get(k);
+        if (!q) byCell.set(k, q = new Bag());
+        for (let j = 0; j < 9; j++) q.p.push(bag.p[i+j]);
+        for (let j = 0; j < 3; j++) q.c.push(bag.c[i/3+j]);
+      }
+      bag.p.length = bag.c.length = 0;
+      for (const q of byCell.values()) put(q, mat, { ...o, cells:0 });
+      return null;
+    }
+    const zone = o.near ? { enabled:false, d:o.near } : null;
+    const { m, sphere } = bag.page(mat, o.cast ?? true, ctx.stream, ctx.sink, zone && (() => zone.enabled));
+    bag.p.length = bag.c.length = 0;
+    if (o.photo !== false) m.userData.noPhoto = false;
+    world.add(m);
+    if (zone) zones.push(Object.assign(zone, { m, x:sphere.center.x, y:-sphere.center.z, r:sphere.radius }));
+    return m;
+  }
   const lampsAt = [];
 
   await ctx.yieldBatch();
@@ -171,7 +194,7 @@ export async function createKirya(ctx) { // { world, Lit, grain, LAYER, surface,
   const cells = new Map(); for (const r of solid) { const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); for (let i = Math.floor(Math.min(...xs) / 20); i <= Math.floor(Math.max(...xs) / 20); i++) for (let j = Math.floor(Math.min(...ys) / 20); j <= Math.floor(Math.max(...ys) / 20); j++) { const k = i * 100003 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r); } }
   return {
     zones, meshes, solids: solid.length, solid(x, y) { for (const r of cells.get(Math.floor(x / 20) * 100003 + Math.floor(y / 20)) || []) if (hit(r, x, y)) return true; return false; },
-    tick(x, y, h, on) { for (const z of zones) z.m.visible = on && Math.hypot(z.x - x, z.y - y, h * .6) < z.d + z.r; },
+    tick(x, y, h, on) { for (const z of zones) z.enabled = on && Math.hypot(z.x - x, z.y - y, h * .6) < z.d + z.r; },
     night(v) { M.violet.emissiveIntensity = v * .5; if (wash) { wash.visible = v > .05; wash.material.opacity = v * .42; } M.inside.emissiveIntensity = v * .3; M.gate.emissiveIntensity = v * .16; M.silverLit.emissiveIntensity = v * .5; for (const m of M.signs || []) m.emissiveIntensity = .02 + v * .5; M.glow.emissiveIntensity = v * 1.4; if (M.gym) M.gym.emissiveIntensity = .05 + v * .9; if (halo) { halo.material.opacity = v * .8; halo.visible = pool.visible = v > .05; pool.material.opacity = v * .62; } M.win.emissiveIntensity = v * .75; },
   };
 }

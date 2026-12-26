@@ -1,3 +1,4 @@
+import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=1';
 // Parked cars and people on the pavements around the viewer.
 // Cars: "Generic passenger car pack" by comrade1280 (CC BY 4.0), thinned and made repaintable.
 // People: Microsoft Rocketbox avatars (MIT), thinned, with a recorded walk stored as positions per frame.
@@ -17,19 +18,20 @@ export function dress(sh, i) { const [ref, a, b] = SHIRT[i]; sh.vertexShader = s
   sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `if (vColor.r >= 0.0 && vMapUv.x < 0.5 && vMapUv.y < 0.5) { vec2 b = vMapUv * 2.0; vec3 s = pow(max(diffuseColor.rgb, 0.0), vec3(0.4545)); float in1 = max(step(0.325, b.x) * step(b.x, 0.675) * step(b.y, 0.9), step(${a.toFixed(2)}, b.y) * step(b.y, ${b.toFixed(2)})), sk = ${i === 1 ? '1.0 - smoothstep(0.04, 0.12, s.b - s.g)' : 'smoothstep(0.1, 0.17, s.r - s.b)'}; float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / ${ref.toFixed(3)}; diffuseColor.rgb = mix(diffuseColor.rgb, vColor * min(l, 1.5), in1 * (1.0 - sk)); }`); }
 
 export async function loadStreetModels(v) {
-  const get = async (f, t) => (await fetch(`mdl/${f}${v}`))[t]();
-  const [ch, cb, ph, pb] = await Promise.all([get('cars.json', 'json'), get('cars.bin', 'arrayBuffer'), get('people.json', 'json'), get('people.bin', 'arrayBuffer')]);
-  const img = (f, flip) => new Promise((ok, no) => new THREE.TextureLoader().load(`mdl/${f}${v}`, (t) => { t.flipY = flip; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
-  const [atlas, ...skins] = await Promise.all([img('cars.webp', false), ...ph.map((_, i) => img(`person${i}.webp`, false))]);
-  return { ch, cb, ph, pb, atlas, skins };
+  const [ch, ph] = await Promise.all(['cars', 'people'].map(async name => {
+    const r = await fetch('mdl/' + name + '.json' + v);
+    if (!r.ok) throw Error('Missing ' + name + ' metadata');
+    return r.json();
+  }));
+  return { ch, ph };
 }
 
 export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas, blocked(x, y, tree), gap(x, y), busNear(x, y), stopNear(x, y), onCar(x, y), v
-  const { ch, cb, ph, pb, atlas, skins } = await ctx.assets;
+  const { ch, ph } = await ctx.assets;
   ctx.assets = null;
   const low = ctx.lowq;
   // ---- cars
-  const carMat = new ctx.Lit({ map: atlas, roughness: .4 });
+  const carMat = new ctx.Lit({ roughness: .4 });
   carMat.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float aKind; varying float vKind; varying vec3 vCp, vCd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind = aKind; vCp = position; vCd = vec3(0.0);\n#ifdef USE_INSTANCING\n { vec3 cw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition; mat3 cm = mat3(instanceMatrix); vCd = vec3(dot(cw, cm[0]), dot(cw, cm[1]), dot(cw, cm[2])); }\n#endif').replace('#include <color_vertex>', 'vColor = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\n vColor = instanceColor;\n#endif');
     sh.fragmentShader = 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
@@ -40,12 +42,16 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.13), max(cGl, pt * 0.4));');
   };
-  const CAP = low ? 24 : 90, cars = ch.map((c) => c.lod.map((l) => {
-    let o = l.o; const take = (T, n, b) => { const a = new T(cb.slice(o, o + n * b)); o += Math.ceil(n * b / 4) * 4; return a; };
+  const models = ctx.models;
+  function decodeCar(l, cb) {
+    let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
     const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2), pos = new Float32Array(l.v * 3), kind = new Float32Array(l.v), nn = new Float32Array(l.v * 3);
     for (let k = 0; k < l.v; k++) { for (let q = 0; q < 3; q++) { pos[k * 3 + q] = p[k * 3 + q] / 4000; nn[k * 3 + q] = n[k * 4 + q] / 127; } kind[k] = n[k * 4 + 3]; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2, true)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setIndex(new THREE.BufferAttribute(i, 1));
-    const m = new THREE.InstancedMesh(g, carMat, CAP); m.count = 0; m.userData.ride = 'x'; m.userData.half = 1.35; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); ctx.world.add(m); return m; }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u.slice(), 2, true)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setIndex(new THREE.BufferAttribute(i.slice(), 1));
+    return g;
+  }
+  const CAP = low ? 24 : 90, cars = ch.map(c => c.lod.map(l => {
+    const m = new THREE.InstancedMesh(undefined, carMat, CAP); m.count = 0; m.userData.ride = 'x'; m.userData.half = 1.35; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); ctx.world.add(m); models.car(m); return m; }));
   await ctx.yieldBatch();
   const PARK = new Set(['residential', 'living_street', 'unclassified', 'tertiary']), GC = 120, grid = new Map(), put = (o, x, y) => { const k = Math.floor(x / GC) * 100003 + Math.floor(y / GC); let a = grid.get(k); if (!a) grid.set(k, (a = { roads: new Set(), lots: new Set() })); return a; };
   for (const r of ctx.roads) if (r.pts) for (const p of r.pts) put(r, p[0], p[1]).roads.add(r);
@@ -73,18 +79,23 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
     const [, ux, uy, bx, by] = b, vx = -uy, vy = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < n; i++) { const px = r[i * 2] - bx, py = r[i * 2 + 1] - by, u = px * ux + py * uy, v = px * vx + py * vy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } if ((u1 - u0) * (v1 - v0) > 60000) return out;
     for (let v = v0 + 2.9, k = 0; v < v1 - 2; v += k % 2 ? 11 : 5.2, k++) for (let u = u0 + 1.6; u < u1 - 1.2; u += 2.6) { const x = bx + ux * u + vx * v, y = by + uy * u + vy * v, id = x * 1.3 + y * 2.7; if (h(id) > .66) continue; let ok = true; for (const f of [-2.5, 2.5]) for (const l of [-1, 1]) { const px = x + vx * f + ux * l, py = y + vy * f + uy * l; if (!inRing(r, px, py) || ctx.gap(px, py) < .3) ok = false; } if (ok && okCar(x, y, vx, vy) && !clash(x, y, vx, vy)) out.push(mk(x, y, Math.atan2(vy, vx) + (h(id, 4) > .5 ? Math.PI : 0) + (h(id, 7) - .5) * .06, id)); } return out; };
   // ---- people
-  const people = await Promise.all(ph.map(async (p, i) => { const tex = skins[i], FR = 16, n = p.v, raw = new Int16Array(pb, p.o, FR * n * 4), uv = new Uint16Array(pb.slice(p.o + FR * n * 8, p.o + FR * n * 8 + n * 4)), io = p.o + FR * n * 8 + n * 4, ix = new Uint16Array(pb.slice(io, io + p.i * 2)), d = new Float32Array(FR * n * 4);
+  function decodeWalk(p, pb) {
+    const FR = 16, n = p.v, raw = new Int16Array(pb, p.o, FR * n * 4), uv = new Uint16Array(pb.slice(p.o + FR * n * 8, p.o + FR * n * 8 + n * 4)), io = p.o + FR * n * 8 + n * 4, ix = new Uint16Array(pb.slice(io, io + p.i * 2)), d = new Float32Array(FR * n * 4);
     for (let k = 0; k < FR * n; k++) { d[k * 4] = raw[k * 4] / 12000; d[k * 4 + 1] = raw[k * 4 + 1] / 12000; d[k * 4 + 2] = raw[k * 4 + 2] / 12000; d[k * 4 + 3] = raw[k * 4 + 3] & 65535; }
-    const vat = new THREE.DataTexture(d, n, FR, THREE.RGBAFormat, THREE.FloatType); vat.needsUpdate = true; const g = new THREE.BufferGeometry(), P0 = new Float32Array(n * 3), id = new Float32Array(n); for (let k = 0; k < n; k++) { P0[k * 3] = d[k * 4]; P0[k * 3 + 1] = d[k * 4 + 1]; P0[k * 3 + 2] = d[k * 4 + 2]; id[k] = k; }
+    const texture = new THREE.DataTexture(d, n, FR, THREE.RGBAFormat, THREE.FloatType); texture.needsUpdate = true; const g = new THREE.BufferGeometry(), P0 = new Float32Array(n * 3), id = new Float32Array(n); for (let k = 0; k < n; k++) { P0[k * 3] = d[k * 4]; P0[k * 3 + 1] = d[k * 4 + 1]; P0[k * 3 + 2] = d[k * 4 + 2]; id[k] = k; }
     g.setAttribute('position', new THREE.BufferAttribute(P0, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('aId', new THREE.BufferAttribute(id, 1)); g.setIndex(new THREE.BufferAttribute(ix, 1));
-    const PC = low ? 8 : 52, ia = new THREE.InstancedBufferAttribute(new Float32Array(PC), 1); g.setAttribute('aCyc', ia);
+    return { g, texture };
+  }
+  const people = ph.map((p, i) => {
+    const animation = { value:null };
+    const PC = low ? 8 : 52, ia = new THREE.InstancedBufferAttribute(new Float32Array(PC), 1);
     const vp = `attribute float aId, aCyc; uniform sampler2D uVat;
       vec4 vF(float f){ return texelFetch(uVat, ivec2(int(aId + 0.5), int(mod(f, 16.0))), 0); }
       vec3 vN(float w){ float a = floor(w / 256.0), b = w - a * 256.0; vec2 o = vec2(a > 127.5 ? a - 256.0 : a, b > 127.5 ? b - 256.0 : b) / 127.0; vec3 q = vec3(o.x, 1.0 - abs(o.x) - abs(o.y), o.y); if (q.y < 0.0) q.xz = (1.0 - abs(q.zx)) * vec2(q.x < 0.0 ? -1.0 : 1.0, q.z < 0.0 ? -1.0 : 1.0); return normalize(q); }\n`;
-    const walk = (sh) => { sh.uniforms.uVat = { value: vat }; sh.vertexShader = vp + sh.vertexShader.replace('#include <beginnormal_vertex>', 'float cf = floor(aCyc * 16.0), ct = fract(aCyc * 16.0); vec4 fA = vF(cf), fB = vF(cf + 1.0); vec3 objectNormal = vN(ct < 0.5 ? fA.w : fB.w);').replace('#include <begin_vertex>', `vec3 transformed = mix(vF(floor(aCyc * 16.0)).xyz, vF(floor(aCyc * 16.0) + 1.0).xyz, fract(aCyc * 16.0));`); if (sh.fragmentShader.includes('color_fragment')) dress(sh, i); };
-    const mat = new ctx.Lit({ map: tex, alphaTest: .45, side: THREE.DoubleSide, roughness: .8 }); mat.onBeforeCompile = walk; mat.customProgramCacheKey = () => 'walk' + i; // one texture of poses each
-    const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .45 }); dm.onBeforeCompile = walk; dm.customProgramCacheKey = () => 'walkd' + i;
-    const m = new THREE.InstancedMesh(g, mat, PC); m.customDepthMaterial = dm; m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.userData = { ride: 'z', ia, dur: p.dur, tall: p.h, cap: PC }; ctx.world.add(m); return m; }));
+    const walk = (sh) => { sh.uniforms.uVat = animation; sh.vertexShader = vp + sh.vertexShader.replace('#include <beginnormal_vertex>', 'float cf = floor(aCyc * 16.0), ct = fract(aCyc * 16.0); vec4 fA = vF(cf), fB = vF(cf + 1.0); vec3 objectNormal = vN(ct < 0.5 ? fA.w : fB.w);').replace('#include <begin_vertex>', `vec3 transformed = mix(vF(floor(aCyc * 16.0)).xyz, vF(floor(aCyc * 16.0) + 1.0).xyz, fract(aCyc * 16.0));`); if (sh.fragmentShader.includes('color_fragment')) dress(sh, i); };
+    const mat = new ctx.Lit({ alphaTest: .45, side: THREE.DoubleSide, roughness: .8 }); mat.onBeforeCompile = walk; mat.customProgramCacheKey = () => 'walk' + i; // one texture of poses each
+    const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: .45 }); dm.onBeforeCompile = walk; dm.customProgramCacheKey = () => 'walkd' + i;
+    const m = new THREE.InstancedMesh(undefined, mat, PC); m.customDepthMaterial = dm; m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.userData = { ride: 'z', animation, ia, dur: p.dur, tall: p.h, cap: PC }; ctx.world.add(m); models.person(m); return m; });
   const BUSY = { pedestrian: 9, primary: 17, secondary: 15, tertiary: 17, footway: 30, living_street: 26, residential: 34, unclassified: 34 };
   // how far to the left and right of the middle line of a walk the pavement is free, for each of its points; smoothed so that nobody jumps aside
   const W0 = [.5, 1, 1.5, 2]; function widen(P, blk) { const n = P.length, lo = new Float32Array(n), hi = new Float32Array(n); lo.fill(9); hi.fill(9); for (let i = 0; i + 1 < n; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, w = Math.atan2(b[1] - a[1], b[0] - a[0]); for (const [A, sg] of [[hi, 1], [lo, -1]]) { let ok = 0; for (const o of W0) { if (o > Math.min(A[i], 9)) break; if ([0, .3, .5, .7, 1].some((t) => blk(a[0] + (b[0] - a[0]) * t + nx * o * sg, a[1] + (b[1] - a[1]) * t + ny * o * sg, w))) break; ok = o; } A[i] = Math.min(A[i], ok); A[i + 1] = ok; } } // along every stretch, not only at its ends
@@ -97,16 +108,19 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   let near = [], walkers = [], fx = 1e9, fy = 1e9, on = false; const RC = low ? 70 : 230, RP = low ? 45 : 120;
   function gather(x, y) { const rs = new Set(), ls = new Set(); for (let i = Math.floor((x - RC) / GC); i <= Math.floor((x + RC) / GC); i++) for (let j = Math.floor((y - RC) / GC); j <= Math.floor((y + RC) / GC); j++) { const c = grid.get(i * 100003 + j); if (c) { c.roads.forEach((r) => rs.add(r)); c.lots.forEach((a) => ls.add(a)); } }
     near = []; for (const r of rs) near.push(...roadCars(r)); for (const a of ls) near.push(...lotCars(a)); near = near.filter((c) => Math.hypot(c[0] - x, c[1] - y) < RC); walkers = []; for (const r of rs) for (const w of roadWalk(r)) { const q = w.p[w.p.length >> 1]; if (Math.hypot(q[0] - x, q[1] - y) < RP + w.L / 2) { if (!w.p.lo) widen(w.p, w.blk); walkers.push(w); } } }
-  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 42) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 42) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
   let k = 0;
   const spots = [], spotYaw = []; // where every walker stands this frame, and which way it goes (of two ways above each other that tells which)
   const walk = (who, px, py, dx, dy, gone, sh = 0, up = 0) => { const m = people[who]; if (m.count >= m.userData.cap) return; const n = m.count++; Q.setFromAxisAngle(UP, Math.atan2(dx, -dy)); M4.compose(V.set(px, .1 + up, -py), Q, SC.set(1, 1, 1)); m.setMatrixAt(n, M4); m.userData.ia.array[n] = fr(gone / 1.52); if (!up) { spots.push(px, py); spotYaw.push(Math.atan2(dy, dx)); } m.setColorAt(n, cloth(h(who, sh), C)); }; // one more walker this frame, for life.js
-  return { spots, spotYaw, kit: { cars, ch, carMat, people, walk }, rewalk() { for (const r of ctx.roads) r._walk = r._cars = null; for (const a of ctx.areas) a._cars = null; fx = 1e9; }, cars: () => near, walkers: () => walkers, roadCars, lotCars, counts: () => ({ cars: cars.flat().reduce((a, m) => a + m.count, 0), people: people.reduce((a, m) => a + m.count, 0) }),
+  return { spots, spotYaw, kit: { cars, ch, carMat, people, walk, models, decodeWalk, decodeCar, ph }, rewalk() { for (const r of ctx.roads) r._walk = r._cars = null; for (const a of ctx.areas) a._cars = null; fx = 1e9; }, cars: () => near, walkers: () => walkers, roadCars, lotCars, counts: () => ({ cars: cars.flat().reduce((a, m) => a + m.count, 0), people: people.reduce((a, m) => a + m.count, 0) }),
     tick(x, y, show, t, late) { // x, y: where the viewer looks; t: seconds; late: 0 in the evening .. 1 deep at night
       if (!show) { if (on) { for (const m of [...cars.flat(), ...people]) m.count = 0; on = false; fx = 1e9; } return; } on = true;
       if (Math.hypot(x - fx, y - fy) > 12) { fx = x; fy = y; gather(x, y); drawCars(x, y); } else if (++k % 45 === 0) drawCars(x, y);
       for (const m of people) m.count = 0; spots.length = spotYaw.length = 0;
       for (const w of walkers) { if (w.late > 1 - late * .85 || (ctx.out && w.busy > ctx.out())) continue; const u = ((w.s + w.sp * t) % (2 * w.L) + 2 * w.L) % (2 * w.L), back = u > w.L, s = (back ? 2 * w.L - u : u) / 2, i = Math.min(w.p.length - 2, Math.floor(s)), f = s - i, a = w.p[i], b = w.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, sg = back ? -1 : 1, Lo = -(w.p.lo[i] + (w.p.lo[i + 1] - w.p.lo[i]) * f), Hi = w.p.hi[i] + (w.p.hi[i + 1] - w.p.hi[i]) * f; if (w.mate && Hi - Lo < .6) continue; /* no room for two abreast */ let o = Lo + (Hi - Lo) * (.5 + (w.r - .5) * .9 + (Hi - Lo > .6 ? .05 * sg : 0)); if (Hi - Lo >= .6) { o = Math.min(o, Hi - .6); if (w.mate) o += .6; } const px = a[0] + dx * f + dy / l * o, py = a[1] + dy * f - dx / l * o; if (Math.hypot(px - x, py - y) > RP) continue;
         const m = people[w.who]; if (m.count >= m.userData.cap) continue; const n = m.count++; spots.push(px, py); spotYaw.push(Math.atan2(b[1] - a[1], b[0] - a[0])); Q.setFromAxisAngle(UP, Math.atan2(dx * sg, -dy * sg)); M4.compose(V.set(px, .1, -py), Q, SC.set(w.sz, w.sz, w.sz)); m.setMatrixAt(n, M4); m.userData.ia.array[n] = fr((w.sp * t + w.s) / (1.52 * w.sz)); m.setColorAt(n, cloth(h(w.s, w.L), C)); }
-      for (const m of people) { m.instanceMatrix.needsUpdate = m.userData.ia.needsUpdate = m.instanceColor.needsUpdate = true; } } };
+    },
+    // Crosswalk and terrace walkers are appended by life.tick after street.tick.
+    flushWalkers() { for (const m of people) uploadInstances(m, m.userData.ia); }
+  };
 }

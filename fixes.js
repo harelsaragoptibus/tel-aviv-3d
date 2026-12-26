@@ -1,7 +1,7 @@
+import { fixtureTiles } from './fixture-tiles.mjs?v=1';
 // Corrections to the building list, decided by looking at every doubtful footprint in the city's aerial photograph:
 // houses that are not there, sun roofs drawn as flats, sheds as tall as the tree beside them, wrong storeys. Data: fixes.json.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const NAME = { canopy: 'Canopy', tent: 'Tent', tank: 'Tank', greenhouse: 'Greenhouse', site: 'Building site', deck: 'Footbridge' };
 // call once, right after the buildings are parsed; no record is moved or removed, so every index stays valid
 export function applyFixes(D, B) {
@@ -38,5 +38,11 @@ export async function buildFixes(ctx, fix) {
     else if (o.k === 'site') { const m = o.fl < 2 ? 0 : Math.min(4, o.fl); for (let f = 1; f <= m; f++) slab(inset, f * 3.3 - 0.25, 0.25, concrete); if (m) along(6, (x, y) => post(x, y, m * 3.3 + 0.9, 0.22, concrete)); for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 1) continue; const g = new THREE.BoxGeometry(L, 2, 0.06); g.rotateY(Math.atan2(c[1] - a[1], c[0] - a[0])); g.translate((a[0] + c[0]) / 2, 1, -(a[1] + c[1]) / 2); add(g, hoard); } }
   }
   if (!parts.length) return null;
-  const m = new THREE.Mesh(mergeGeometries(parts), new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = !ctx.lowq; m.userData.noPhoto = true; ctx.world.add(m); return m;
+  const paint = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide });
+  for (const geo of fixtureTiles(parts, ctx.lowq)) {
+    const m = new THREE.Mesh(geo, paint);
+    m.castShadow = m.receiveShadow = !ctx.lowq;
+    m.userData.noPhoto = true;
+    ctx.world.add(m);
+  }
 }

@@ -6,7 +6,10 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { basename } from 'node:path';
 
 const source = await readFile('app.js', 'utf8');
-const app = source.replace('loadPlan(dataRelease)', 'null').replace('await prepareCrowns();', `
+// Rebuild from the source survey even if the district files have not been refreshed yet.
+const app = source.replace('loadDistricts(dataRelease)', 'null')
+  .replace('await loadPacked(k, dataRelease)', 'null')
+  .replace('loadPlan(dataRelease)', 'null').replace('await prepareCrowns();', `
   await prepareCrowns();
   const { encodePlan } = await import('./tree-plan.mjs?v=1');
   const counts = [treesOnRoad, treesInBuilding, treesOffGround, treesMoved, treesInLane];

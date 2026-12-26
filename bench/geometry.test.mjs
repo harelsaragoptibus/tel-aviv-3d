@@ -65,3 +65,24 @@ test('shared lighting and façade modules resolve to a single URL across the app
   }
   assert.ok([...urls.keys()].some(path => path.endsWith('/entrances.js')));
 });
+
+test('wall work yields on dense survey tiles and preserves ceilings, roof colour and pick ranges', async () => {
+  const { buildTileSteps } = await import('../geometry.mjs');
+  const pts = [[0,0],[8,0],[8,6],[0,6]];
+  const rows = Array.from({length:80},(_,i)=>({
+    pts, volumes:[{pts, open:true, y0:2, y1:12, tint:[4,5,6], variant:3}],
+    year:1988, wear:1, style:2, flags:0, seed:i, floors:3, front:-1, roof:[1,2,3,255],
+  }));
+  const job = buildTileSteps(rows, THREE);
+  let yields = 0, step;
+  while (!(step = job.next()).done) yields++;
+  assert.ok(yields >= 6);
+  const { tint, pos, nrm, starts, idx, year } = step.value;
+  assert.equal(starts[80],24*80);
+  assert.deepEqual([...tint.slice(16*4,17*4)],[0,0,0,0]);
+  assert.deepEqual([...tint.slice(20*4,21*4)],[4,5,6,3]);
+  assert.equal(pos[20*3+1],2);
+  assert.equal(year[20],1988.5);
+  assert.equal(nrm[20*4+1],-127);
+  assert.ok(idx.slice(-6).every(i=>i>=starts[80]-4 && i<starts[80]));
+});

@@ -1,3 +1,4 @@
+import { readPreview } from './preview-tile.mjs?v=1';
 // Draw the survey around the camera while the detailed city loads.
 // The two scenes share one canvas, projection and MapControls instance.
 import { previewInput } from './preview-input.mjs?v=1';
@@ -170,9 +171,10 @@ function drawLabels() {
 }
 
 async function loadTile(key) {
-  const r = await fetch('preview/' + key + '.bin?v=1');
+  const r = await fetch('preview/' + key + '.bin?v=2');
   if (!r.ok) throw Error('Missing survey tile ' + key);
-  const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  const bytes = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const data = readPreview(new Uint8Array(bytes));
   if (!active) return;
   const group = buildTile(data);
   tiles.set(key, group);
@@ -265,7 +267,6 @@ async function start() {
   loading.classList.add('navigable');
   requestDraw();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  if (active) performance.mark('map-navigable');
 }
 
 let pendingPaint = null, lastYield = 0;
@@ -326,7 +327,6 @@ export function finishPreview() {
   treeMat.dispose();
   loading.remove();
   loading = null;
-  performance.mark('map-detailed');
 }
 
 // A missing tile, unsupported decoder or stalled fetch must not block the main map.
