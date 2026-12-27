@@ -452,13 +452,14 @@ export function reflections(phone) {
   });
   const step = phone ? 3 : 2, nearest = phone ? 6 : 1.5, FADE = phone ? 350 : 180;
   let before = cube(), shown = cube(), spare = cube();
-  const street = { danStreet: { value: shown.texture }, danBefore: { value: before.texture },
+  const street = { streetReady: { value: 0 }, danStreet: { value: shown.texture }, danBefore: { value: before.texture },
     danFrom: { value: new THREE.Vector3(0,2.1,0) }, danFromBefore: { value: new THREE.Vector3(0,2.1,0) }, danFade: { value: 1 } };
   const probe = new THREE.CubeCamera(.45, 320, spare), at = new THREE.Vector3(Infinity,0,0);
   const centre = new THREE.Vector3();
   let lastNight = -1, night0 = 0, face = -1, tick = 0, swapped = -Infinity, first = true;
   function capture(renderer, scene, buses, night, matrix) {
     const now = performance.now();
+    if (!first) street.streetReady.value = Math.min(1,street.streetReady.value + .08);
     street.danFade.value = Math.min(1,(now-swapped)/FADE);
     centre.set(0,2.1,0).applyMatrix4(matrix);
     if (face < 0) {
@@ -589,7 +590,7 @@ export function reflections(phone) {
         #include <opaque_fragment>`);
     };
   }
-  return { capture, finish, lamps };
+  return { capture, finish, lamps, street };
 }
 
 // Share static attributes across operators. Each draw still needs its own fade buffer.

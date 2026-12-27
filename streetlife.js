@@ -1,14 +1,14 @@
+import { carDetails } from './car-details.js?v=2';
 import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=1';
 // Parked cars and people on the pavements around the viewer.
-// Cars: "Generic passenger car pack" by comrade1280 (CC BY 4.0), thinned and made repaintable.
+// Original logo-free fleet. Model order and sampling weights come from the packed metadata.
 // People: Microsoft Rocketbox avatars (MIT), thinned, with a recorded walk stored as positions per frame.
 import * as THREE from 'three';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453);
 // what is actually parked on an Israeli street: mostly white, silver and grey
 export const PAINT = [[.86, .87, .87], [.88, .88, .86], [.84, .85, .86], [.55, .57, .59], [.60, .61, .62], [.28, .29, .31], [.20, .21, .23], [.03, .03, .035], [.05, .055, .07], [.05, .10, .24], [.30, .02, .02], [.45, .42, .36], [.10, .16, .17]];
-export const MIX = [0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 6, 6, 6, 6, 6, 9, 9, 9, 3, 3, 8, 1, 5]; // Israeli streets: small hatchbacks and saloons first, few big ones
 export const TINT = [[0, 24], [1, 14], [3, 11], [4, 9], [5, 12], [6, 9], [7, 6], [8, 4], [9, 5], [10, 3], [11, 2], [12, 1]].flatMap(([i, n]) => Array(n).fill(i)); // white, silver and grey, then the rest
-let lastCar = [-1, -1]; const other = (m, p) => { if (m === lastCar[0] && (p === lastCar[1] || h(m, p, lastCar[1]) < .6)) m = [2, 6, 0, 9][(m + p) % 4]; lastCar = [m, p]; return lastCar; }; // no two alike side by side
+let lastCar = [-1, -1]; const other = (m, p) => { if (m === lastCar[0] && (p === lastCar[1] || h(m, p, lastCar[1]) < .6)) m = [1, 2, 0, 3][(m + p) % 4]; lastCar = [m, p]; return lastCar; }; // no two alike side by side
 
 // eight people, many wardrobes: the shirt takes a colour of its own, the cloth keeps its folds; skin, hair and trousers stay
 const SHIRT = [[0.441, 0.27, 0.5], [0.081, 0.27, 0.5], [0.202, 0.27, 0.5], [0.256, 0.27, 0.5], [0.378, 0.43, 0.6], [0.019, 0.43, 0.6], [0.087, 0.43, 0.6], [0.13, 0.43, 0.86]]; // brightness of the original cloth, and the band of the texture its sleeves lie in
@@ -26,30 +26,175 @@ export async function loadStreetModels(v) {
   return { ch, ph };
 }
 
+export function decodeCar(l, cb) {
+  let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
+  const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2);
+  const pos = new Float32Array(p.length);
+  for (let k=0; k<p.length; k++) pos[k] = p[k] / 4000;
+  // Preserve the four-byte normal and material record on the GPU.
+  const record = new THREE.InterleavedBuffer(n.slice(), 4);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.InterleavedBufferAttribute(record, 3, 0, true));
+  g.setAttribute('aKind', new THREE.InterleavedBufferAttribute(record, 1, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(u.slice(), 2, true));
+  g.setIndex(new THREE.BufferAttribute(i.slice(), 1));
+  return g;
+}
+
+// All four tyres share dimensions and are symmetric about the origin.
+// A single instanced record replaces four floats per vertex.
+export function movingCarGeometry(source, capacity) {
+  const g = new THREE.BufferGeometry();
+  for (const [key, attr] of Object.entries(source.attributes)) g.setAttribute(key,attr);
+  g.setIndex(source.index);
+  const {position, aKind} = source.attributes;
+  const box = new THREE.Box3(), point = new THREE.Vector3();
+  for (let i=0; i<position.count; i++) if (aKind.getX(i) === 3) {
+    point.fromBufferAttribute(position,i);
+    if (point.x > 0 && point.z > 0) box.expandByPoint(point);
+  }
+  box.getCenter(point);
+  const axis = new Float32Array([point.y, point.x, (box.max.y-box.min.y)/2, point.z]);
+  g.setAttribute('axle', new THREE.InstancedBufferAttribute(axis,4,false,capacity));
+  return g;
+}
+
+// A detailed ground-floor volume can extend beyond the surveyed footprint.
+// Bucket only the additional rings. The margin lets us look up the car's
+// centre once, even when its nose crosses a cell boundary.
+export function parkingVolumes(buildings) {
+  const cells = new Map();
+  const key = (i,j) => i*100003+j;
+  for (const b of buildings) {
+    if (!b.vols || b.onRoad || b.hidden) continue;
+    for (const part of b.vols) {
+      const ring = part.pts;
+      if (!ring || ring === b.pts || part.y0 > 2 || part.y1 <= .1 || part.open) continue;
+      let l=Infinity, r=-Infinity, s=Infinity, n=-Infinity;
+      for (const [x,y] of ring) {
+        l=Math.min(l,x); r=Math.max(r,x); s=Math.min(s,y); n=Math.max(n,y);
+      }
+      const box = {l,r,s,n,part};
+      for (let i=Math.floor((l-3)/50); i<=Math.floor((r+3)/50); i++)
+        for (let j=Math.floor((s-3)/50); j<=Math.floor((n+3)/50); j++) {
+          const k=key(i,j);
+          if (!cells.has(k)) cells.set(k,[]);
+          cells.get(k).push(box);
+        }
+    }
+  }
+  return ([x,y,yaw],spec) => {
+    const nearby = cells.get(key(Math.floor(x/50),Math.floor(y/50)));
+    if (!nearby) return false;
+    const a=spec.len/2, b=spec.w/2, c=Math.cos(yaw), s=Math.sin(yaw);
+    for (const box of nearby) {
+      if (box.part.y0 > spec.h+.1 || x<box.l-3 || x>box.r+3 || y<box.s-3 || y>box.n+3) continue;
+      // Segment vs oriented rectangle, testing the two local axes and
+      // the segment normal. Parity covers a car wholly inside the ring.
+      const ring=box.part.pts;
+      let inside=false;
+      for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+        const dx=ring[i][0]-x, dy=ring[i][1]-y, ex=ring[j][0]-x, ey=ring[j][1]-y;
+        if ((dy>0)!==(ey>0) && dx > dy*(ex-dx)/(ey-dy)) inside=!inside;
+        const u=dx*c+dy*s, v=dy*c-dx*s, p=ex*c+ey*s, q=ey*c-ex*s;
+        if (Math.min(u,p)>a || Math.max(u,p)<-a || Math.min(v,q)>b || Math.max(v,q)<-b) continue;
+        if (Math.abs(u*q-v*p) <= a*Math.abs(q-v)+b*Math.abs(p-u)) return true;
+      }
+      if (inside) return true;
+    }
+    return false;
+  };
+}
+
 export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas, blocked(x, y, tree), gap(x, y), busNear(x, y), stopNear(x, y), onCar(x, y), v
   const { ch, ph } = await ctx.assets;
   ctx.assets = null;
   const low = ctx.lowq;
   // ---- cars
-  const carMat = new ctx.Lit({ roughness: .4 });
+  const mix = ch.flatMap(({weight}, i) => Array(weight).fill(i));
+  const delivery = ch.findIndex(m => m.n === 'berlingo');
+  const carMat = new ctx.Lit({ roughness: .4, side: THREE.DoubleSide });
   carMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms,ctx.probe);
+
     sh.vertexShader = 'attribute float aKind; varying float vKind; varying vec3 vCp, vCd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind = aKind; vCp = position; vCd = vec3(0.0);\n#ifdef USE_INSTANCING\n { vec3 cw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition; mat3 cm = mat3(instanceMatrix); vCd = vec3(dot(cw, cm[0]), dot(cw, cm[1]), dot(cw, cm[2])); }\n#endif').replace('#include <color_vertex>', 'vColor = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\n vColor = instanceColor;\n#endif');
-    sh.fragmentShader = 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
-        diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0; float cl = length(vCd); if (cl > 0.01 && cl < 26.0) { /* through the glass: seats and headrests against the windows of the far side */ vec3 cd = vCd / cl; float nr = 1.0 - smoothstep(14.0, 26.0, cl); vec3 sd = vec3(0.0); float ts = abs(cd.z) > 0.02 ? -vCp.z / cd.z : 99.0; vec3 q = vCp + cd * clamp(ts, 0.0, 9.0), e = vCp + cd * clamp((sign(cd.z) * 0.72 - vCp.z) / (abs(cd.z) > 0.02 ? cd.z : 0.02), 0.0, 9.0); bool sideways = abs(cd.z) > 0.35 && ts > 0.0;
-          vec3 inC = vec3(0.020, 0.021, 0.023); if (sideways) { float win = smoothstep(0.90, 0.94, e.y) * (1.0 - smoothstep(1.30, 1.36, e.y)) * step(abs(e.x + 0.15), 1.25) * (1.0 - cBx(e.xy, vec2(-0.08, 1.1), vec2(0.05, 0.3), 0.0)); inC = mix(inC, vec3(0.17, 0.19, 0.20), win); for (int r = 0; r < 2; r++) { float x0 = r == 0 ? 0.02 : -0.92; float lean = (q.y - 0.75) * -0.28; vec2 p = vec2(q.x - x0 - lean, q.y); inC = mix(inC, vec3(0.045, 0.045, 0.048), max(cBx(p, vec2(0.0, 0.82), vec2(0.075, 0.28), 0.06), cBx(p, vec2(-0.01, 1.19), vec2(0.045, 0.085), 0.03))); } }
-          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.10, 0.11, 0.115) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.040, 0.040, 0.043), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); } } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
+    sh.vertexShader = 'uniform vec3 danFrom; varying vec4 carProbe;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>', `#include <project_vertex>
+      vec3 delta = cameraPosition + mvPosition.xyz * mat3(viewMatrix) - danFrom;
+      carProbe = vec4(delta / 17., (1.-smoothstep(7.,20.,length(delta))) *
+        (1.-smoothstep(14.,32.,length(mvPosition.xyz))));`);
+    sh.fragmentShader = `
+      varying vec4 carProbe;
+      uniform samplerCube danStreet, danBefore;
+      uniform vec3 danFrom, danFromBefore;
+      uniform float danFade, streetReady;
+      vec3 streetLook(vec3 ray, vec3 delta, float blur) {
+        vec3 now = textureCube(danStreet,ray+delta,blur).rgb;
+        if (danFade >= 1.) return now;
+        vec3 old = textureCube(danBefore,ray+delta+(danFrom-danFromBefore)/17.,blur).rgb;
+        return mix(old,now,danFade);
+      }
+    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + (low ? '#define COMPACT_CAR 1\n' : '') + sh.fragmentShader.replace('void main() {', carDetails + '\nvoid main() {').replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
+        diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0;
+          pt = 0.;
+          // Glass UVs encode width and roof height in units of 1/32000 m.
+          // Work in a standard cabin with the ray scaled along with the point.
+          vec2 size = vMapUv * (65535./32000.);
+          vec3 scale = vec3(1.,1.50/size.y,1.80/size.x);
+          vec3 p = vCp*scale;
+          vec3 ray = vCd*scale;
+          float dist=length(vCd);
+          if (dist<26.) diffuseColor.rgb=mix(diffuseColor.rgb,cabinView(p,ray,dist),1.-smoothstep(13.,26.,dist));
+        } else if (vKind < -.5) {
+          pt=0.;
+          diffuseColor.rgb = vKind > -1.5 ? opticalUnit(vMapUv,normalize(vCd))
+            : intakeSurface(vCp.zy,vKind,length(vCd));
+           } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
+      .replace('#include <opaque_fragment>', `
+        // Approximate the surrounding block with a local probe. The world
+        // position is reconstructed from the view vector, including steering.
+        if (vKind < -.5 && vKind > -1.5) {
+          // A moving reflection on the clear outer cover.
+          vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+          float shine=streetReady*carProbe.w;
+          if (shine>.001) outgoingLight+=shine*.26*min(vec3(1.25),streetLook(r,carProbe.xyz,.22));
+        }
+        if (cGl + pt > .01) {
+          vec3 eye = normalize(vViewPosition);
+          vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+          float grazing = 1.-clamp(dot(eye,normal),0.,1.);
+          float fresnel = grazing*grazing*grazing*grazing;
+          float sky = smoothstep(-.08,.24,ray.y);
+          vec3 tint = mix(vec3(.16,.19,.23),vec3(.63,.79,1.),sky);
+          float mask = max(cGl,pt*.38);
+          float local = streetReady * carProbe.w;
+          outgoingLight += (1.-local)*mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
+          if (local > .001) {
+            ray.y += cGl*(.055*(vCp.y-1.1)+.007*vCp.x);
+            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(1.18,.18,cGl));
+            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.81,.86,.895),cGl);
+            // Clearcoat retains the base paint at normal incidence. Tinted
+            // glass retains a suggestion of the cabin even facing bright sky.
+            outgoingLight *= 1. - local * (.065*cGl+.085*pt);
+            // Metallic base darkens below the shoulder. Keep environmental
+            // highlights bright on dark paint and attenuate washed-out sky.
+            float shoulder = smoothstep(.2,.95,vCp.y);
+            outgoingLight *= mix(1.,.50 + .37*shoulder,local*pt);
+            float dark = 1.-vColor.g;
+            float weight = mix(.15+.17*dark,.265,cGl) + fresnel*.29;
+            float dome = smoothstep(.22,.92,ray.y);
+            coat *= mix(1.,.42,dome*cGl);
+            coat *= .73 + .50*smoothstep(.04,.55,coat.g);
+            outgoingLight = mix(outgoingLight,coat,local*weight);
+          }
+        }
+        #include <opaque_fragment>`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind < -.5 ? (vKind > -1.5 ? .115 : .39) : cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.13), max(cGl, pt * 0.4));');
   };
   const models = ctx.models;
-  function decodeCar(l, cb) {
-    let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
-    const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2), pos = new Float32Array(l.v * 3), kind = new Float32Array(l.v), nn = new Float32Array(l.v * 3);
-    for (let k = 0; k < l.v; k++) { for (let q = 0; q < 3; q++) { pos[k * 3 + q] = p[k * 3 + q] / 4000; nn[k * 3 + q] = n[k * 4 + q] / 127; } kind[k] = n[k * 4 + 3]; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u.slice(), 2, true)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setIndex(new THREE.BufferAttribute(i.slice(), 1));
-    return g;
-  }
   const CAP = low ? 24 : 90, cars = ch.map(c => c.lod.map(l => {
     const m = new THREE.InstancedMesh(undefined, carMat, CAP); m.count = 0; m.userData.ride = 'x'; m.userData.half = 1.35; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); ctx.world.add(m); models.car(m); return m; }));
   await ctx.yieldBatch();
@@ -58,7 +203,9 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   await ctx.yieldBatch();
   for (const r of ctx.roads) if (r.pts) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = GC / 2; s < L; s += GC / 2) put(r, a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L).roads.add(r); }
   for (const a of ctx.areas) if (a.k === 'parking') { const r = a.r[0]; for (let i = 0; i < r.length; i += 2) put(a, r[i], r[i + 1]).lots.add(a); }
-  const mk = (x, y, yaw, id) => { const van = ctx.workAt && h(id, 31) < .34 && ctx.workAt(x, y); if (van) return [x, y, yaw, h(id, 32) < .8 ? 3 : 5, PAINT[h(id, 33) < .7 ? 0 : 2], id]; /* delivery vans and pickups where the workshops are */ const [m, p] = other(MIX[Math.floor(h(id, 3) * MIX.length)] % ch.length, TINT[Math.floor(h(id, 5) * TINT.length)]); return [x, y, yaw, m, PAINT[p], id]; };
+  const mk = (x, y, yaw, id) => { const van = ctx.workAt && h(id, 31) < .34 && ctx.workAt(x, y); if (van) return [x, y, yaw, delivery, PAINT[h(id, 33) < .7 ? 0 : 2], id]; /* delivery vans where the workshops are */ const [m, p] = other(mix[Math.floor(h(id, 3) * mix.length)], TINT[Math.floor(h(id, 5) * TINT.length)]); return [x, y, yaw, m, PAINT[p], id]; };
+  const intersectsPart = parkingVolumes(ctx.buildings || []);
+  const clear = candidate => !intersectsPart(candidate,ch[candidate[3]]);
   const okCar = (x, y, dx, dy) => { for (const f of [-2.6, -1.3, 0, 1.3, 2.6]) for (const l of [-1.1, 1.1]) if (ctx.blocked(x + dx * f - dy * l, y + dy * f + dx * l, 0.7)) return false; return !ctx.busNear(x, y) && !ctx.stopNear(x, y) && !(ctx.lane && ctx.lane(x, y, dx, dy)); };
   // where the kerb was measured, cars stand in the real parking lane beside the carriageway, clear of every bus
   const taken = new Map(), clash = (x, y, ex, ey) => { const i = Math.floor(x / 6), j = Math.floor(y / 6), hit = (ax, ay, ux, uy, bx, by, vx, vy) => { for (const f of [-2.3, -1.1, 0, 1.1, 2.3]) for (const w of [-.95, .95]) { const px = bx + vx * f - vy * w - ax, py = by + vy * f + vx * w - ay; if (Math.abs(px * ux + py * uy) < 2.4 && Math.abs(-px * uy + py * ux) < 1) return true; } return false; };
@@ -67,17 +214,30 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / (L || 1), dy = (y1 - y0) / (L || 1);
       for (const sd of [1, -1]) for (let s = 2.7; s < L - 2.5;) { const at = run + s, k = [-2.4, 0, 2.4].map((e) => ctx.kerb(r, at + e, -sd)), v = k.some((q) => q == null) ? 0 : Math.min(...k) - r.w / 2, id = id0 + i * 17.3 + s * 1.31 + sd, ko = ctx.kerbOff ? ctx.kerbOff(r, at, sd) : null, pk = ctx.kerb(r, at, sd), vo = pk == null ? 0 : pk - r.w / 2, free = Math.min(...k) - 4.9 + (ko == null ? r.w / 2 : ko) - (vo >= 4.6 ? 4.9 : vo >= 1.85 ? 2.05 : 0), across = v >= 4.6 && free >= 6; s += across ? 2.6 : 5.6; if (v < 1.85 || at < 9 || at > tot - 9 || h(id) > .82) continue;
         const off = r.w / 2 + (across ? v - 2.45 : v - 1.02) + (h(id, 2) - .5) * .1, x = x0 + dx * (at - run) + dy * off * sd, y = y0 + dy * (at - run) - dx * off * sd, ex = across ? dy * sd : dx * sd, ey = across ? -dx * sd : dy * sd; let ok = !ctx.stopNear(x, y);
-        for (const f of [-2.3, -1.2, 0, 1.2, 2.3]) for (const w of [-.9, .9]) { const px = x + ex * f - ey * w, py = y + ey * f + ex * w; if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, 0.6)) ok = false; } if (ok && !clash(x, y, ex, ey)) out.push(mk(x, y, Math.atan2(ey, ex) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
+        if (!ok) continue;
+        const yaw = Math.atan2(ey, ex) + (h(id, 7) - .5) * .035;
+        const candidate = mk(x, y, yaw, id);
+        const spec = ch[candidate[3]], hl = spec.len / 2, hw = spec.w / 2;
+        const ux = Math.cos(yaw), uy = Math.sin(yaw);
+        for (const f of [-hl, -hl/2, 0, hl/2, hl]) for (const w of [-hw, hw]) {
+          const px = x + ux*f - uy*w, py = y + uy*f + ux*w;
+          if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, .6)) ok = false;
+        }
+        if (ok && clear(candidate) && !clash(x, y, ux, uy)) out.push(candidate); } run += L; } return out; };
   const roadCars = (r) => { if (r._cars) return r._cars; const out = (r._cars = []); if (ctx.kerb && ctx.kerb(r, 0, 1) !== undefined) return r.w < 2.5 ? out : laneCars(r, out); if (!PARK.has(ctx.cls(r)) || r.w < 5.4) return out; const both = r.w >= 7.4, base = r.pts[0][0] * 1.7 + r.pts[0][1] * 3.1; let run = 0, tot = 0; for (let i = 1; i < r.pts.length; i++) tot += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < 6) { run += L; continue; } const dx = (x1 - x0) / L, dy = (y1 - y0) / L;
       for (const sd of both ? [1, -1] : [1]) for (let s = 2.8 + h(base, i, sd) * 2; s < L - 2.8; s += 5.5) { const id = base + i * 17.3 + s * 1.31 + sd, at = run + s; if (at < 11 || at > tot - 11 || h(id) > .74) continue;
         const j = (h(id, 1) - .5) * .5, off = r.w / 2 - 1.12 + (h(id, 2) - .5) * .12, x = x0 + dx * (s + j) + dy * off * sd, y = y0 + dy * (s + j) - dx * off * sd, ox = dy * sd, oy = -dx * sd;
         if (ctx.gap(x + ox * 1.75, y + oy * 1.75) < .15 || ctx.gap(x + ox * 1.75 + dx * 3.6, y + oy * 1.75 + dy * 3.6) < .15 || ctx.gap(x + ox * 1.75 - dx * 3.6, y + oy * 1.75 - dy * 3.6) < .15 || !okCar(x, y, dx, dy)) continue; // a side street or a junction: nobody parks across it
-        out.push(mk(x, y, Math.atan2(dy * sd, dx * sd) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
+        const candidate = mk(x, y, Math.atan2(dy * sd, dx * sd) + (h(id, 7) - .5) * .035, id);
+        if (clear(candidate)) out.push(candidate); } run += L; } return out; };
   const inRing = (r, x, y) => { let c = false; for (let i = 0, n = r.length / 2; i < n; i++) { const j = (i + 1) % n, ay = r[i * 2 + 1], by = r[j * 2 + 1]; if ((ay > y) !== (by > y) && x < r[i * 2] + (r[j * 2] - r[i * 2]) * (y - ay) / (by - ay)) c = !c; } return c; };
   const lotCars = (a) => { if (a._cars) return a._cars; const out = (a._cars = []), r = a.r[0], n = r.length / 2; let b = [0, 1, 0], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = r[j * 2] - r[i * 2], dy = r[j * 2 + 1] - r[i * 2 + 1], L = Math.hypot(dx, dy); if (L > b[0]) b = [L, dx / L, dy / L, r[i * 2], r[i * 2 + 1]]; }
     const [, ux, uy, bx, by] = b, vx = -uy, vy = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < n; i++) { const px = r[i * 2] - bx, py = r[i * 2 + 1] - by, u = px * ux + py * uy, v = px * vx + py * vy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } if ((u1 - u0) * (v1 - v0) > 60000) return out;
-    for (let v = v0 + 2.9, k = 0; v < v1 - 2; v += k % 2 ? 11 : 5.2, k++) for (let u = u0 + 1.6; u < u1 - 1.2; u += 2.6) { const x = bx + ux * u + vx * v, y = by + uy * u + vy * v, id = x * 1.3 + y * 2.7; if (h(id) > .66) continue; let ok = true; for (const f of [-2.5, 2.5]) for (const l of [-1, 1]) { const px = x + vx * f + ux * l, py = y + vy * f + uy * l; if (!inRing(r, px, py) || ctx.gap(px, py) < .3) ok = false; } if (ok && okCar(x, y, vx, vy) && !clash(x, y, vx, vy)) out.push(mk(x, y, Math.atan2(vy, vx) + (h(id, 4) > .5 ? Math.PI : 0) + (h(id, 7) - .5) * .06, id)); } return out; };
+    for (let v = v0 + 2.9, k = 0; v < v1 - 2; v += k % 2 ? 11 : 5.2, k++) for (let u = u0 + 1.6; u < u1 - 1.2; u += 2.6) { const x = bx + ux * u + vx * v, y = by + uy * u + vy * v, id = x * 1.3 + y * 2.7; if (h(id) > .66) continue; let ok = true; for (const f of [-2.5, 2.5]) for (const l of [-1, 1]) { const px = x + vx * f + ux * l, py = y + vy * f + uy * l; if (!inRing(r, px, py) || ctx.gap(px, py) < .3) ok = false; } if (ok && okCar(x, y, vx, vy)) {
+        const candidate = mk(x, y, Math.atan2(vy, vx) + (h(id, 4) > .5 ? Math.PI : 0) + (h(id, 7) - .5) * .06, id);
+        if (clear(candidate) && !clash(x, y, vx, vy)) out.push(candidate);
+      } } return out; };
   // ---- people
   function decodeWalk(p, pb) {
     const FR = 16, n = p.v, raw = new Int16Array(pb, p.o, FR * n * 4), uv = new Uint16Array(pb.slice(p.o + FR * n * 8, p.o + FR * n * 8 + n * 4)), io = p.o + FR * n * 8 + n * 4, ix = new Uint16Array(pb.slice(io, io + p.i * 2)), d = new Float32Array(FR * n * 4);
@@ -145,7 +305,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
       // companion disappear whenever the available width drops below 60 cm.
       w.single = w.mate && w.p.hi.some((v, i) => v + w.p.lo[i] < .65);
       walkers.push(w); } } }
-  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 42) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
+  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 30) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
   let k = 0;
   const spots = [], spotYaw = []; // where every walker stands this frame, and which way it goes (of two ways above each other that tells which)
   const walk = (who, px, py, dx, dy, gone, sh = 0, up = 0) => { const m = people[who]; if (m.count >= m.userData.cap) return; const n = m.count++; Q.setFromAxisAngle(UP, Math.atan2(dx, -dy)); M4.compose(V.set(px, .1 + up, -py), Q, SC.set(1, 1, 1)); m.setMatrixAt(n, M4); m.userData.ia.array[n] = fr(gone / 1.52); if (!up) { spots.push(px, py); spotYaw.push(Math.atan2(dy, dx)); } m.setColorAt(n, cloth(h(who, sh), C)); }; // one more walker this frame, for life.js
