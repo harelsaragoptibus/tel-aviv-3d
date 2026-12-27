@@ -183,3 +183,26 @@ test('paint palette stays clear of the upholstery half of the atlas', () => {
     }
   }
 });
+
+test('crossovers retain their shorter side glass, raised sills and larger tyres at both resolutions', () => {
+  for (const name of ['tucson', 'sportage', 'atto3']) {
+    const car = cars.find(c => c.n === name);
+    for (const {o,v} of car.lod) {
+      const normals = o + Math.ceil(v*6/4)*4;
+      let tyreTop = 0, sill = Infinity, quarter = Infinity;
+      for (let j=0; j<v; j++) {
+        const pos = o+6*j;
+        const x = bytes.readInt16LE(pos)/4000;
+        const y = bytes.readInt16LE(pos+2)/4000;
+        const z = bytes.readInt16LE(pos+4)/4000;
+        const kind = bytes.readInt8(normals+4*j+3);
+        if (kind === 3) tyreTop = Math.max(tyreTop,y);
+        if (kind === 0 && Math.abs(x)<.8) sill = Math.min(sill,y);
+        if (kind === 1 && Math.abs(z)>.74) quarter = Math.min(quarter,x);
+      }
+      assert.ok(tyreTop > .715 && tyreTop < .76, name+' tyre diameter');
+      assert.ok(sill > .18 && sill < .23, name+' sill');
+      assert.ok(quarter > -1.62 && quarter < -1.35, name+' quarter glass');
+    }
+  }
+});

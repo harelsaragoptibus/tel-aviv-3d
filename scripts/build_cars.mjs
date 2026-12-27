@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=6';
+import { reviewCar, fleet } from '../israeli-cars.js?v=7';
 await opt.ready;
 const chunks = [],
   palette = [],

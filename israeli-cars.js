@@ -10,10 +10,10 @@ export const fleet = {
   i20: [4040, 1750, 1450, 2580, 5, 'hatch', 'wedge', 0x455366, 8, -2.16, -1.66, 0.49, 1.39],
   mazda3: [4660, 1795, 1440, 2725, 9, 'sedan', 'shield', 0x8d101b, 10, -1.95, -0.94, 0.23, 1.12],
   octavia: [4689, 1829, 1470, 2686, 7, 'sedan', 'vertical', 0x899299, 7, -2.06, -1.16, 0.49, 1.32],
-  sportage: [4485, 1855, 1645, 2670, 10, 'utility', 'pinch', 0xd6d9db, 5, -2.17, -1.82, 0.46, 1.25],
-  tucson: [4500, 1865, 1650, 2680, 9, 'utility', 'facets', 0x56616e, 6, -2.15, -1.74, 0.52, 1.29],
+  sportage: [4485, 1855, 1645, 2670, 10, 'utility', 'pinch', 0xd6d9db, 5, -2.11, -1.56, 0.32, 1.14],
+  tucson: [4500, 1865, 1650, 2680, 9, 'utility', 'facets', 0x56616e, 5, -2.09, -1.49, 0.37, 1.17],
   yaris: [3940, 1745, 1500, 2560, 6, 'hatch', 'mouth', 0xe6e6e5, 7, -2.13, -1.72, 0.39, 1.33],
-  atto3: [4455, 1875, 1615, 2720, 5, 'utility', 'blade', 0x167eba, 5, -2.17, -1.86, 0.49, 1.29],
+  atto3: [4455, 1875, 1615, 2720, 5, 'utility', 'blade', 0x167eba, 5, -2.12, -1.59, 0.34, 1.18],
   geometry: [4432, 1833, 1560, 2700, 5, 'fastback', 'closed', 0xc8cdd1, 5, -2.14, -1.42, 0.33, 1.19],
   niro: [4355, 1805, 1545, 2700, 3, 'estate', 'pinch', 0x36465c, 5, -2.18, -1.93, 0.53, 1.31],
   taxi: [4689, 1829, 1470, 2686, 4, 'sedan', 'vertical', 0xffffff, 7, -2.06, -1.16, 0.49, 1.32],
@@ -31,10 +31,10 @@ const profiles = {
   i20:      [[1.033,1.099,.988,.895,.686],.199,.098,.082,.041,.186,.021,.633,.052],
   mazda3:   [[.941,1.004,.949,.867,.69],  .263,.138,.092,.064,.254,.029,.706,.067],
   octavia:  [[.974,.986,.943,.866,.726],  .205,.073,.058,.034,.145,.012,.632,.024],
-  sportage: [[1.066,1.154,1.024,.966,.782],.245,.128,.096,.068,.26,.034,.674,.048],
-  tucson:   [[1.084,1.175,1.042,.958,.776],.232,.116,.086,.063,.242,.041,.695,.028],
+  sportage: [[1.127,1.215,1.063,1.006,.837],.262,.146,.101,.066,.29,.041,.661,.048],
+  tucson:   [[1.131,1.234,1.078,1.016,.851],.269,.158,.093,.063,.294,.052,.664,.028],
   yaris:    [[1.026,1.132,.984,.885,.67], .248,.141,.107,.081,.267,.036,.601,.088],
-  atto3:    [[1.078,1.127,1.021,.932,.79],.226,.103,.099,.062,.214,.024,.682,.058],
+  atto3:    [[1.098,1.196,1.056,.985,.795],.248,.134,.095,.071,.258,.039,.655,.058],
   geometry: [[1.132,1.139,1.036,.895,.695],.256,.189,.104,.071,.245,.018,.667,.082],
   niro:     [[1.061,1.085,1.012,.954,.816],.185,.051,.077,.041,.169,.014,.646,.032],
   berlingo: [[.992,1.006,.987,.927,.82],  .084,.024,.057,.025,.126,.014,.556,.041],
@@ -82,13 +82,14 @@ export function reviewCar(model, detail = 'review') {
   const van = style === 'cargo',
     sedan = style === 'sedan',
     suv = !sedan;
-  const rails = style === 'utility' || style === 'estate';
+  const crossover = style === 'utility';
+  const rails = crossover || style === 'estate';
   const ev = grille === 'blade' || grille === 'closed';
   const [heights, inset, aftDrop, foreDrop, crown, sweepDepth, muscle, rim, rake] =
     profiles[model === 'taxi' ? 'octavia' : model];
   const root = new T.Group();
   const [nose, tail, width, height, axle, radius, belt] = suv
-    ? [2.225, 2.23, 0.9375, 1.615, 1.36, 0.352, 1.043]
+    ? [2.225, 2.23, 0.9375, 1.615, 1.36, crossover ? (ev ? .364 : .371) : .352, 1.043]
     : [2.285, 2.345, 0.89, 1.435, 1.35, 0.317, 0.941];
   const material = (color, metalness = 0.35, roughness = 0.27) =>
     new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
@@ -197,7 +198,7 @@ export function reviewCar(model, detail = 'review') {
     mesh(new T.SphereGeometry(1, preview ? 24 : far ? 6 : 10, preview ? 12 : far ? 4 : 6), mat, x, y, z).scale.set(a, b, c);
   }
   const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  const arch = radius + 0.038;
+  const arch = radius + (crossover ? .046 : .038);
   const edge = (x) => width - 0.09 * Math.pow(Math.abs(x) / (x > 0 ? nose : tail), 8);
   // Interpolate the section heights with continuous slopes at the axles.
   const shoulder = (x) => {
@@ -218,7 +219,7 @@ export function reviewCar(model, detail = 'review') {
   function flank(x, bottom) {
     const h=shoulder(x), w=edge(x);
     const d=Math.abs(x)-axle;
-    const flare=muscle*Math.exp(-((d/.53)**2));
+    const flare=(crossover ? .45 : 1)*muscle*Math.exp(-((d/.53)**2));
     const noseBlend=T.MathUtils.smoothstep(Math.abs(x)-axle,.34,.84);
     const zAt=y=>{
       const u=(h-y)/(h-.17);
@@ -268,7 +269,7 @@ export function reviewCar(model, detail = 'review') {
   const cabin = [
     [rear, shoulder(rear) + 0.024, width - 0.136],
     [back, height-aftDrop, width-inset-.019],
-    [back*.77, height-aftDrop*.34, width-inset-.006],
+    [back*(crossover ? .65 : .77), height-aftDrop*(crossover ? .25 : .34), width-inset-.006],
     [van ? -.71 : sedan ? -.32 : -.21, height, width-inset],
     [front*.65, height-foreDrop*.32, width-inset-.009],
     [front, height-foreDrop, width-inset-.022],
@@ -332,17 +333,22 @@ export function reviewCar(model, detail = 'review') {
         [, h, w] = base(x);
       return [x, h + (y - h) * f, w + (z - w) * f + s * 0.012];
     };
-    const windowRows = cabin.map((_, i) => [pane(i, 0.09), pane(i, 0.895)]);
+    // Let the sill climb into the rear shoulder. Keep the B-pillar
+    // upright while the roof and quarter light converge behind it.
+    const windowRows = cabin.map((_, i) => [
+      pane(i, crossover ? [.09,.36,.235,.14,.115,.1,.09][i] : .09),
+      pane(i, .895),
+    ]);
     // Rear quarter glass tapers ahead of a painted C-pillar.
-    const pillar = { picanto:.19, i10:.13, i20:.24, yaris:.255, tucson:.18,
-      sportage:.132, atto3:.137, niro:.092, geometry:.16 }[model] || 0;
+    const pillar = { picanto:.19, i10:.13, i20:.24, yaris:.255, tucson:.267,
+      sportage:.208, atto3:.233, niro:.092, geometry:.16 }[model] || 0;
     const tip = sedan ? rear + (model === 'mazda3' ? .43 : .33) : back + .014;
     if (pillar) {
       // Keep the rear tip behind the top of the first pane.
       const [lo,hi] = windowRows[1];
       lo[0] += pillar*.65;
       hi[0] += pillar;
-      lo[1] += pillar*.34;
+      lo[1] += pillar*(crossover ? .16 : .34);
       hi[1] += aftDrop*.37;
     }
     windowRows[0] = [
@@ -440,7 +446,12 @@ export function reviewCar(model, detail = 'review') {
       0.011,
       black,
     );
-    if (rails)
+    if (crossover && s === 1) {
+      // A short body-colour lip over the rear screen, following its crown.
+      skin(ring(cabin[1]).map(([x,y,z])=>[
+        [x+.17,y+.052,z],[x-.139,y+.018,z],[x-.161,y-.014,z]
+      ]),paint);
+    } else if (!crossover && rails)
       line(
         rail.slice(1, 5).map(([x, y, z]) => [x, y + 0.063, z * 0.87]),
         0.022,
@@ -521,10 +532,16 @@ export function reviewCar(model, detail = 'review') {
       const z = s * (edge(x) - 0.035);
       // A continuous flange returns into the wheel well. Its outer
       // edge flattens slightly at the top on the angular crossovers.
-      const lip = rails ? (model==='tucson' ? .065 : .053) : .022;
+      const lip = crossover ? (model==='tucson' ? .079 : .064) : rails ? .053 : .022;
       const moulding = (t,drop=0) => {
         const a=t*Math.PI;
-        return [[-.011,-.035],[.003,.013],[lip*.78,.015],[lip,-.003]].map(([r,d])=>{
+        // Follow the flare through the crown so the painted fender
+        // cannot poke through the dark outer band.
+        const proud = .029 + .026*Math.cos(a)**2;
+        const section = crossover
+          ? [[-.011,-.035],[.003,proud],[lip*.81,proud+.002],[lip,.009]]
+          : [[-.011,-.035],[.003,.013],[lip*.78,.015],[lip,-.003]];
+        return section.map(([r,d])=>{
           const u=x+(arch+r)*Math.cos(a);
           const rise=(arch+r)*Math.sin(a);
           const flat=model==='tucson' ? .56*r*Math.sin(a)**8 : 0;
@@ -588,6 +605,18 @@ export function reviewCar(model, detail = 'review') {
         oval(x + 0.043 * Math.sin(a), radius + 0.043 * Math.cos(a), z + s * 0.037, 0.007, 0.007, 0.005, chrome);
         const spoke = (r, b, d) => [x + r * Math.sin(a + b), radius + r * Math.cos(a + b), z + s * d];
         for (const sign of [-1, 1]) {
+          // Fork the machined face around a dark central web.
+          if (crossover) {
+            const fork = ev ? .34 : model==='tucson' ? .287 : .234;
+            const blade = (b,d) => [
+              [spoke(.045,sign*.11-b,d),spoke(.045,sign*.11+b,d)],
+              [spoke(bead*.58,sign*.099-b,d+.009),spoke(bead*.58,sign*.099+b,d+.009)],
+              [spoke(bead*.99,sign*fork-b*.64,d-.009),spoke(bead*.99,sign*fork+b*.64,d-.009)]
+            ];
+            if (!far) skin(blade(.176,.023),trim);
+            skin(blade(.082,.032),chrome);
+            continue;
+          }
           const blade = (b, d) => [
             [spoke(0.051, -b, d), spoke(0.051, b, d)],
             [spoke(bead * .63, sign * 0.126 - b, d + 0.009), spoke(bead * .63, sign * 0.126 + b, d + 0.009)],
@@ -645,10 +674,11 @@ export function reviewCar(model, detail = 'review') {
           grille === 'pinch' || grille === 'facets' ? -5 : -2;
       };
       const deep = grille === 'shield' || grille === 'vertical' || grille === 'facets';
-      const top = ev ? .342 : deep ? .59 : grille === 'mouth' ? .604 :
+      const top = crossover ? (ev ? .396 : .46) : ev ? .342 : deep ? .59 : grille === 'mouth' ? .604 :
         grille === 'pinch' ? .412 : suv ? .468 : .512;
       const half = (y) => {
         const f = (y - 0.21) / (top - 0.21);
+        if (crossover) return .568-.132*f+.025*Math.sin(f*Math.PI);
         if (grille === 'shield') return 0.31 + 0.27 * Math.sqrt(f);
         if (grille === 'facets') return 0.46 + 0.25 * f;
         if (grille === 'mouth') return .583-.29*f*f;
@@ -691,7 +721,7 @@ export function reviewCar(model, detail = 'review') {
         );
       }
       if (grille === 'pinch' || grille === 'facets' || grille === 'split') {
-        const jaw = model === 'picanto' ? .428 : model === 'niro' ? .553 : grille === 'pinch' ? .51 : .59;
+        const jaw = crossover ? (model==='tucson' ? .552 : .435) : model === 'picanto' ? .428 : model === 'niro' ? .553 : grille === 'pinch' ? .51 : .59;
         intake(
           range(30, (t) => {
             const z = (2 * t - 1) * jaw;
@@ -728,7 +758,16 @@ export function reviewCar(model, detail = 'review') {
         const low = top - (ev ? .025 : .045+.046*arc);
         return [face(z,low,.019),face(z,top,.019)];
       };
-      if (!deep && grille !== 'pinch') {
+      if (crossover && !ev) {
+        // A curved upper surround ties both light guides into the grille.
+        const edgePoint=(t,v)=>{
+          const z=(2*t-1)*.412;
+          const y=h-.128+.061*(z/.412)**2;
+          return face(z,y+v*.019,.036);
+        };
+        skin(range(24,t=>[edgePoint(t,0),edgePoint(t,1)]),trim);
+        line(range(24,t=>edgePoint(t,1)),.0055,alloy);
+      } else if (!deep && grille !== 'pinch') {
         skin(range(30,rim),ev ? seam : trim);
         line(range(30,t=>rim(t)[0]),.005,alloy);
       }
@@ -748,8 +787,9 @@ export function reviewCar(model, detail = 'review') {
       for (const k of [-1, 1]) {
         const q = (z, y, d = 0.022) => face(k * z, y, d);
         for (const z of [0.354, 0.767]) oval(...q(z, 0.473, 0.009), 0.006, 0.009, 0.009, seam);
-        const vent =
-          ev || rails
+        const vent = crossover
+          ? [[.521,.328,.369],[.648,.29,.59],[.748,.314,.54]]
+          : ev || rails
             ? [
                 [0.456, 0.364, 0.427],
                 [0.673, 0.325, 0.523],
@@ -768,7 +808,17 @@ export function reviewCar(model, detail = 'review') {
           }),
           black,
         );
-        if (ev || rails) {
+        if (crossover) {
+          const surround = [[.521,.328],[.648,.29],[.748,.314],[.748,.54],[.648,.59]];
+          line(surround.map(([z,y])=>q(z,y,.024)),.012,trim);
+          if (!far) {
+            line([q(.578,.341),q(.673,.329),q(.721,.346)],.009,alloy);
+            for (const y of [.386,.455]) {
+              oval(...q(.672,y,.031),.016,.026,.044,chrome);
+              oval(...q(.672,y,.043),.009,.02,.038,glass);
+            }
+          }
+        } else if (ev || rails) {
           for (let j = 0; j < 4; j++)
             line([q(0.46 + j * 0.063, 0.39 + j * 0.029, 0.027), q(0.705, 0.358 + j * 0.044, 0.027)], 0.008, seam);
           line([q(.456,.364),q(.67,.325),q(.73,.32)],.007,seam);
@@ -785,18 +835,24 @@ export function reviewCar(model, detail = 'review') {
             : grille === 'pinch' ? .096*(1-t) : grille === 'wedge' ? 0.055 * t : grille === 'hex' ? 0.052 : 0;
           return q(z, h - d * (grille === 'shield' || grille === 'closed' ? 0.68 : 1) - drop, u);
         };
-        if (grille === 'facets' || van)
+        if (van)
           for (let j = 0; j < 3; j++)
             line([q(.505+.017*j,.53+.045*j,.033), q(.647+.017*j,.544+.045*j,.035)], .009, running);
 
-        if (grille === 'pinch') {
+        if (!crossover && grille === 'pinch') {
           for (const z of [.615,.679]) for (const y of [.382,.442]) {
             oval(...q(z,y,.026),.014,.028,.028,seam);
             oval(...q(z,y,.034),.014,.02,.019,glass);
           }
         }
         const housing = (t, v, depth) => {
-          const z = 0.311 + t * (w - 0.311);
+          const start = crossover ? (ev ? .349 : .285) : .311;
+          const z = start + t * (w - start);
+          if (crossover) {
+            const brow = .111*(1-t)+.018-.023*Math.sin(t*Math.PI);
+            const thickness = .022+(ev ? .053 : .082)*Math.sin(t*Math.PI)+.021*t;
+            return q(z,h-brow-v*thickness,depth);
+          }
           const lensDepth = style === 'city' ? .126 : ev ? .033 : model === 'yaris' ? .105 : sedan ? .059 : .077;
           const bottom = .090 + lensDepth*Math.sin(t*Math.PI) + .015*t;
           const top = .055 - .038*t + .016*Math.sin(t*Math.PI);
@@ -806,7 +862,7 @@ export function reviewCar(model, detail = 'review') {
         // diffuser and housing share their exact tip heights on both faces.
         const turn = (t,v,depth) => {
           const [start,y] = housing(1,v,depth);
-          const reach = ev ? .16 : sedan ? .24 : .19;
+          const reach = crossover ? .295 : ev ? .16 : sedan ? .24 : .19;
           const u = nose-reach*t;
           const tip = shoulder(nose-reach)-.044;
           return [u+(start-nose)*(1-t)**3,y+(tip-y)*t,
@@ -819,7 +875,7 @@ export function reviewCar(model, detail = 'review') {
         if (!preview) {
           // A continuous convex lens, including the swept tip. Supply
           // local coordinates to shade the recessed optics in one pass.
-          const steps=far ? 12 : 24, rows=far ? 3 : 6, bend=far ? 3 : 6;
+          const steps=far ? 12 : 24, rows=far ? 3 : crossover ? 5 : 6, bend=far ? 3 : 6;
           const coords=[];
           const lensRows=range(steps+bend,f=>{
             const t=f*(steps+bend)/steps;
@@ -1077,7 +1133,9 @@ export function reviewCar(model, detail = 'review') {
       const sweep = (.091+.39*sweepDepth) * (.43*q*q+.57*q**6);
       // Return the valance under the bumper. Scoop the corners at the
       // side intakes and carry the leading ridge around to the arch.
-      const lip = .016 - .125*(1-T.MathUtils.smoothstep(y,.15,.35))
+      const lip = crossover
+        ? .025 - .086*(1-T.MathUtils.smoothstep(y,.14,.405)) - .045*T.MathUtils.smoothstep(y,.57,.91)
+        : .016 - .125*(1-T.MathUtils.smoothstep(y,.15,.35))
         - .035*Math.exp(-(((y-.417)/.152)**2 + ((q-.81)/.175)**2))
         + .032*Math.exp(-(((y-.545)/.115)**2))*q*q;
       const recess = (a, b) => Math.exp(-(((y - a) / b) ** 2));
@@ -1139,7 +1197,8 @@ export function reviewCar(model, detail = 'review') {
         side += Math.sign(z)*waist*taper*(press*(1-archRise)+archRise*(.011+.028*(1-T.MathUtils.smoothstep(y,.68,.855))))
           * T.MathUtils.smoothstep(depth,-.08,.075);
       }
-      const bodyY = y * wheelScale + Math.max(0, (y - 0.59) / (height - 0.59)) * (roofHeight / 1000 - height * wheelScale);
+      const lift = crossover ? .053*(1-T.MathUtils.smoothstep(y,.21,.72)) : 0;
+      const bodyY = lift + y * wheelScale + Math.max(0, (y - 0.59) / (height - 0.59)) * (roofHeight / 1000 - height * wheelScale);
       p.setXYZ(i, Math.sign(x) * mapped, part.userData.axle ? y * wheelScale : bodyY, (side * bodyWidth) / (2000 * width));
     }
     part.geometry.computeVertexNormals();
