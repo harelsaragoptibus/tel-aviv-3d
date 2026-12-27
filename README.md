@@ -235,3 +235,12 @@ is simplified. Its simplifier also considers the surface normals so a
 small change in geometry does not introduce a sharp bend in a reflection.
 The wheel openings cut through the side profile. Their borders and the
 underside are the only intentional openings in this shell.
+
+The map uses original procedural optics in [car-details.js](car-details.js).
+Negative signed material IDs identify the outer headlight lens (−1) and
+four intake patterns (−2 through −5). Lens UVs span the full enclosure,
+including the return around the fender. The shader shades projector cups,
+flutes and a light guide under a local street reflection. Near cabins use
+ray intersections with curved seats and the tilted steering wheel. The
+compact shader omits those intersections. These effects use no external
+images or additional transparent draw passes.

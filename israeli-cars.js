@@ -145,7 +145,7 @@ export function reviewCar(model, detail = 'review') {
     g.setAttribute('position', new T.Float32BufferAttribute(rows.flat(2), 3));
     g.setIndex(indices);
     g.computeVertexNormals();
-    mesh(g, mat);
+    return mesh(g, mat);
   }
   function line(points, r, mat) {
     mesh(
@@ -604,36 +604,43 @@ export function reviewCar(model, detail = 'review') {
       );
     }
     if (s > 0) {
+      // Negative kinds are opaque optical materials. Keep them distinct
+      // from rotating wheels (+3) and the running lights (+2).
+      const intake = rows => {
+        const grilleMesh = skin(rows,trim);
+        grilleMesh.userData.kind = grille === 'vertical' ? -3 :
+          grille === 'shield' || grille === 'mouth' || grille === 'hex' ? -4 :
+          grille === 'pinch' || grille === 'facets' ? -5 : -2;
+      };
       const deep = grille === 'shield' || grille === 'vertical' || grille === 'facets';
-      const top = ev ? 0.35 : deep ? 0.59 : grille === 'mouth' ? 0.68 : suv ? 0.475 : 0.512;
+      const top = ev ? .342 : deep ? .59 : grille === 'mouth' ? .604 :
+        grille === 'pinch' ? .412 : suv ? .468 : .512;
       const half = (y) => {
         const f = (y - 0.21) / (top - 0.21);
         if (grille === 'shield') return 0.31 + 0.27 * Math.sqrt(f);
         if (grille === 'facets') return 0.46 + 0.25 * f;
-        if (grille === 'mouth') return 0.653 - 0.31 * f * f;
-        if (grille === 'pinch') return 0.54 - 0.09 * Math.sin(f * Math.PI);
+        if (grille === 'mouth') return .583-.29*f*f;
+        if (grille === 'pinch') return .557-.092*f;
         if (grille === 'hex') return 0.49 + 0.11 * Math.sin(f * Math.PI);
         return (suv ? 0.57 : 0.665) - (suv ? 0.19 : 0.264) * f;
       };
-      skin(
+      intake(
         range(36, (t) =>
           range(14, (u) => {
             const y = 0.21 + u * (top - 0.21);
             return face((2 * t - 1) * half(y), y, 0.014);
           }),
         ),
-        black,
       );
       if (grille === 'vertical' || grille === 'shield') {
         const high = grille === 'vertical' ? 0.69 : 0.65;
-        skin(
+        intake(
           range(30, (t) => [face((t * 2 - 1) * 0.37, 0.427, 0.021), face((t * 2 - 1) * 0.5, high, 0.021)]),
-          black,
         );
-        if (grille==='vertical') {
+        if (preview && grille==='vertical') {
           for(let i=-10;i<=10;i++)
             line([face(i*.036,.437,.028),face(i*.047,high,.028)],.006,alloy);
-        } else if (!far) {
+        } else if (preview) {
           for(let j=0;j<5;j++){
             const y=.462+j*.037, half=.356+j*.027;
             line(range(32,t=>face((t*2-1)*half,y+.009*Math.cos(32*Math.PI*t),.031)),.005,seam);
@@ -653,13 +660,12 @@ export function reviewCar(model, detail = 'review') {
       }
       if (grille === 'pinch' || grille === 'facets' || grille === 'split') {
         const jaw = model === 'picanto' ? .428 : model === 'niro' ? .553 : grille === 'pinch' ? .51 : .59;
-        skin(
+        intake(
           range(30, (t) => {
             const z = (2 * t - 1) * jaw;
             const inset = grille === 'pinch' ? 0.054 * Math.exp(-18 * z * z) : 0;
             return [face(z * 0.88, 0.504 + inset, 0.021), face(z, h - 0.069 - inset, 0.026)];
           }),
-          black,
         );
         line(
           range(24, (t) => face((2 * t - 1) * jaw * 0.88, 0.505 + 0.049 * Math.exp(-18 * (t - 0.5) ** 2), 0.03)),
@@ -667,55 +673,42 @@ export function reviewCar(model, detail = 'review') {
           alloy,
         );
       }
-      if (grille === 'pinch' && !far) {
+      if (grille === 'pinch' && preview) {
         for (let i=-7;i<=7;i++) {
           const z=i*.052;
           const y=.523+.052*Math.exp(-18*z*z);
           line([face(z-.015,y,.036),face(z+.014,(y+h-.07)*.5,.036),face(z-.015,h-.083,.036)],.0045,seam);
         }
       }
-      if (grille === 'facets') {
-        for (let i = -4; i <= 4; i++)
-          for (let j = 0; j < 3; j++) {
-            const z = i * 0.099,
-              y = 0.314 + j * 0.092;
-            skin(
-              [
-                [face(z - 0.046, y + 0.067, 0.029), face(z, y, 0.029)],
-                [face(z + 0.046, y + 0.067, 0.029), face(z + 0.021, y + 0.025, 0.04)],
-              ],
-              seam,
-            );
-          }
-      }
-      if (!far)
+      // The cellular material supplies the facets. Raised tiles pierced the plate.
+      if (preview)
         for (let y = 0.232; y < top; y += preview ? 0.032 : 0.058) {
           const a = half(y);
           band(-a, a, y, y + 0.006, seam, 0.019);
           band(-a, a, y - 0.012, y, trim, 0.017);
         }
-      skin(
-        range(48, (t) => {
-          const z = t * 0.92 - 0.46,
-            q = (z / 0.46) ** 2;
-          return [face(z, h - 0.145 + q * 0.054, 0.011), face(z, h - 0.049 + q * 0.009, 0.012)];
-        }),
-        ev ? alloy : black,
-      );
-      line(
-        range(36, (t) => face(0.88 * t - 0.44, h - 0.14 + 0.05 * (2 * t - 1) ** 2, 0.018)),
-        0.006,
-        chrome,
-      );
-      band(-0.66, 0.66, 0.184, 0.21, trim);
-      band(-0.44, 0.44, h - 0.048, h - 0.015, paint, 0.017);
+      // Carry the top intake into the inner ends of the lamps, leaving
+      // a continuous painted bumper between the two air openings.
+      const rim = t => {
+        const z = (2*t-1)*.411;
+        const arc = 1-(z/.411)**2;
+        const top = h-.039-.034*arc;
+        const low = top - (ev ? .025 : .045+.046*arc);
+        return [face(z,low,.019),face(z,top,.019)];
+      };
+      if (!deep && grille !== 'pinch') {
+        skin(range(30,rim),ev ? seam : trim);
+        line(range(30,t=>rim(t)[0]),.005,alloy);
+      }
+      // Shallow chin spoiler follows the bumper radius and rises at
+      // both ends. Avoid a flat silver bar across the lower fascia.
+      const chin=(t,v)=>{
+        const z=(2*t-1)*.728;
+        return face(z,.193+.055*(z/.728)**6+v*.034,.014+.012*v);
+      };
+      skin(range(32,t=>[chin(t,0),chin(t,1)]),trim);
+      if (!far) line(range(32,t=>chin(t,1)),.004,seam);
       if (ev || rails) {
-        band(-0.61, 0.61, 0.186, 0.222, alloy, 0.021);
-        line(
-          range(32, (t) => face((t - 0.5) * 1.44, 0.244 + 0.074 * (2 * t - 1) ** 6, 0.035)),
-          0.018,
-          chrome,
-        );
         band(-0.335, 0.335, 0.347, 0.489, trim, 0.018);
       }
       for (const k of [-1, 1]) {
@@ -760,15 +753,19 @@ export function reviewCar(model, detail = 'review') {
         };
         if (grille === 'facets' || van)
           for (let j = 0; j < 3; j++)
-            line([q(0.52 + 0.027 * j, 0.54 + 0.047 * j, 0.033), q(0.694 + 0.017 * j, 0.565 + 0.047 * j, 0.035)], 0.013, running);
-        if (grille === 'mouth' || grille === 'hex') oval(...q(0.642, 0.39, 0.028), 0.014, 0.043, 0.043, lens);
-        if (grille === 'pinch')
-          for (const z of [0.62, 0.695]) for (const y of [0.354, 0.421]) oval(...q(z, y, 0.028), 0.013, 0.023, 0.023, running);
+            line([q(.505+.017*j,.53+.045*j,.033), q(.647+.017*j,.544+.045*j,.035)], .009, running);
+
+        if (grille === 'pinch') {
+          for (const z of [.615,.679]) for (const y of [.382,.442]) {
+            oval(...q(z,y,.026),.014,.028,.028,seam);
+            oval(...q(z,y,.034),.014,.02,.019,glass);
+          }
+        }
         const housing = (t, v, depth) => {
           const z = 0.311 + t * (w - 0.311);
           const lensDepth = style === 'city' ? .126 : ev ? .033 : model === 'yaris' ? .105 : sedan ? .059 : .077;
-          const bottom = .105 + lensDepth*Math.sin(t*Math.PI) - .004*t;
-          const top = 0.049 - 0.036 * t;
+          const bottom = .090 + lensDepth*Math.sin(t*Math.PI) + .015*t;
+          const top = .055 - .038*t + .016*Math.sin(t*Math.PI);
           return lamp(z, top + v * (bottom - top), depth);
         };
         // Sweep the same lens cross-section around the corner. The
@@ -785,70 +782,90 @@ export function reviewCar(model, detail = 'review') {
           ...range(32,t=>housing(t,v,d)),
           ...range(8,t=>turn(t,v,d)).slice(1),
         ];
-        skin([
-          ...range(32,t=>range(5,v=>housing(t,v,.014))),
-          ...range(8,t=>range(5,v=>turn(t,v,.014))).slice(1),
-        ],trim);
-        skin(range(6,t=>[turn(t*.76,.24,.019),turn(t*.76,.65,.019)]),seam);
-        skin(
-          range(32, (t) => range(8, (v) => housing(t, v, 0.042 + 0.006 * Math.sin(v * Math.PI)))),
-          cover,
-        );
-        line(
-          strip(.02,.026),
-          0.004,
-          chrome,
-        );
-        line(
-          strip(.93,.027),
-          0.007,
-          running,
-        );
-        if (!far) {
-          // Stepped reflector bowls and a continuous diffuser recessed
-          // behind the projector lenses, visible in opaque map batches.
-          const facets = [.035,.22,.365,.52,.68,.81,.96];
-          for (let i=1; i<facets.length; i++) {
-            skin(range(4, t => {
-              const a=facets[i-1], b=facets[i];
-              const u=a + (b-a)*t;
-              const inset=.018 + .006*Math.sin(Math.PI*t);
-              return [housing(u,.27,inset),housing(u,.69,inset+.002)];
-            }), i%2 ? seam : lens);
-          }
-          skin(range(24,t => [
-            housing(t,.065,.039), housing(t,.21,.04)
-          ]), running);
-          skin(range(20,t => [
-            housing(t,.76,.035), housing(t,.86,.039)
-          ]), alloy);
-          skin(range(6,t => [
-            housing(.83+.15*t,.26,.039), housing(.85+.13*t,.57,.037)
-          ]), material(0xe79538));
-        }
-        for (const z of suv ? [0.51, 0.59, 0.67] : [0.522, 0.632]) {
-          const r = suv ? 0.026 : 0.034;
-
+        if (!preview) {
+          // A continuous convex lens, including the swept tip. Supply
+          // local coordinates to shade the recessed optics in one pass.
+          const steps=far ? 12 : 24, rows=far ? 3 : 6, bend=far ? 3 : 6;
+          const coords=[];
+          const lensRows=range(steps+bend,f=>{
+            const t=f*(steps+bend)/steps;
+            return range(rows,v=>{
+              coords.push(f,v);
+              const depth=.024+.013*Math.sin(Math.PI*v)*Math.min(1,Math.max(0,(1.25-t)*4));
+              return t<=1 ? housing(t,v,depth) : turn((t-1)*4,v,depth);
+            });
+          });
+          const lampMesh=skin(lensRows,lens);
+          lampMesh.userData.kind=-1;
+          lampMesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+          line(strip(.945,.032),.0045,seam);
+          line(strip(.105,.033),.007,running);
+        } else {
+          skin([
+            ...range(32,t=>range(5,v=>housing(t,v,.014))),
+            ...range(8,t=>range(5,v=>turn(t,v,.014))).slice(1),
+          ],trim);
+          skin(range(6,t=>[turn(t*.76,.24,.019),turn(t*.76,.65,.019)]),seam);
+          skin(
+            range(32, (t) => range(8, (v) => housing(t, v, 0.042 + 0.006 * Math.sin(v * Math.PI)))),
+            cover,
+          );
           line(
-            range(32, (t) => lamp(z + r * Math.cos(t * 2 * Math.PI), 0.09 + r * Math.sin(t * 2 * Math.PI), 0.031)),
-            0.0035,
+            strip(.02,.026),
+            0.004,
+            chrome,
+          );
+          line(
+            strip(.93,.027),
+            0.007,
+            running,
+          );
+          if (!far) {
+            // Stepped reflector bowls and a continuous diffuser recessed
+            // behind the projector lenses, visible in opaque map batches.
+            const facets = [.035,.22,.365,.52,.68,.81,.96];
+            for (let i=1; i<facets.length; i++) {
+              skin(range(4, t => {
+                const a=facets[i-1], b=facets[i];
+                const u=a + (b-a)*t;
+                const inset=.018 + .006*Math.sin(Math.PI*t);
+                return [housing(u,.27,inset),housing(u,.69,inset+.002)];
+              }), i%2 ? seam : lens);
+            }
+            skin(range(24,t => [
+              housing(t,.065,.039), housing(t,.21,.04)
+            ]), running);
+            skin(range(20,t => [
+              housing(t,.76,.035), housing(t,.86,.039)
+            ]), alloy);
+            skin(range(6,t => [
+              housing(.83+.15*t,.26,.039), housing(.85+.13*t,.57,.037)
+            ]), material(0xe79538));
+          }
+          for (const z of suv ? [0.51, 0.59, 0.67] : [0.522, 0.632]) {
+            const r = suv ? 0.026 : 0.034;
+
+            line(
+              range(32, (t) => lamp(z + r * Math.cos(t * 2 * Math.PI), 0.09 + r * Math.sin(t * 2 * Math.PI), 0.031)),
+              0.0035,
+              alloy,
+            );
+            oval(...lamp(z, 0.09, 0.023), 0.01, r * 0.89, r * 0.96, lens);
+            oval(...lamp(z, 0.082, 0.033), 0.003, 0.004, 0.014, led);
+          }
+          for (let j = 0; j < 6; j++) {
+            const z = 0.698 + 0.013 * j;
+            line([lamp(z, 0.038, 0.034), lamp(z + 0.008, 0.1, 0.035)], 0.003, alloy);
+          }
+          line(
+            range(20, (t) => housing(t, 0.2, 0.034)),
+            0.003,
             alloy,
           );
-          oval(...lamp(z, 0.09, 0.023), 0.01, r * 0.89, r * 0.96, lens);
-          oval(...lamp(z, 0.082, 0.033), 0.003, 0.004, 0.014, led);
+          if (suv)
+            for (let j = 0; j < 3; j++)
+              line([lamp(0.357 + j * 0.032, 0.064, 0.038), lamp(0.372 + j * 0.032, 0.101, 0.038)], 0.005, running);
         }
-        for (let j = 0; j < 6; j++) {
-          const z = 0.698 + 0.013 * j;
-          line([lamp(z, 0.038, 0.034), lamp(z + 0.008, 0.1, 0.035)], 0.003, alloy);
-        }
-        line(
-          range(20, (t) => housing(t, 0.2, 0.034)),
-          0.003,
-          alloy,
-        );
-        if (suv)
-          for (let j = 0; j < 3; j++)
-            line([lamp(0.357 + j * 0.032, 0.064, 0.038), lamp(0.372 + j * 0.032, 0.101, 0.038)], 0.005, running);
         line(
           range(12, (t) => {
             const u = nose - t * 0.99,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=23";
+import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=24";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');
@@ -139,4 +139,35 @@ test('packed body is connected from nose to tail with no exposed panel seams', (
     }
     assert.ok(Math.max(...xs)-Math.min(...xs)>car.len-.35,car.n+' disconnected bumper');
   }
+});
+
+test('both LODs retain paired optical surfaces and the same grille style', () => {
+  const styles = new Set();
+  for (const car of cars) {
+    const kinds = car.lod.map(({o,v}) => {
+      const normals = o + Math.ceil(6*v/4)*4;
+      const uv = normals + v*4;
+      const corners = [new Set(),new Set()];
+      const grille = new Set();
+      for (let j=0; j<v; j++) {
+        const kind = bytes.readInt8(normals+4*j+3);
+        if (kind >= 0) continue;
+        assert.ok(bytes.readInt16LE(o+6*j)>0, car.n+' optical material behind centre');
+        if (kind !== -1) {
+          assert.ok(kind >= -5);
+          grille.add(kind);
+          styles.add(kind);
+          continue;
+        }
+        const side = Number(bytes.readInt16LE(o+6*j+4)>0);
+        const u = bytes.readUInt16LE(uv+4*j), t = bytes.readUInt16LE(uv+4*j+2);
+        if ((u===0 || u===65535) && (t===0 || t===65535)) corners[side].add(u+','+t);
+      }
+      assert.equal(grille.size,1,car.n);
+      for (const lens of corners) assert.equal(lens.size,4,car.n+' incomplete lens');
+      return [...grille][0];
+    });
+    assert.equal(kinds[0],kinds[1],car.n);
+  }
+  assert.equal(styles.size,4);
 });

@@ -1,3 +1,4 @@
+import { carDetails } from './car-details.js?v=1';
 import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=1';
 // Parked cars and people on the pavements around the viewer.
 // Original logo-free fleet. Model order and sampling weights come from the packed metadata.
@@ -116,7 +117,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   const carMat = new ctx.Lit({ roughness: .4, side: THREE.DoubleSide });
   carMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms,ctx.probe);
-    if (low) sh.fragmentShader = "#define COMPACT_CAR 1\n" + sh.fragmentShader;
+
     sh.vertexShader = 'attribute float aKind; varying float vKind; varying vec3 vCp, vCd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind = aKind; vCp = position; vCd = vec3(0.0);\n#ifdef USE_INSTANCING\n { vec3 cw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition; mat3 cm = mat3(instanceMatrix); vCd = vec3(dot(cw, cm[0]), dot(cw, cm[1]), dot(cw, cm[2])); }\n#endif').replace('#include <color_vertex>', 'vColor = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\n vColor = instanceColor;\n#endif');
     sh.vertexShader = 'uniform vec3 danFrom; varying vec4 carProbe;\n' + sh.vertexShader.replace(
       '#include <project_vertex>', `#include <project_vertex>
@@ -134,7 +135,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
         vec3 old = textureCube(danBefore,ray+delta+(danFrom-danFromBefore)/17.,blur).rgb;
         return mix(old,now,danFade);
       }
-    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
+    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + (low ? '#define COMPACT_CAR 1\n' : '') + carDetails + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
         diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0;
           pt = 0.;
           // Glass UVs encode width and roof height in units of 1/32000 m.
@@ -143,46 +144,23 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           vec3 scale = vec3(1.,1.50/size.y,1.80/size.x);
           vec3 p = vCp*scale;
           vec3 ray = normalize(vCd*scale);
-          vec3 cabin = vec3(.019,.022,.025);
-          bool side = abs(ray.z) > .55;
-          float dx = (ray.x < 0. ? -1. : 1.)*max(.12,abs(ray.x));
-          float depth = side ? (sign(ray.z)*.72-p.z)/ray.z : (sign(dx)*1.14-p.x)/dx;
-          vec3 farSide = p + ray*max(0.,depth);
-          vec2 pane = vec2(side ? farSide.x : farSide.z,farSide.y);
-          float light = cBx(pane,vec2(side ? -.16 : 0.,1.15),vec2(side ? 1.28 : .64,.193),.105);
-          if (side) light *= smoothstep(.055,.092,abs(pane.x+.16));
-          cabin += light*vec3(.14,.157,.17);
-          #ifndef COMPACT_CAR
-          if (dot(vCd,vCd) < 324.) {
-            vec3 emptyCabin = cabin;
-            // Project the near seat pair, then the dash and steering wheel.
-            // Switch section planes for broadside views to avoid long streaks.
-            float plane = side ? (sign(p.z)*.37-p.z)/ray.z : ((ray.x<0.?-.13:-1.01)-p.x)/dx;
-            vec3 hit = p + max(plane,0.)*ray;
-            float across = side ? min(abs(hit.x+.12),abs(hit.x+1.02)) : abs(abs(hit.z)-.37);
-            vec2 seat = vec2(across,hit.y);
-            float back = cBx(seat,vec2(0.,.83),vec2(side?.088:.224,.289),.081);
-            float head = cBx(seat,vec2(0.,1.212),vec2(side?.065:.137,.092),.056);
-            float bolster = smoothstep(.09,.19,across);
-            vec3 cloth = mix(vec3(.043,.04,.038),vec3(.012,.014,.016),bolster);
-            cabin = mix(cabin,cloth*(.68+.47*smoothstep(.93,1.28,hit.y)),max(head,back));
-            if (ray.x < -.38 && p.x > .51) {
-              vec3 dash = p+ray*((.54-p.x)/ray.x);
-              float wheel = abs(length(dash.zy-vec2(-.37,.94))-.172);
-              cabin *= .33+.67*smoothstep(.864,.91,dash.y);
-              cabin = mix(cabin,vec3(.009),1.-smoothstep(.011,.022,wheel));
-              float mirror = cBx(p.zy,vec2(0.,1.307),vec2(.121,.038),.021);
-              cabin = mix(cabin,vec3(.012),mirror);
-            }
-            cabin = mix(cabin,emptyCabin,smoothstep(13.,18.,length(vCd)));
-          }
-          #endif
-          diffuseColor.rgb = mix(diffuseColor.rgb,cabin,1.-smoothstep(13.,26.,length(vCd)));
+          float dist=length(vCd);
+          diffuseColor.rgb=mix(diffuseColor.rgb,cabinView(p,ray,dist),1.-smoothstep(13.,26.,dist));
+        } else if (vKind < -.5) {
+          pt=0.;
+          diffuseColor.rgb = vKind > -1.5 ? opticalUnit(vMapUv,normalize(vCd))
+            : intakeSurface(vCp.zy,vKind,length(vCd));
            } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
       .replace('#include <opaque_fragment>', `
         // Approximate the surrounding block with a local probe. The world
         // position is reconstructed from the view vector, including steering.
+        if (vKind < -.5 && vKind > -1.5) {
+          // A moving reflection on the clear outer cover.
+          vec3 r=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+          float shine=streetReady*carProbe.w;
+          if (shine>.001) outgoingLight+=shine*.26*min(vec3(1.25),streetLook(r,carProbe.xyz,.22));
+        }
         if (cGl + pt > .01) {
           vec3 eye = normalize(vViewPosition);
           vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
@@ -196,16 +174,16 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           if (local > .001) {
             ray.y += cGl*(.055*(vCp.y-1.1)+.007*vCp.x);
             vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(1.18,.18,cGl));
-            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.69,.77,.82),cGl);
+            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.81,.86,.895),cGl);
             // Clearcoat retains the base paint at normal incidence. Tinted
             // glass retains a suggestion of the cabin even facing bright sky.
-            outgoingLight *= 1. - local * (.22*cGl+.085*pt);
+            outgoingLight *= 1. - local * (.065*cGl+.085*pt);
             // Metallic base darkens below the shoulder. Keep environmental
             // highlights bright on dark paint and attenuate washed-out sky.
             float shoulder = smoothstep(.2,.95,vCp.y);
             outgoingLight *= mix(1.,.50 + .37*shoulder,local*pt);
             float dark = 1.-vColor.g;
-            float weight = mix(.135+.135*dark,.31,cGl) + fresnel*.29;
+            float weight = mix(.15+.17*dark,.265,cGl) + fresnel*.29;
             float dome = smoothstep(.22,.92,ray.y);
             coat *= mix(1.,.42,dome*cGl);
             coat *= .73 + .50*smoothstep(.04,.55,coat.g);
@@ -213,7 +191,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           }
         }
         #include <opaque_fragment>`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vKind < -.5 ? (vKind > -1.5 ? .115 : .39) : cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.13), max(cGl, pt * 0.4));');
   };
   const models = ctx.models;

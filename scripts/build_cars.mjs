@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=4';
+import { reviewCar, fleet } from '../israeli-cars.js?v=5';
 await opt.ready;
 const chunks = [],
   palette = [],
@@ -51,7 +51,7 @@ function pack(group, far) {
     const error = strip ? 0.003 : body ? 0.0017 : keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036;
     // Keep a smooth normal field across broad panels, including the
     // bonnet where a small tangent error produces a large reflection kink.
-    const [ix] = part.userData.shell
+    const [ix] = kind === -1 ? [src] : part.userData.shell
       ? opt.simplifyWithAttributes(src,p.array,3,n.array,3,[.035,.035,.035],null,
           far ? 900 : 3300,far ? .009 : .0012)
       : wheel
@@ -68,7 +68,10 @@ function pack(group, far) {
         normals.push(kind);
         // Glass needs no atlas colour. Store the cabin envelope in its
         // existing UV pair to scale the interior without another attribute.
-        if (kind === 1) uv.push(...group.userData.cabin);
+        if (kind === -1) {
+          const lens=g.attributes.uv;
+          uv.push(Math.round(lens.getX(id)*65535), Math.round(lens.getY(id)*65535));
+        } else if (kind === 1) uv.push(...group.userData.cabin);
         else uv.push(Math.round(((tile % 8) + 0.5) * 8192), Math.round((Math.floor(tile / 8) + 0.5) * 8192));
       }
       indices.push(used.get(id));
