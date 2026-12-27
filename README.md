@@ -216,4 +216,7 @@ at distance. This is an approximation shared by the block, so the alignment
 of reflected objects is best near the focus. No HDRI is loaded by the site.
 The normal and material code share four bytes per vertex, and moving copies
 use one symmetric axle record per batch. The near mesh preserves extra trim
-and running-light detail. The compact phone mesh stays unchanged.
+and running-light detail. The front and rear wheel openings use a shoulder profile scaled to the
+available panel height to prevent the body folding over itself. Windscreen
+wipers, faceted headlamp reflectors and diffusers are near-only details.
+Both detail levels use the same underlying body profile.

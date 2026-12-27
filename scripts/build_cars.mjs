@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=1';
+import { reviewCar, fleet } from '../israeli-cars.js?v=2';
 await opt.ready;
 const chunks = [],
   palette = [],
@@ -47,7 +47,7 @@ function pack(group, far) {
     // Thin running lights and body seams otherwise collapse to a line.
     const strip = !far && tube && kind !== 3 && extent > 0.16;
     const body = !far && g.type === 'BufferGeometry' && (paint || kind === 1 || extent > 0.38);
-    const error = strip ? 0.003 : body ? 0.0025 : keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036;
+    const error = strip ? 0.003 : body ? 0.0017 : keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036;
     const [ix] = wheel
       ? [src]
       : opt.simplify(src, p.array, 3, Math.min(src.length, target * 3), error);

@@ -8,7 +8,7 @@ import { bikePathGrid } from './clearance.mjs?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createTraffic, obb as obb0 } from './traffic.js?v=9';
 import * as K from './rides.js?v=1';
-import { dress, cloth, TINT, PAINT, movingCarGeometry } from './streetlife.js?v=20';
+import { dress, cloth, TINT, PAINT, movingCarGeometry } from './streetlife.js?v=21';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const WHITE = [.88, .88, .87];
 const BIKEP = [[.02, .02, .022], [.80, .80, .79], [.12, .13, .14], [.35, .36, .37], [.32, .03, .03], [.04, .09, .24], [.02, .02, .022]], BOXP = [[.02, .42, .62], [.75, .33, .02], [.03, .03, .03], [.02, .42, .62], [.60, .03, .03]];
@@ -115,15 +115,20 @@ export async function createLife(ctx) { // { world, Lit, lowq, v, kit, city, str
     const canvas = document.createElement('canvas');
     canvas.width = 128; canvas.height = 64;
     const c = canvas.getContext('2d');
-    c.filter = 'blur(4px)'; c.fillStyle = 'rgba(0,0,0,.65)';
+    c.filter = 'blur(6px)'; c.fillStyle = 'rgba(0,0,0,.65)';
+    c.fillRect(10,8,108,48);
+    c.filter = 'blur(3px)'; c.fillStyle = 'rgba(0,0,0,.83)';
     c.fillRect(12,10,104,44);
     c.filter = 'blur(1.5px)';
     for (const x of [30,98]) for (const y of [11,53]) {
-      c.beginPath(); c.ellipse(x,y,9,4,0,0,Math.PI*2); c.fill();
+      c.beginPath(); c.ellipse(x,y,10,5,0,0,Math.PI*2); c.fill();
     }
     const material = new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(canvas),
       transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 });
     const batch = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,160);
+    // Composite after the additive streetlamp pools (order 3) so the
+    // underbody still occludes their light after sunset.
+    batch.renderOrder=4;
     batch.count=0; batch.frustumCulled=false; batch.raycast=()=>{}; world.add(batch);
     const matrix=new THREE.Matrix4(), size=new THREE.Vector3();
     return (x,y,show) => {

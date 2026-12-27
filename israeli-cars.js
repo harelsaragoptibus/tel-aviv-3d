@@ -128,8 +128,8 @@ export function reviewCar(model, detail = 'review') {
   // Crown and two longitudinal press lines running into the lamps.
   function bonnet(x, z) {
     const q = Math.abs(z) / (edge(x) - 0.065);
-    const ridge = 0.011 * Math.exp(-(((q - 0.73) / 0.112) ** 2));
-    return shoulder(x) + 0.036 * (1 - q * q) + Math.min(1, Math.max(0, x - 1)) * ridge;
+    const ridge = 0.021 * Math.exp(-(((q - 0.73) / 0.112) ** 2));
+    return shoulder(x) + 0.045 * (1 - q * q) + Math.min(1, Math.max(0, (x - cowl) * 2)) * ridge;
   }
   // Separate the lower panels at the vertical wheel opening edges.
   for (const [a, b, cut] of [
@@ -145,16 +145,21 @@ export function reviewCar(model, detail = 'review') {
           w = edge(x),
           h = shoulder(x),
           y = cut ? sill(x) : 0.17;
+        // Keep the haunch continuous across the cutout. A fixed-height
+        // shoulder can otherwise fold under the arch at the crown.
+        const span = h - y;
+        const lip = Math.min(.115, span * .36);
+        const flare = Math.exp(-(((Math.abs(x)-axle)/.5)**2));
         const side = (s) => [
-          [x, y, s * (w - 0.045)],
-          [x, y + 0.025, s * (w - 0.015)],
-          [x, y + 0.18 * (h - y), s * (w - 0.009)],
-          [x, y + 0.33 * (h - y), s * (w - 0.033)],
-          [x, y + 0.61 * (h - y), s * (w - 0.008)],
-          [x, h - 0.115, s * (w - 0.006)],
-          [x, h - 0.085, s * w],
-          [x, h - 0.035, s * (w - 0.009)],
-          [x, h, s * (w - 0.065)],
+          [x, y, s * (w - .045 + flare*.019)],
+          [x, y + Math.min(.025,span*.09), s * (w - .015 + flare*.013)],
+          [x, y + .18 * span, s * (w - .009 + flare*.008)],
+          [x, y + .33 * span, s * (w - .032 + flare*.029)],
+          [x, y + .55 * span, s * (w - .014 + flare*.013)],
+          [x, h - lip, s * (w - .012 + flare*.012)],
+          [x, h - lip*.74, s * w],
+          [x, h - lip*.31, s * (w - .013)],
+          [x, h, s * (w - .065)],
         ];
         const top = range(32, (t) => {
           const z = (2 * t - 1) * (w - 0.065);
@@ -192,6 +197,16 @@ export function reviewCar(model, detail = 'review') {
       ),
       glazed ? windowGlass : paint,
     );
+  }
+  // Wiper blades lie on the same curved surface as the windscreen.
+  if (!far) {
+    const base = ring(cabin[6]), upper = ring(cabin[5]);
+    const blade = (j,t) => base[j].map((u,k) =>
+      u + t*(upper[j][k]-u) + (k === 1 ? .046*t*(1-t)*Math.sin(Math.PI*j/16)+.008 : k === 0 ? .009 : 0));
+    for (const start of [1,8]) {
+      line(Array.from({length:8},(_,i)=>blade(start+i,.092-.005*i)),.009,black);
+      line([blade(start+4,.08),blade(start+6,.004)],.012,trim);
+    }
   }
   // A dark dashboard, two seat rows and a parcel shelf behind the glass.
   mesh(new T.BoxGeometry(2.94, 0.15, 1.45), trim, -0.266, belt - 0.085);
@@ -667,6 +682,28 @@ export function reviewCar(model, detail = 'review') {
           0.007,
           running,
         );
+        if (!far) {
+          // Stepped reflector bowls and a continuous diffuser recessed
+          // behind the projector lenses, visible in opaque map batches.
+          const facets = [.035,.22,.365,.52,.68,.81,.96];
+          for (let i=1; i<facets.length; i++) {
+            skin(range(4, t => {
+              const a=facets[i-1], b=facets[i];
+              const u=a + (b-a)*t;
+              const inset=.018 + .006*Math.sin(Math.PI*t);
+              return [housing(u,.27,inset),housing(u,.69,inset+.002)];
+            }), i%2 ? seam : lens);
+          }
+          skin(range(24,t => [
+            housing(t,.065,.039), housing(t,.21,.04)
+          ]), running);
+          skin(range(20,t => [
+            housing(t,.76,.035), housing(t,.86,.039)
+          ]), alloy);
+          skin(range(6,t => [
+            housing(.83+.15*t,.26,.039), housing(.85+.13*t,.57,.037)
+          ]), material(0xe79538));
+        }
         for (const z of suv ? [0.51, 0.59, 0.67] : [0.522, 0.632]) {
           const r = suv ? 0.026 : 0.034;
 

@@ -28,8 +28,8 @@ import { createNear } from './near.js?v=16';
 import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=6';
 import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
 import { createFacades, wallColour } from './facades.js?v=17';
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=20';
-import { createLife, loadLifeModels } from './life.js?v=19';
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=21';
+import { createLife, loadLifeModels } from './life.js?v=20';
 import { litByLamps, createLight } from './light.js?v=5';
 import { createMarketNight } from './markets_night.js?v=1';
 import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
@@ -404,8 +404,8 @@ const AREA_STYLE = {
   }
 }
 // Load just the simulation metadata until the camera approaches the street.
-const models = simulationAssets('?v=4', tick, LOWQ, renderer, camera, scene, !LOWQ);
-let streetModels = detailsReady.then(() => loadStreetModels('?v=4'));
+const models = simulationAssets('?v=5', tick, LOWQ, renderer, camera, scene, !LOWQ);
+let streetModels = detailsReady.then(() => loadStreetModels('?v=5'));
 let lifeModels = detailsReady.then(() => loadLifeModels('?v=1'));
 const modelDistance = () => camera.position.distanceTo(controls.target);
 function previewModels({ ph }) {

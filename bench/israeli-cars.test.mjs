@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeCar, movingCarGeometry } from "../streetlife.js?v=20";
+import { decodeCar, movingCarGeometry } from "../streetlife.js?v=21";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');

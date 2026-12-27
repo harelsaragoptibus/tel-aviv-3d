@@ -99,7 +99,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           #else
           float cl = length(vCd); if (cl > 0.01 && cl < 26.0) { /* through the glass: seats and headrests against the windows of the far side */ vec3 cd = vCd / cl; float nr = 1.0 - smoothstep(14.0, 26.0, cl); vec3 sd = vec3(0.0); float ts = abs(cd.z) > 0.02 ? -vCp.z / cd.z : 99.0; vec3 q = vCp + cd * clamp(ts, 0.0, 9.0), e = vCp + cd * clamp((sign(cd.z) * 0.72 - vCp.z) / (abs(cd.z) > 0.02 ? cd.z : 0.02), 0.0, 9.0); bool sideways = abs(cd.z) > 0.35 && ts > 0.0;
           vec3 inC = vec3(0.020, 0.021, 0.023); if (sideways) { float win = smoothstep(0.90, 0.94, e.y) * (1.0 - smoothstep(1.30, 1.36, e.y)) * step(abs(e.x + 0.15), 1.25) * (1.0 - cBx(e.xy, vec2(-0.08, 1.1), vec2(0.05, 0.3), 0.0)); inC = mix(inC, vec3(0.17, 0.19, 0.20), win); for (int r = 0; r < 2; r++) { float x0 = r == 0 ? 0.02 : -0.92; float lean = (q.y - 0.75) * -0.28; vec2 p = vec2(q.x - x0 - lean, q.y); inC = mix(inC, vec3(0.045, 0.045, 0.048), max(cBx(p, vec2(0.0, 0.82), vec2(0.075, 0.28), 0.06), cBx(p, vec2(-0.01, 1.19), vec2(0.045, 0.085), 0.03))); } }
-          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.10, 0.11, 0.115) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.040, 0.040, 0.043), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); }
+          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.16, 0.16, 0.15) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.022, 0.022, 0.025), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); }
           #endif
            } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
@@ -118,12 +118,20 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           outgoingLight += (1.-local)*mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
           if (local > .001) {
             ray.y += cGl*(.055*(vCp.y-1.1)+.007*vCp.x);
-            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(1.7,.35,cGl));
-            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.46,.57,.66),cGl);
+            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(.45,.12,cGl));
+            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.69,.77,.82),cGl);
             // Clearcoat retains the base paint at normal incidence. Tinted
             // glass retains a suggestion of the cabin even facing bright sky.
             outgoingLight *= 1. - local * (.22*cGl+.085*pt);
-            float weight = mix(.16,.43,cGl) + fresnel*.31;
+            // Metallic base darkens below the shoulder. Keep environmental
+            // highlights bright on dark paint and attenuate washed-out sky.
+            float shoulder = smoothstep(.2,.95,vCp.y);
+            outgoingLight *= mix(1.,.50 + .37*shoulder,local*pt);
+            float dark = 1.-vColor.g;
+            float weight = mix(.235+.17*dark,.38,cGl) + fresnel*.29;
+            float dome = smoothstep(.22,.92,ray.y);
+            coat *= mix(1.,.42,dome*cGl);
+            coat *= .73 + .50*smoothstep(.04,.55,coat.g);
             outgoingLight = mix(outgoingLight,coat,local*weight);
           }
         }
