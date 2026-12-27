@@ -25,6 +25,40 @@ export async function loadStreetModels(v) {
   return { ch, ph };
 }
 
+export function decodeCar(l, cb) {
+  let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
+  const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2);
+  const pos = new Float32Array(p.length);
+  for (let k=0; k<p.length; k++) pos[k] = p[k] / 4000;
+  // Preserve the four-byte normal and material record on the GPU.
+  const record = new THREE.InterleavedBuffer(n.slice(), 4);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.InterleavedBufferAttribute(record, 3, 0, true));
+  g.setAttribute('aKind', new THREE.InterleavedBufferAttribute(record, 1, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(u.slice(), 2, true));
+  g.setIndex(new THREE.BufferAttribute(i.slice(), 1));
+  return g;
+}
+
+// All four tyres share dimensions and are symmetric about the origin.
+// A single instanced record replaces four floats per vertex.
+export function movingCarGeometry(source, capacity) {
+  const g = new THREE.BufferGeometry();
+  for (const [key, attr] of Object.entries(source.attributes)) g.setAttribute(key,attr);
+  g.setIndex(source.index);
+  const {position, aKind} = source.attributes;
+  const box = new THREE.Box3(), point = new THREE.Vector3();
+  for (let i=0; i<position.count; i++) if (aKind.getX(i) === 3) {
+    point.fromBufferAttribute(position,i);
+    if (point.x > 0 && point.z > 0) box.expandByPoint(point);
+  }
+  box.getCenter(point);
+  const axis = new Float32Array([point.y, point.x, (box.max.y-box.min.y)/2, point.z]);
+  g.setAttribute('axle', new THREE.InstancedBufferAttribute(axis,4,false,capacity));
+  return g;
+}
+
 export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas, blocked(x, y, tree), gap(x, y), busNear(x, y), stopNear(x, y), onCar(x, y), v
   const { ch, ph } = await ctx.assets;
   ctx.assets = null;
@@ -34,34 +68,70 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   const delivery = ch.findIndex(m => m.n === 'berlingo');
   const carMat = new ctx.Lit({ roughness: .4, side: THREE.DoubleSide });
   carMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms,ctx.probe);
+    if (low) sh.fragmentShader = "#define COMPACT_CAR 1\n" + sh.fragmentShader;
     sh.vertexShader = 'attribute float aKind; varying float vKind; varying vec3 vCp, vCd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind = aKind; vCp = position; vCd = vec3(0.0);\n#ifdef USE_INSTANCING\n { vec3 cw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition; mat3 cm = mat3(instanceMatrix); vCd = vec3(dot(cw, cm[0]), dot(cw, cm[1]), dot(cw, cm[2])); }\n#endif').replace('#include <color_vertex>', 'vColor = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\n vColor = instanceColor;\n#endif');
-    sh.fragmentShader = 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
-        diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0; float cl = length(vCd); if (cl > 0.01 && cl < 26.0) { /* through the glass: seats and headrests against the windows of the far side */ vec3 cd = vCd / cl; float nr = 1.0 - smoothstep(14.0, 26.0, cl); vec3 sd = vec3(0.0); float ts = abs(cd.z) > 0.02 ? -vCp.z / cd.z : 99.0; vec3 q = vCp + cd * clamp(ts, 0.0, 9.0), e = vCp + cd * clamp((sign(cd.z) * 0.72 - vCp.z) / (abs(cd.z) > 0.02 ? cd.z : 0.02), 0.0, 9.0); bool sideways = abs(cd.z) > 0.35 && ts > 0.0;
+    sh.vertexShader = 'uniform vec3 danFrom; varying vec4 carProbe;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>', `#include <project_vertex>
+      vec3 delta = cameraPosition + mvPosition.xyz * mat3(viewMatrix) - danFrom;
+      carProbe = vec4(delta / 17., (1.-smoothstep(7.,20.,length(delta))) *
+        (1.-smoothstep(14.,32.,length(mvPosition.xyz))));`);
+    sh.fragmentShader = `
+      varying vec4 carProbe;
+      uniform samplerCube danStreet, danBefore;
+      uniform vec3 danFrom, danFromBefore;
+      uniform float danFade, streetReady;
+      vec3 streetLook(vec3 ray, vec3 delta, float blur) {
+        vec3 now = textureCube(danStreet,ray+delta,blur).rgb;
+        if (danFade >= 1.) return now;
+        vec3 old = textureCube(danBefore,ray+delta+(danFrom-danFromBefore)/17.,blur).rgb;
+        return mix(old,now,danFade);
+      }
+    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
+        diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0;
+          #ifdef COMPACT_CAR
+            // The phone LOD shades the far window and pillars analytically.
+            vec3 view = normalize(vCd);
+            vec2 farPane = vCp.xy - view.xy * sign(view.z) * vCp.z / max(.23,abs(view.z));
+            float light = cBx(farPane, vec2(-.18,1.15),vec2(1.28,.205),.13);
+            light *= smoothstep(.055,.105,abs(farPane.x+.16));
+            diffuseColor.rgb += light*vec3(.066,.08,.09);
+          #else
+          float cl = length(vCd); if (cl > 0.01 && cl < 26.0) { /* through the glass: seats and headrests against the windows of the far side */ vec3 cd = vCd / cl; float nr = 1.0 - smoothstep(14.0, 26.0, cl); vec3 sd = vec3(0.0); float ts = abs(cd.z) > 0.02 ? -vCp.z / cd.z : 99.0; vec3 q = vCp + cd * clamp(ts, 0.0, 9.0), e = vCp + cd * clamp((sign(cd.z) * 0.72 - vCp.z) / (abs(cd.z) > 0.02 ? cd.z : 0.02), 0.0, 9.0); bool sideways = abs(cd.z) > 0.35 && ts > 0.0;
           vec3 inC = vec3(0.020, 0.021, 0.023); if (sideways) { float win = smoothstep(0.90, 0.94, e.y) * (1.0 - smoothstep(1.30, 1.36, e.y)) * step(abs(e.x + 0.15), 1.25) * (1.0 - cBx(e.xy, vec2(-0.08, 1.1), vec2(0.05, 0.3), 0.0)); inC = mix(inC, vec3(0.17, 0.19, 0.20), win); for (int r = 0; r < 2; r++) { float x0 = r == 0 ? 0.02 : -0.92; float lean = (q.y - 0.75) * -0.28; vec2 p = vec2(q.x - x0 - lean, q.y); inC = mix(inC, vec3(0.045, 0.045, 0.048), max(cBx(p, vec2(0.0, 0.82), vec2(0.075, 0.28), 0.06), cBx(p, vec2(-0.01, 1.19), vec2(0.045, 0.085), 0.03))); } }
-          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.10, 0.11, 0.115) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.040, 0.040, 0.043), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); } } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
+          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.10, 0.11, 0.115) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.040, 0.040, 0.043), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); }
+          #endif
+           } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
       .replace('#include <opaque_fragment>', `
-        // Continuous sky and horizon contribution in view space. Use the
-        // incident light on the material so the highlight fades at night.
-        vec3 eye = normalize(vViewPosition);
-        vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-        float fresnel = pow(1.0-clamp(dot(eye,normal),0.,1.),4.);
-        float sky = smoothstep(-.08,.24,ray.y);
-        vec3 tint = mix(vec3(.16,.19,.23),vec3(.63,.79,1.),sky);
-        float mask = max(cGl,pt*.38);
-        outgoingLight += mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
+        // Approximate the surrounding block with a local probe. The world
+        // position is reconstructed from the view vector, including steering.
+        if (cGl + pt > .01) {
+          vec3 eye = normalize(vViewPosition);
+          vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+          float grazing = 1.-clamp(dot(eye,normal),0.,1.);
+          float fresnel = grazing*grazing*grazing*grazing;
+          float sky = smoothstep(-.08,.24,ray.y);
+          vec3 tint = mix(vec3(.16,.19,.23),vec3(.63,.79,1.),sky);
+          float mask = max(cGl,pt*.38);
+          float local = streetReady * carProbe.w;
+          outgoingLight += (1.-local)*mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
+          if (local > .001) {
+            ray.y += cGl*(.055*(vCp.y-1.1)+.007*vCp.x);
+            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(1.7,.35,cGl));
+            vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.46,.57,.66),cGl);
+            // Clearcoat retains the base paint at normal incidence. Tinted
+            // glass retains a suggestion of the cabin even facing bright sky.
+            outgoingLight *= 1. - local * (.22*cGl+.085*pt);
+            float weight = mix(.16,.43,cGl) + fresnel*.31;
+            outgoingLight = mix(outgoingLight,coat,local*weight);
+          }
+        }
         #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.13), max(cGl, pt * 0.4));');
   };
   const models = ctx.models;
-  function decodeCar(l, cb) {
-    let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
-    const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2), pos = new Float32Array(l.v * 3), kind = new Float32Array(l.v), nn = new Float32Array(l.v * 3);
-    for (let k = 0; k < l.v; k++) { for (let q = 0; q < 3; q++) { pos[k * 3 + q] = p[k * 3 + q] / 4000; nn[k * 3 + q] = n[k * 4 + q] / 127; } kind[k] = n[k * 4 + 3]; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u.slice(), 2, true)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.setIndex(new THREE.BufferAttribute(i.slice(), 1));
-    return g;
-  }
   const CAP = low ? 24 : 90, cars = ch.map(c => c.lod.map(l => {
     const m = new THREE.InstancedMesh(undefined, carMat, CAP); m.count = 0; m.userData.ride = 'x'; m.userData.half = 1.35; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => {}; m.setColorAt(0, new THREE.Color(1, 1, 1)); ctx.world.add(m); models.car(m); return m; }));
   await ctx.yieldBatch();
@@ -79,7 +149,16 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / (L || 1), dy = (y1 - y0) / (L || 1);
       for (const sd of [1, -1]) for (let s = 2.7; s < L - 2.5;) { const at = run + s, k = [-2.4, 0, 2.4].map((e) => ctx.kerb(r, at + e, -sd)), v = k.some((q) => q == null) ? 0 : Math.min(...k) - r.w / 2, id = id0 + i * 17.3 + s * 1.31 + sd, ko = ctx.kerbOff ? ctx.kerbOff(r, at, sd) : null, pk = ctx.kerb(r, at, sd), vo = pk == null ? 0 : pk - r.w / 2, free = Math.min(...k) - 4.9 + (ko == null ? r.w / 2 : ko) - (vo >= 4.6 ? 4.9 : vo >= 1.85 ? 2.05 : 0), across = v >= 4.6 && free >= 6; s += across ? 2.6 : 5.6; if (v < 1.85 || at < 9 || at > tot - 9 || h(id) > .82) continue;
         const off = r.w / 2 + (across ? v - 2.45 : v - 1.02) + (h(id, 2) - .5) * .1, x = x0 + dx * (at - run) + dy * off * sd, y = y0 + dy * (at - run) - dx * off * sd, ex = across ? dy * sd : dx * sd, ey = across ? -dx * sd : dy * sd; let ok = !ctx.stopNear(x, y);
-        for (const f of [-2.37, -1.2, 0, 1.2, 2.37]) for (const w of [-.98, .98]) { const px = x + ex * f - ey * w, py = y + ey * f + ex * w; if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, 0.6)) ok = false; } if (ok && !clash(x, y, ex, ey)) out.push(mk(x, y, Math.atan2(ey, ex) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
+        if (!ok) continue;
+        const yaw = Math.atan2(ey, ex) + (h(id, 7) - .5) * .035;
+        const candidate = mk(x, y, yaw, id);
+        const spec = ch[candidate[3]], hl = spec.len / 2, hw = spec.w / 2;
+        const ux = Math.cos(yaw), uy = Math.sin(yaw);
+        for (const f of [-hl, -hl/2, 0, hl/2, hl]) for (const w of [-hw, hw]) {
+          const px = x + ux*f - uy*w, py = y + uy*f + ux*w;
+          if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, .6)) ok = false;
+        }
+        if (ok && !clash(x, y, ux, uy)) out.push(candidate); } run += L; } return out; };
   const roadCars = (r) => { if (r._cars) return r._cars; const out = (r._cars = []); if (ctx.kerb && ctx.kerb(r, 0, 1) !== undefined) return r.w < 2.5 ? out : laneCars(r, out); if (!PARK.has(ctx.cls(r)) || r.w < 5.4) return out; const both = r.w >= 7.4, base = r.pts[0][0] * 1.7 + r.pts[0][1] * 3.1; let run = 0, tot = 0; for (let i = 1; i < r.pts.length; i++) tot += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < 6) { run += L; continue; } const dx = (x1 - x0) / L, dy = (y1 - y0) / L;
       for (const sd of both ? [1, -1] : [1]) for (let s = 2.8 + h(base, i, sd) * 2; s < L - 2.8; s += 5.5) { const id = base + i * 17.3 + s * 1.31 + sd, at = run + s; if (at < 11 || at > tot - 11 || h(id) > .74) continue;

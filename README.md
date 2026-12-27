@@ -208,3 +208,12 @@ or external texture is bundled with the cars.
 Outdoor review renders use [Urban Street 01](https://polyhaven.com/a/urban_street_01)
 by Andreas Mischok via Poly Haven ([CC0](https://polyhaven.com/license))
 for the background and reflections. The HDRI is only used outside the site.
+
+On the map, nearby paint and glass sample the same local street reflection
+as the buses. The renderer captures six directions over successive frames
+after the focus settles. It blends between captures and fades to sky shading
+at distance. This is an approximation shared by the block, so the alignment
+of reflected objects is best near the focus. No HDRI is loaded by the site.
+The normal and material code share four bytes per vertex, and moving copies
+use one symmetric axle record per batch. The near mesh preserves extra trim
+and running-light detail. The compact phone mesh stays unchanged.

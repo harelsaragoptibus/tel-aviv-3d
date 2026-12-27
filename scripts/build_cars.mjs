@@ -35,7 +35,7 @@ function pack(group, far) {
     if (m.transparent && kind !== 1) continue;
     if (extent < (far ? 0.121 : 0.026) && kind !== 2 && max.y < 1.46) continue;
     const tube = g.type === 'TubeGeometry';
-    if (tube && g.parameters.radius < (far ? 0.013 : 0.005) && kind !== 2) continue;
+    if (tube && g.parameters.radius < (far ? 0.013 : 0.0035) && kind !== 2) continue;
     const color = paint ? 'paint' : m.color.getHexString();
     if (!palette.includes(color)) palette.push(color);
     const tile = palette.indexOf(color);
@@ -44,9 +44,13 @@ function pack(group, far) {
     const wheel = kind === 3 && extent > 0.29;
     const target = Math.max(4, Math.round(extent * (far ? 10 : 36)));
     const keepShape = extent > 1.3 && g.type === 'BufferGeometry';
+    // Thin running lights and body seams otherwise collapse to a line.
+    const strip = !far && tube && kind !== 3 && extent > 0.16;
+    const body = !far && g.type === 'BufferGeometry' && (paint || kind === 1 || extent > 0.38);
+    const error = strip ? 0.003 : body ? 0.0025 : keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036;
     const [ix] = wheel
       ? [src]
-      : opt.simplify(src, p.array, 3, Math.min(src.length, target * 3), keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036);
+      : opt.simplify(src, p.array, 3, Math.min(src.length, target * 3), error);
     const used = new Map();
     for (const id of ix) {
       if (!used.has(id)) {

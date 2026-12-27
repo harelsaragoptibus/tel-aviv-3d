@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { decodeCar, movingCarGeometry } from "../streetlife.js?v=20";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');
@@ -52,3 +53,22 @@ for (const car of cars)
       for (let j = 0; j < i; j++) assert.ok(bytes.readUInt16LE(indices + 2 * j) < v);
     }
   });
+
+test('packed records are shared between parked and moving cars with one axle record per batch', () => {
+  const raw = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  for (const car of cars) for (const lod of car.lod) {
+    const parked = decodeCar(lod, raw);
+    const moving = movingCarGeometry(parked, 64);
+    const { normal, aKind, axle } = moving.attributes;
+    assert.equal(normal.data, aKind.data);
+    assert.equal(normal.data.stride, 4);
+    assert.equal(normal.normalized, true);
+    assert.equal(aKind.normalized, false);
+    assert.equal(axle.count, 1);
+    assert.equal(axle.meshPerAttribute, 64);
+    assert.ok(Math.abs(2 * axle.getY(0) - car.wb) < .005);
+    assert.ok(Math.abs(axle.getZ(0) - axle.getX(0)) < .005);
+    assert.ok(axle.getW(0) > .5 && axle.getW(0) < car.w / 2);
+    for (const key of Object.keys(parked.attributes)) assert.equal(parked.attributes[key], moving.attributes[key]);
+  }
+});

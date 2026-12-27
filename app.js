@@ -1,10 +1,10 @@
 import { articulatedDoors } from './bus-sizes.js?v=1';
-import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=3';
+import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=4';
 import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
 import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=1';
-import { simulationAssets } from './simulation-assets.mjs?v=1';
+import { simulationAssets } from './simulation-assets.mjs?v=2';
 import { roofPages } from './roof-pages.mjs?v=4';
 import { neighborhood, fetchLayer } from './neighborhood.mjs?v=1';
 import { surveys, loadPacked } from './packed-assets.mjs?v=1';
@@ -28,8 +28,8 @@ import { createNear } from './near.js?v=16';
 import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=6';
 import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
 import { createFacades, wallColour } from './facades.js?v=17';
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=19';
-import { createLife, loadLifeModels } from './life.js?v=18';
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=20';
+import { createLife, loadLifeModels } from './life.js?v=19';
 import { litByLamps, createLight } from './light.js?v=5';
 import { createMarketNight } from './markets_night.js?v=1';
 import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
@@ -404,8 +404,8 @@ const AREA_STYLE = {
   }
 }
 // Load just the simulation metadata until the camera approaches the street.
-const models = simulationAssets('?v=3', tick, LOWQ, renderer, camera, scene, !LOWQ);
-let streetModels = detailsReady.then(() => loadStreetModels('?v=3'));
+const models = simulationAssets('?v=4', tick, LOWQ, renderer, camera, scene, !LOWQ);
+let streetModels = detailsReady.then(() => loadStreetModels('?v=4'));
 let lifeModels = detailsReady.then(() => loadLifeModels('?v=1'));
 const modelDistance = () => camera.position.distanceTo(controls.target);
 function previewModels({ ph }) {
@@ -2220,7 +2220,7 @@ const fadeOf = () => new THREE.InstancedBufferAttribute(new Float32Array(MAXB).f
 const busKit = new THREE.InstancedMesh(busKitGeo, fading(new Lit({ vertexColors: true })), MAXB); busKit.count = 0; Object.assign(busKit.userData, { ride: 'x', half: 4.2 }); busKit.castShadow = true; busKit.frustumCulled = false; busGroup.add(busKit);
 // A single shared street probe follows the closest detailed vehicle.
 let busShadow, busProbe, probeDistance = Infinity, ribs;
-const probeMatrix = new THREE.Matrix4(), busMaps = new Map();
+const probeMatrix = new THREE.Matrix4(), carProbeMatrix = new THREE.Matrix4(), busMaps = new Map();
 function opMesh(op, style, detail, doors = 0, rear = false) {
   const key = style ? [style[1],detail,doors,rear].join('/') : LIVERY[op] ? op : '_generic';
   let m = opMeshes.get(key); if (m) return m;
@@ -3882,11 +3882,27 @@ scene.matrixAutoUpdate = world.matrixAutoUpdate = false;
 for (const mesh of [...chunks, ...stopMeshes]) mesh.matrixAutoUpdate = false;
 const drawClose = closeVisibility(world, camera, sun);
 const renderCity = skipEmptyBatches(world, () => { if (post) post.render(); else renderer.render(scene, camera); });
+let stillSince = 0;
+const lastFocus = new THREE.Vector3();
 function drawScene() {
   stream.update();
   roadPages?.flush(); surfaces.flush();
   stream.prepareNearby();
-  if (busGroup.visible && probeDistance < Infinity) busProbe.capture(renderer,scene,busGroup,busNight,probeMatrix);
+  // Share one capture and one cross-fade across both fleets. A street-level
+  // inspection follows the focus point, not each vehicle crossing the frame.
+  const focus = controls.target;
+  if (lastFocus.distanceToSquared(focus) > .16) {
+    lastFocus.copy(focus);
+    stillSince = performance.now();
+  }
+  if (!follow && !cockpitOn && models.carsLoaded && street && busProbe && modelDistance() < (LOWQ ? 15 : 32) && !PH.on) {
+    // Avoid repeated scene captures while panning. Keep the last reflection
+    // until the new street has settled, then blend over to it.
+    if (performance.now()-stillSince > 150) {
+      carProbeMatrix.makeTranslation(focus.x,0,focus.z);
+      busProbe.capture(renderer,scene,busGroup,busNight,carProbeMatrix);
+    }
+  } else if (busGroup.visible && probeDistance < Infinity) busProbe.capture(renderer,scene,busGroup,busNight,probeMatrix);
   skyU.uCT.value = (performance.now() / 1000) % 9000;
   try {
     const distance = camera.position.distanceTo(controls.target);
@@ -3915,7 +3931,8 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
   for (const s of shownStops) { const k = Math.floor(s.x / 30) * 100003 + Math.floor(s.y / 30); let a = stopCells.get(k); if (!a) stopCells.set(k, (a = [])); a.push(s); }
   const cell = (S, x, y, c) => { const i = Math.floor(x / c), j = Math.floor(y / c); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) if (S.has((i + p) * 100003 + j + q)) return true; return false; };
   await tick();
-  createStreetLife({ models, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => ST.clear(x, y, 0.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: (x, y) => { const E = nearEdges(x, y, 10).filter((q) => ed[q.e] && DRIVE.has(RC[ec[q.e]]) && RC[ec[q.e]] !== 'service'); for (const p of E) for (const q of E) if (p.e < q.e && p.dx * q.dx + p.dy * q.dy < -0.85 && (x - p.px) * (x - q.px) + (y - p.py) * (y - q.py) < 0) return true; return false; }, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => inFootprint(x, y) || grounds.solid(x, y) || kirya.solid(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
+  busProbe ??= reflections(LOWQ || PHONE.matches);
+  createStreetLife({ models, probe: busProbe.street, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => ST.clear(x, y, 0.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: (x, y) => { const E = nearEdges(x, y, 10).filter((q) => ed[q.e] && DRIVE.has(RC[ec[q.e]]) && RC[ec[q.e]] !== 'service'); for (const p of E) for (const q of E) if (p.e < q.e && p.dx * q.dx + p.dy * q.dy < -0.85 && (x - p.px) * (x - q.px) + (y - p.py) * (y - q.py) < 0) return true; return false; }, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => inFootprint(x, y) || grounds.solid(x, y) || kirya.solid(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
     stopNear(x, y, r = 14) { const i = Math.floor(x / 30), j = Math.floor(y / 30); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) for (const s of stopCells.get((i + p) * 100003 + j + q) || []) if (Math.hypot(s.x - x, s.y - y) < r) return true; return false; },
     busTouch(x, y) { for (let i = 0; i < busMesh.count; i++) { const s = busSlots[i] && !busSlots[i].r.train && busSlots[i].s; if (s && Math.abs(s.x - x) < 11 && Math.abs(s.y - y) < 11) return true; } return false; } }).then((s) => { street = s;
     for (const models of s.kit.cars) for (const car of models) drawClose.register(car);
