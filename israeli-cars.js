@@ -1,0 +1,929 @@
+// Offline fleet authoring meshes. Coordinates in metres, nose along +X.
+import * as T from 'three';
+
+// Nominal length, body width, height and wheelbase in mm, followed by
+// street weight, silhouette, grille, preview paint, spokes and roof stations.
+export const fleet = {
+  corolla: [4630, 1780, 1435, 2700, 15, 'sedan', 'slats', 0xe1e4ea, 8, -1.85, -1.05, 0.385, 1.26],
+  picanto: [3595, 1595, 1485, 2400, 12, 'city', 'pinch', 0xd9dde1, 5, -2.18, -1.86, 0.63, 1.52],
+  i10: [3670, 1680, 1480, 2425, 6, 'city', 'hex', 0xa62227, 6, -2.16, -1.81, 0.57, 1.48],
+  i20: [4040, 1750, 1450, 2580, 5, 'hatch', 'wedge', 0x455366, 8, -2.16, -1.66, 0.49, 1.39],
+  mazda3: [4660, 1795, 1440, 2725, 9, 'sedan', 'shield', 0x8d101b, 10, -1.95, -0.94, 0.23, 1.12],
+  octavia: [4689, 1829, 1470, 2686, 7, 'sedan', 'vertical', 0x899299, 7, -2.06, -1.16, 0.49, 1.32],
+  sportage: [4485, 1855, 1645, 2670, 10, 'utility', 'pinch', 0xd6d9db, 5, -2.17, -1.82, 0.46, 1.25],
+  tucson: [4500, 1865, 1650, 2680, 9, 'utility', 'facets', 0x56616e, 6, -2.15, -1.74, 0.52, 1.34],
+  yaris: [3940, 1745, 1500, 2560, 6, 'hatch', 'mouth', 0xe6e6e5, 7, -2.13, -1.72, 0.39, 1.33],
+  atto3: [4455, 1875, 1615, 2720, 5, 'utility', 'blade', 0x167eba, 5, -2.17, -1.86, 0.49, 1.29],
+  geometry: [4432, 1833, 1560, 2700, 5, 'fastback', 'closed', 0xc8cdd1, 5, -2.14, -1.42, 0.33, 1.19],
+  niro: [4355, 1805, 1545, 2700, 3, 'estate', 'pinch', 0x36465c, 5, -2.18, -1.93, 0.53, 1.31],
+  taxi: [4689, 1829, 1470, 2686, 4, 'sedan', 'vertical', 0xffffff, 7, -2.06, -1.16, 0.49, 1.32],
+  berlingo: [4403, 1848, 1840, 2785, 4, 'cargo', 'split', 0xf2f4f6, 6, -2.18, -2.09, 0.67, 1.52],
+};
+
+export function reviewCar(model, detail = 'review') {
+  const preview = detail === 'review',
+    far = detail === 'far';
+  const segments = preview ? 48 : far ? 16 : 28;
+  const [length, bodyWidth, roofHeight, wheelbase, , style, grille, color, spokes, rear, back, front, cowl] = fleet[model];
+  const van = style === 'cargo',
+    sedan = style === 'sedan',
+    suv = !sedan;
+  const rails = style === 'utility' || style === 'estate';
+  const ev = grille === 'blade' || grille === 'closed';
+  const root = new T.Group();
+  const [nose, tail, width, height, axle, radius, belt] = suv
+    ? [2.225, 2.23, 0.9375, 1.615, 1.36, 0.352, 1.043]
+    : [2.285, 2.345, 0.89, 1.435, 1.35, 0.317, 0.941];
+  const material = (color, metalness = 0.35, roughness = 0.27) =>
+    new T.MeshStandardMaterial({ color, metalness, roughness, side: T.DoubleSide });
+  const paint = material(color, 0.45, 0.19);
+  const trim = material(0x151a21),
+    tire = material(0x19191c, 0, 0.85);
+  const glass = material(0x172939, 0.64, 0.105),
+    chrome = material(0xe1e7ef, 0.84, 0.19);
+  const red = material(0xc30016),
+    led = material(0xf4ffff),
+    seam = material(0x48525b);
+  const black = material(0x080a0e, 0.2, 0.29),
+    alloy = material(0xc5c7ca, 0.75, 0.245);
+  const lens = material(0x6a93b5, 0.83, 0.09);
+  const windowGlass = material(0x0b1622, 0.48, 0.1);
+  Object.assign(windowGlass, { transparent: true, opacity: 0.855, depthWrite: false, side: T.DoubleSide });
+  const coat = new T.MeshPhysicalMaterial({
+    color: paint.color,
+    metalness: 0.56,
+    roughness: 0.205,
+    clearcoat: 1,
+    clearcoatRoughness: 0.058,
+    side: T.DoubleSide,
+  });
+  const running = new T.MeshStandardMaterial({ color: 0xe1f6ff, emissive: 0xaccfff, emissiveIntensity: 1.7 });
+  const cover = new T.MeshPhysicalMaterial({
+    color: 0x98b5ce,
+    metalness: 0.38,
+    roughness: 0.07,
+    transparent: true,
+    opacity: 0.29,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+
+  windowGlass.envMapIntensity = 1.45;
+  windowGlass.roughness = 0.055;
+  let wheel = 0,
+    mirror = false;
+  const mesh = (geometry, mat, x = 0, y = 0, z = 0) => {
+    const object = new T.Mesh(geometry, mat === paint ? coat : mat);
+    object.position.set(x, y, z);
+    object.userData.kind = wheel
+      ? 3
+      : mat === windowGlass
+        ? 1
+        : mat === running || mat === red || mat.emissive.g > 0.001 || mat.emissive.r > 0.001
+          ? 2
+          : 0;
+    object.userData.paint = mat === paint && model !== 'taxi';
+    object.userData.mirror = mirror;
+    object.userData.axle = wheel;
+    root.add(object);
+    return object;
+  };
+  function skin(rows, mat) {
+    const g = new T.BufferGeometry(),
+      n = rows[0].length,
+      indices = [];
+    for (let j = 1; j < rows.length; j++)
+      for (let i = 1; i < n; i++) {
+        const a = j * n + i;
+        indices.push(a - n - 1, a - n, a, a - n - 1, a, a - 1);
+      }
+    g.setAttribute('position', new T.Float32BufferAttribute(rows.flat(2), 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    mesh(g, mat);
+  }
+  function line(points, r, mat) {
+    mesh(
+      new T.TubeGeometry(
+        new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
+        preview ? Math.max(12, points.length * 2) : Math.max(2, Math.ceil(points.length * (far ? 0.38 : 0.84))),
+        r,
+        preview ? 6 : 3,
+        false,
+      ),
+      mat,
+    );
+  }
+  function oval(x, y, z, a, b, c, mat) {
+    mesh(new T.SphereGeometry(1, preview ? 24 : far ? 6 : 10, preview ? 12 : far ? 4 : 6), mat, x, y, z).scale.set(a, b, c);
+  }
+  const range = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+  const arch = radius + 0.038;
+  function sill(x) {
+    const dx = Math.abs(Math.abs(x) - axle);
+    return dx <= arch ? radius + Math.sqrt(Math.max(0, arch * arch - dx * dx)) : 0.17;
+  }
+  const edge = (x) => width - 0.09 * Math.pow(Math.abs(x) / (x > 0 ? nose : tail), 8);
+  const shoulder = (x) => belt - (suv ? 0.19 : 0.2) * Math.pow(Math.max(0, x) / nose, 3) + 0.035 * Math.min(1, -x);
+  // Crown and two longitudinal press lines running into the lamps.
+  function bonnet(x, z) {
+    const q = Math.abs(z) / (edge(x) - 0.065);
+    const ridge = 0.011 * Math.exp(-(((q - 0.73) / 0.112) ** 2));
+    return shoulder(x) + 0.036 * (1 - q * q) + Math.min(1, Math.max(0, x - 1)) * ridge;
+  }
+  // Separate the lower panels at the vertical wheel opening edges.
+  for (const [a, b, cut] of [
+    [-tail, -axle - arch],
+    [-axle - arch, -axle + arch, true],
+    [-axle + arch, axle - arch],
+    [axle - arch, axle + arch, true],
+    [axle + arch, nose],
+  ]) {
+    skin(
+      range(48, (t) => {
+        const x = a + (b - a) * t,
+          w = edge(x),
+          h = shoulder(x),
+          y = cut ? sill(x) : 0.17;
+        const side = (s) => [
+          [x, y, s * (w - 0.045)],
+          [x, y + 0.025, s * (w - 0.015)],
+          [x, y + 0.18 * (h - y), s * (w - 0.009)],
+          [x, y + 0.33 * (h - y), s * (w - 0.033)],
+          [x, y + 0.61 * (h - y), s * (w - 0.008)],
+          [x, h - 0.115, s * (w - 0.006)],
+          [x, h - 0.085, s * w],
+          [x, h - 0.035, s * (w - 0.009)],
+          [x, h, s * (w - 0.065)],
+        ];
+        const top = range(32, (t) => {
+          const z = (2 * t - 1) * (w - 0.065);
+          return [x, bonnet(x, z), z];
+        });
+        return [...side(-1).slice(0, -1), ...top, ...side(1).slice(0, -1).reverse()];
+      }),
+      paint,
+    );
+  }
+  const cabin = [
+    [rear, shoulder(rear) + 0.024, width - 0.136],
+    [back, height - (van ? 0.032 : sedan ? 0.074 : 0.087), width - (van ? 0.105 : 0.245)],
+    [back * 0.77, height - 0.019, width - (van ? 0.081 : 0.223)],
+    [-0.37, height, width - (van ? 0.081 : 0.217)],
+    [front * 0.65, height - 0.023, width - (van ? 0.086 : 0.236)],
+    [front, height - (van ? 0.06 : 0.092), width - (van ? 0.115 : 0.248)],
+    [cowl, shoulder(cowl) + 0.037, width - 0.132],
+  ];
+  function ring([x, y, w]) {
+    return range(16, (t) => {
+      const q = t * 2 - 1;
+      return [x + (van && x < 0 ? 0.006 : 0.038) * x * (1 - q * q), y - 0.045 * q ** 4, w * q];
+    });
+  }
+  for (let i = 1; i < cabin.length; i++) {
+    const start = ring(cabin[i - 1]),
+      end = ring(cabin[i]);
+    const glazed = (i === 1 && !van) || i === 6;
+    skin(
+      range(8, (t) =>
+        start.map((a, j) =>
+          a.map((u, k) => u + (end[j][k] - u) * t + (k === 1 && glazed ? 0.046 * t * (1 - t) * Math.sin((Math.PI * j) / 16) : 0)),
+        ),
+      ),
+      glazed ? windowGlass : paint,
+    );
+  }
+  // A dark dashboard, two seat rows and a parcel shelf behind the glass.
+  mesh(new T.BoxGeometry(2.94, 0.15, 1.45), trim, -0.266, belt - 0.085);
+  for (const x of [-1.125, -0.12])
+    for (const z of [-0.38, 0.38]) {
+      oval(x, belt - 0.029, z, 0.115, 0.234, 0.21, black);
+      oval(x - 0.016, belt + 0.107, z, 0.099, 0.083, 0.198, black);
+      oval(x - 0.035, belt + 0.228, z, 0.062, 0.076, 0.13, black);
+    }
+  mesh(new T.TorusGeometry(0.167, 0.016, 8, 32), black, 0.626, belt - 0.012, -0.36).rotateY(1.15);
+  oval(0.855, belt - 0.024, 0, 0.32, 0.073, 0.72, trim);
+  for (const s of [-1, 1]) {
+    const rail = cabin.map(([x, y, w]) => [x, y - 0.045, w * s]);
+    const base = (x) => [x, shoulder(x) - 0.013, s * (edge(x) - 0.04)];
+
+    if (s === 1)
+      for (const i of [0, 6]) {
+        const [x, y, w] = cabin[i];
+        skin(
+          range(16, (t) => [[x, shoulder(x) - 0.015, (2 * t - 1) * w], ring(cabin[i])[Math.round(t * 16)]]),
+          paint,
+        );
+      }
+    const pane = (i, f) => {
+      const [x, y, z] = rail[i],
+        [, h, w] = base(x);
+      return [x, h + (y - h) * f, w + (z - w) * f + s * 0.012];
+    };
+    const windowRows = cabin.map((_, i) => [pane(i, 0.09), pane(i, 0.895)]);
+    const tip = sedan ? rear + 0.33 : back + 0.014;
+    windowRows[0] = [
+      [tip, belt + 0.101, s * (width - 0.092)],
+      [tip, belt + 0.11, s * (width - 0.091)],
+    ];
+    windowRows[6] = [
+      [cowl - 0.147, shoulder(cowl) + 0.018, s * (width - 0.039)],
+      [cowl - 0.147, shoulder(cowl) + 0.024, s * (width - 0.042)],
+    ];
+    skin(
+      cabin.map(([x], i) => [base(x), windowRows[i][0]]),
+      paint,
+    );
+    skin(
+      cabin.map(([x], i) => [windowRows[i][1], rail[i]]),
+      paint,
+    );
+    skin(
+      windowRows
+        .slice(van ? 3 : 0)
+        .map(([a, b]) => range(8, (t) => a.map((u, i) => u + (b[i] - u) * t + (i === 2 ? s * 0.029 * t * (1 - t) : 0)))),
+      windowGlass,
+    );
+    if (van) {
+      skin(windowRows.slice(0, 4), paint);
+      skin([windowRows[3], windowRows[3].map(([x, y, z]) => [x + 0.216, y, z + s * 0.019])], paint);
+      line(
+        [
+          [-1.96, 1.147, s * 0.842],
+          [-1.29, 1.16, s * 0.879],
+          [-0.5, 1.14, s * 0.883],
+        ],
+        0.012,
+        seam,
+      );
+      line(
+        [
+          [-1.91, 0.84, s * 0.918],
+          [-1.17, 0.86, s * 0.935],
+          [-0.46, 0.86, s * 0.935],
+        ],
+        0.014,
+        trim,
+      );
+      skin(
+        [
+          [
+            [-2.17, 0.65, s * 0.799],
+            [-2.17, 1.476, s * 0.748],
+          ],
+          [
+            [-2.095, 0.65, s * 0.865],
+            [-2.095, 1.476, s * 0.803],
+          ],
+        ],
+        red,
+      );
+    }
+    line(
+      windowRows.slice(van ? 3 : 0).map((r) => r[0]),
+      0.012,
+      chrome,
+    );
+    line(rail, 0.022, paint);
+    if (model === 'atto3') {
+      for (let n = 0; n < 8; n++) {
+        const u = n * 0.017;
+        line(
+          [
+            [-2.03 + u, 1.18, s * (0.79 + 0.14 * u)],
+            [-1.868 + u, 1.471, s * (0.713 + 0.14 * u)],
+          ],
+          0.006,
+          alloy,
+        );
+      }
+    }
+    line(
+      [
+        [-0.962, 0.277, s * (width - 0.008)],
+        [0, 0.254, s * (width - 0.008)],
+        [0.964, 0.299, s * (width - 0.007)],
+      ],
+      0.006,
+      suv ? alloy : paint,
+    );
+    line(
+      windowRows.slice(van ? 3 : 0).map((r) => r[1]),
+      0.011,
+      black,
+    );
+    if (rails)
+      line(
+        rail.slice(1, 5).map(([x, y, z]) => [x, y + 0.063, z * 0.87]),
+        0.022,
+        chrome,
+      );
+    for (const [i, j] of [
+      [2, 3],
+      [3, 4],
+    ]) {
+      if (van && i === 2) continue;
+      const f = i === 2 ? 0.11 : 0.22;
+      const strip = [f, f + (i === 2 ? 0.09 : 0.22)].map((k) =>
+        windowRows[i].map((p, m) => p.map((v, l) => v + (windowRows[j][m][l] - v) * k + (l === 2 ? s * 0.009 : 0))),
+      );
+      skin(strip, trim);
+    }
+    for (const x of [-1.24, -0.19, 1.01]) {
+      const end = x < -1 ? -0.93 : x;
+      line(
+        [
+          [x, shoulder(x) - 0.03, s * (edge(x) - 0.005)],
+          [x, 0.78, s * edge(x)],
+          [end, 0.41, s * edge(end)],
+          [end, 0.22, s * (edge(end) - 0.012)],
+        ],
+        0.004,
+        seam,
+      );
+      if (x < 0) {
+        oval(x + 0.16, shoulder(x) - 0.11, s * (edge(x + 0.16) - 0.006), 0.102, 0.031, 0.012, seam);
+        oval(x + 0.16, shoulder(x) - 0.106, s * (edge(x + 0.16) + 0.008), 0.093, 0.015, 0.023, paint);
+      }
+    }
+    skin(
+      range(12, (t) => {
+        const x = 1.02 * (t * 2 - 1);
+        return [
+          [x, 0.158, s * (width - 0.045)],
+          [x, 0.202, s * (width - 0.007)],
+          [x, 0.235, s * (width - 0.012)],
+        ];
+      }),
+      suv ? trim : paint,
+    );
+    line(
+      [
+        [-0.99, 0.205, s * (width - 0.018)],
+        [0, 0.18, s * width],
+        [0.99, 0.205, s * width],
+      ],
+      suv ? 0.043 : 0.021,
+      suv ? trim : paint,
+    );
+    mirror = true;
+    line(
+      [
+        [0.875, belt, s * (width - 0.04)],
+        [0.79, belt + 0.055, s * (width + 0.101)],
+      ],
+      0.027,
+      trim,
+    );
+    oval(0.79, belt + 0.076, s * (width + 0.081), 0.084, 0.059, 0.117, paint);
+    line(
+      range(14, (t) => [0.84 + 0.025 * Math.sin(Math.PI * t), belt + 0.064, s * (width + 0.078 + 0.108 * (2 * t - 1))]),
+      0.005,
+      led,
+    );
+    oval(0.73, belt + 0.076, s * (width + 0.081), 0.028, 0.047, 0.102, glass);
+    mirror = false;
+    for (const x of [-axle, axle]) {
+      const inner = mesh(new T.CylinderGeometry(arch, 0.98 * arch, 0.16, segments), black, x, radius, s * (edge(x) - 0.204));
+      inner.userData.inner = true;
+      inner.rotateX(Math.PI / 2);
+      inner.scale.x = 0.96;
+      inner.scale.z = 0.87;
+      const z = s * (edge(x) - 0.035);
+      line(
+        range(32, (t) => [
+          x + arch * Math.cos(t * Math.PI),
+          radius + arch * Math.sin(t * Math.PI),
+          s * (edge(x + arch * Math.cos(t * Math.PI)) - 0.022),
+        ]),
+        suv ? 0.036 : 0.012,
+        suv ? trim : paint,
+      );
+      for (const dir of [-1, 1]) {
+        const end = x + dir * arch;
+        line(
+          [
+            [end, 0.17, s * (edge(end) - 0.03)],
+            [end, radius, s * (edge(end) - 0.022)],
+          ],
+          suv ? 0.036 : 0.012,
+          suv ? trim : paint,
+        );
+      }
+      wheel = Math.sign(x);
+      const disc = (r, d, offset, mat) =>
+        mesh(new T.CylinderGeometry(r, r, d, segments), mat, x, radius, z + s * offset).rotateX(Math.PI / 2);
+      // Rounded tyre shoulder, recessed brake disk and diamond-cut spoke faces.
+      const hoop = (r, t, d, m) =>
+        mesh(new T.TorusGeometry(r, t, preview ? 12 : 4, preview ? 64 : segments), m, x, radius, z + s * d);
+      disc(far ? radius : radius - 0.012, 0.172, -0.1, tire);
+      if (!far) hoop(radius - 0.04, 0.04, -0.031, tire);
+      if (preview) for (const f of [0.75, 0.82, 0.9]) hoop(radius * f, 0.002, 0.009, black);
+      if (preview) disc(radius * 0.825, 0.019, -0.003, tire);
+      disc(radius * 0.716, 0.022, 0.001, black);
+      if (!far) hoop(radius * 0.696, 0.006, 0.018, alloy);
+      if (!far) disc(radius * 0.538, 0.015, 0.008, seam);
+      if (preview) hoop(radius * 0.45, 0.002, 0.017, trim);
+      if (!far) disc(0.054, 0.032, 0.018, trim);
+      if (preview) hoop(0.034, 0.003, 0.037, chrome);
+      if (preview) disc(0.029, 0.006, 0.037, black);
+      if (preview) hoop(0.017, 0.002, 0.041, alloy);
+      if (preview)
+        for (let i = 0; i < 32; i++) {
+          const theta = (i * Math.PI) / 16;
+          oval(
+            x + radius * 0.49 * Math.sin(theta),
+            radius + radius * 0.49 * Math.cos(theta),
+            z + s * 0.016,
+            0.003,
+            0.003,
+            0.002,
+            black,
+          );
+        }
+      for (let k = 0; k < spokes; k++) {
+        const a = (k * Math.PI * 2) / spokes;
+        oval(x + 0.043 * Math.sin(a), radius + 0.043 * Math.cos(a), z + s * 0.037, 0.007, 0.007, 0.005, chrome);
+        const spoke = (r, b, d) => [x + r * Math.sin(a + b), radius + r * Math.cos(a + b), z + s * d];
+        for (const sign of [-1, 1]) {
+          const blade = (b, d) => [
+            [spoke(0.051, -b, d), spoke(0.051, b, d)],
+            [spoke(radius * 0.43, sign * 0.126 - b, d + 0.009), spoke(radius * 0.43, sign * 0.126 + b, d + 0.009)],
+            [
+              spoke(radius * 0.695, sign * (ev ? 0.32 : 1.21 / spokes) - b, d - 0.005),
+              spoke(radius * 0.695, sign * (ev ? 0.32 : 1.21 / spokes) + b, d - 0.005),
+            ],
+          ];
+          if (!far) skin(blade(ev ? 0.184 : 0.104, 0.024), trim);
+          skin(blade(ev ? 0.094 : 0.064, 0.029), alloy);
+        }
+        if (ev)
+          skin(
+            [
+              [spoke(0.074, -0.06, 0.032), spoke(0.074, 0.06, 0.032)],
+              [spoke(0.22, -0.137, 0.024), spoke(0.22, 0.137, 0.024)],
+            ],
+            black,
+          );
+      }
+      wheel = 0;
+    }
+  }
+  for (const s of [-1, 1]) {
+    const x = s > 0 ? nose : -tail,
+      w = edge(x),
+      h = shoulder(x);
+    const face = (z, y, d = 0) => [x + s * (0.052 * (1 - (z / w) ** 2) + d), y, z];
+    skin(
+      range(64, (t) => {
+        const z = w * (2 * t - 1);
+        return [
+          [x, 0.17, z * 0.944],
+          face(z, 0.22),
+          face(z, 0.32),
+          face(z, 0.41),
+          face(z, 0.46),
+          face(z, 0.52),
+          face(z, 0.58),
+          face(z, h - 0.085),
+          [x, h - 0.015, (z * (w - 0.041)) / w],
+          [x, bonnet(x, (z * (w - 0.065)) / w), (z * (w - 0.065)) / w],
+        ];
+      }),
+      paint,
+    );
+    function band(a, b, y1, y2, mat, d = 0.009) {
+      skin(
+        range(24, (t) => range(Math.ceil(Math.abs(y2 - y1) / 0.015), (u) => face(a + (b - a) * t, y1 + u * (y2 - y1), d))),
+        mat,
+      );
+    }
+    if (s > 0) {
+      const deep = grille === 'shield' || grille === 'vertical' || grille === 'facets';
+      const top = ev ? 0.35 : deep ? 0.59 : grille === 'mouth' ? 0.68 : suv ? 0.475 : 0.512;
+      const half = (y) => {
+        const f = (y - 0.21) / (top - 0.21);
+        if (grille === 'shield') return 0.31 + 0.27 * Math.sqrt(f);
+        if (grille === 'facets') return 0.46 + 0.25 * f;
+        if (grille === 'mouth') return 0.653 - 0.31 * f * f;
+        if (grille === 'pinch') return 0.54 - 0.09 * Math.sin(f * Math.PI);
+        if (grille === 'hex') return 0.49 + 0.11 * Math.sin(f * Math.PI);
+        return (suv ? 0.57 : 0.665) - (suv ? 0.19 : 0.264) * f;
+      };
+      skin(
+        range(36, (t) =>
+          range(14, (u) => {
+            const y = 0.21 + u * (top - 0.21);
+            return face((2 * t - 1) * half(y), y, 0.014);
+          }),
+        ),
+        black,
+      );
+      if (grille === 'vertical' || grille === 'shield') {
+        const high = grille === 'vertical' ? 0.69 : 0.65;
+        skin(
+          range(30, (t) => [face((t * 2 - 1) * 0.37, 0.427, 0.021), face((t * 2 - 1) * 0.5, high, 0.021)]),
+          black,
+        );
+        for (let i = -10; i <= 10; i++) line([face(i * 0.036, 0.437, 0.028), face(i * 0.047, high, 0.028)], 0.006, alloy);
+        line(
+          [
+            face(-0.5, high, 0.029),
+            face(-0.365, 0.445, 0.029),
+            face(0, 0.396, 0.029),
+            face(0.365, 0.445, 0.029),
+            face(0.5, high, 0.029),
+          ],
+          0.011,
+          chrome,
+        );
+      }
+      if (grille === 'pinch' || grille === 'facets' || grille === 'split') {
+        const jaw = grille === 'pinch' ? 0.51 : 0.59;
+        skin(
+          range(30, (t) => {
+            const z = (2 * t - 1) * jaw;
+            const inset = grille === 'pinch' ? 0.054 * Math.exp(-18 * z * z) : 0;
+            return [face(z * 0.88, 0.504 + inset, 0.021), face(z, h - 0.069 - inset, 0.026)];
+          }),
+          black,
+        );
+        line(
+          range(24, (t) => face((2 * t - 1) * jaw * 0.88, 0.505 + 0.049 * Math.exp(-18 * (t - 0.5) ** 2), 0.03)),
+          0.012,
+          alloy,
+        );
+      }
+      if (grille === 'facets') {
+        for (let i = -4; i <= 4; i++)
+          for (let j = 0; j < 3; j++) {
+            const z = i * 0.099,
+              y = 0.314 + j * 0.092;
+            skin(
+              [
+                [face(z - 0.046, y + 0.067, 0.029), face(z, y, 0.029)],
+                [face(z + 0.046, y + 0.067, 0.029), face(z + 0.021, y + 0.025, 0.04)],
+              ],
+              seam,
+            );
+          }
+      }
+      if (!far)
+        for (let y = 0.232; y < top; y += preview ? 0.032 : 0.058) {
+          const a = half(y);
+          band(-a, a, y, y + 0.006, seam, 0.019);
+          band(-a, a, y - 0.012, y, trim, 0.017);
+        }
+      skin(
+        range(48, (t) => {
+          const z = t * 0.92 - 0.46,
+            q = (z / 0.46) ** 2;
+          return [face(z, h - 0.145 + q * 0.054, 0.011), face(z, h - 0.049 + q * 0.009, 0.012)];
+        }),
+        ev ? alloy : black,
+      );
+      line(
+        range(36, (t) => face(0.88 * t - 0.44, h - 0.14 + 0.05 * (2 * t - 1) ** 2, 0.018)),
+        0.006,
+        chrome,
+      );
+      band(-0.66, 0.66, 0.184, 0.21, trim);
+      band(-0.44, 0.44, h - 0.048, h - 0.015, paint, 0.017);
+      if (ev || rails) {
+        band(-0.61, 0.61, 0.186, 0.222, alloy, 0.021);
+        line(
+          range(32, (t) => face((t - 0.5) * 1.44, 0.244 + 0.074 * (2 * t - 1) ** 6, 0.035)),
+          0.018,
+          chrome,
+        );
+        band(-0.335, 0.335, 0.347, 0.489, trim, 0.018);
+      }
+      for (const k of [-1, 1]) {
+        const q = (z, y, d = 0.022) => face(k * z, y, d);
+        for (const z of [0.354, 0.767]) oval(...q(z, 0.473, 0.009), 0.006, 0.009, 0.009, seam);
+        const vent =
+          ev || rails
+            ? [
+                [0.395, 0.39, 0.431],
+                [0.72, 0.325, 0.61],
+                [0.775, 0.318, 0.57],
+              ]
+            : [
+                [0.61, 0.268, 0.318],
+                [0.688, 0.249, 0.488],
+                [0.758, 0.26, 0.556],
+              ];
+        skin(
+          range(32, (t) => {
+            const j = t < 0.5 ? 0 : 1;
+            const [z, lo, hi] = vent[j].map((v, i) => v + (vent[j + 1][i] - v) * (2 * t - j));
+            return range(14, (u) => q(z, lo + u * (hi - lo), 0.016));
+          }),
+          black,
+        );
+        if (ev || rails) {
+          for (let j = 0; j < 4; j++)
+            line([q(0.46 + j * 0.063, 0.39 + j * 0.029, 0.027), q(0.73, 0.39 + j * 0.05, 0.027)], 0.008, seam);
+          line([q(0.42, 0.392), q(0.718, 0.325), q(0.784, 0.32)], 0.012, chrome);
+        } else {
+          if (model === 'corolla') line([q(0.397, 0.512), q(0.532, 0.37), q(0.67, 0.212)], 0.01, chrome);
+          line([q(0.612, 0.267), q(0.704, 0.254), q(0.757, 0.291), q(0.76, 0.552)], 0.012, alloy);
+          oval(...q(0.692, 0.305, 0.016), 0.012, 0.034, 0.034, chrome);
+          oval(...q(0.692, 0.305, 0.023), 0.01, 0.026, 0.026, lens);
+        }
+        // Tapered optical housing, individual projector lenses and DRL.
+        const lamp = (z, d, u = 0.018) => {
+          const t = (z - 0.31) / 0.51;
+          const drop = grille === 'pinch' ? 0.096 * (1 - t) : grille === 'wedge' ? 0.055 * t : grille === 'hex' ? 0.052 : 0;
+          return q(z, h - d * (grille === 'shield' || grille === 'closed' ? 0.68 : 1) - drop, u);
+        };
+        if (grille === 'facets' || van)
+          for (let j = 0; j < 3; j++)
+            line([q(0.52 + 0.027 * j, 0.54 + 0.047 * j, 0.033), q(0.694 + 0.017 * j, 0.565 + 0.047 * j, 0.035)], 0.013, running);
+        if (grille === 'mouth' || grille === 'hex') oval(...q(0.642, 0.39, 0.028), 0.014, 0.043, 0.043, lens);
+        if (grille === 'pinch')
+          for (const z of [0.62, 0.695]) for (const y of [0.354, 0.421]) oval(...q(z, y, 0.028), 0.013, 0.023, 0.023, running);
+        const housing = (t, v, depth) => {
+          const z = 0.311 + t * (w - 0.311);
+          const bottom = 0.105 + 0.066 * Math.sin(t * Math.PI) - 0.004 * t;
+          const top = 0.049 - 0.036 * t;
+          return lamp(z, top + v * (bottom - top), depth);
+        };
+        skin(
+          range(32, (t) => range(5, (v) => housing(t, v, 0.014))),
+          black,
+        );
+        skin(
+          range(32, (t) => range(8, (v) => housing(t, v, 0.042 + 0.006 * Math.sin(v * Math.PI)))),
+          cover,
+        );
+        line(
+          range(32, (t) => housing(t, 0.02, 0.041)),
+          0.004,
+          chrome,
+        );
+        line(
+          range(32, (t) => housing(t, 0.93, 0.042)),
+          0.007,
+          running,
+        );
+        for (const z of suv ? [0.51, 0.59, 0.67] : [0.522, 0.632]) {
+          const r = suv ? 0.026 : 0.034;
+
+          line(
+            range(32, (t) => lamp(z + r * Math.cos(t * 2 * Math.PI), 0.09 + r * Math.sin(t * 2 * Math.PI), 0.031)),
+            0.0035,
+            alloy,
+          );
+          oval(...lamp(z, 0.09, 0.023), 0.01, r * 0.89, r * 0.96, lens);
+          oval(...lamp(z, 0.082, 0.033), 0.003, 0.004, 0.014, led);
+        }
+        for (let j = 0; j < 6; j++) {
+          const z = 0.698 + 0.013 * j;
+          line([lamp(z, 0.038, 0.034), lamp(z + 0.008, 0.1, 0.035)], 0.003, alloy);
+        }
+        line(
+          range(20, (t) => housing(t, 0.2, 0.034)),
+          0.003,
+          alloy,
+        );
+        if (suv)
+          for (let j = 0; j < 3; j++)
+            line([lamp(0.357 + j * 0.032, 0.064, 0.038), lamp(0.372 + j * 0.032, 0.101, 0.038)], 0.005, running);
+        line(
+          range(12, (t) => {
+            const u = nose - t * 0.99,
+              z = 0.473 + 0.14 * t;
+            return [u, bonnet(u, z) + 0.001, k * z];
+          }),
+          0.003,
+          seam,
+        );
+      }
+    } else {
+      const ruby = material(0x940612, 0.48, 0.14);
+      const tailGlow = new T.MeshStandardMaterial({ color: 0xf12618, emissive: 0x910603, side: T.DoubleSide });
+      for (const side of [-1, 1]) {
+        const tailPoint = (z, y, d = 0.028) => face(side * z, y, d);
+        const flank = suv ? 0.69 : 0.615;
+        line(
+          [
+            tailPoint(0.57, h - 0.146),
+            tailPoint(flank, h - 0.214),
+            tailPoint(flank, 0.57),
+            tailPoint(0.51, 0.509),
+            tailPoint(0.003, 0.509),
+          ],
+          0.003,
+          trim,
+        );
+        skin(
+          range(18, (t) => {
+            const z = 0.311 + t * (w - 0.311);
+            return [tailPoint(z, h - 0.168 - 0.038 * Math.sin(Math.PI * t)), tailPoint(z, h - 0.081 + t * 0.044)];
+          }),
+          ruby,
+        );
+        line(
+          range(24, (t) => tailPoint(0.33 + t * (w - 0.35), h - 0.14 - 0.035 * Math.sin(Math.PI * t) + 0.05 * t, 0.045)),
+          0.012,
+          tailGlow,
+        );
+        for (let j = 0; j < 6; j++) {
+          const z = 0.51 + j * 0.029;
+          line([tailPoint(z, h - 0.08, 0.041), tailPoint(z + 0.017, h - 0.121, 0.041)], 0.006, tailGlow);
+        }
+        skin(
+          range(20, (t) => {
+            const z = 0.48 + 0.29 * t;
+            return [tailPoint(z, 0.201), tailPoint(z, 0.266 + 0.112 * t * t)];
+          }),
+          black,
+        );
+        for (const z of [0.43, 0.71]) oval(...tailPoint(z, 0.418, 0.014), 0.006, 0.013, 0.013, seam);
+      }
+      if (ev || model === 'tucson') {
+        line(
+          range(32, (t) => face(0.74 * t - 0.37, h - 0.138, 0.042)),
+          0.009,
+          tailGlow,
+        );
+        band(-0.51, 0.51, h - 0.158, h - 0.121, red, 0.026);
+        band(-0.58, 0.58, 0.206, 0.265, chrome, 0.03);
+        band(-0.68, 0.68, 0.28, 0.476, black, 0.019);
+        band(-0.34, 0.34, 0.302, 0.454, seam, 0.022);
+        line(
+          range(32, (t) => face((t - 0.5) * 1.24, 0.264 + 0.09 * (2 * t - 1) ** 4, 0.034)),
+          0.014,
+          alloy,
+        );
+        line(
+          [
+            [-2.21, 1.126, 0.08],
+            [-2.217, 1.115, -0.206],
+            [-2.134, 1.124, -0.49],
+          ],
+          0.014,
+          trim,
+        );
+        mesh(new T.BoxGeometry(0.145, 0.044, 1.46), paint, back - 0.033, height - 0.098, 0);
+      }
+      band(-w * 0.94, w * 0.94, 0.19, 0.287, trim);
+      if (!suv) band(-0.55, 0.55, h - 0.175, h - 0.147, chrome);
+    }
+    for (const k of [-1, 1]) {
+      const wrap = (t, v) => {
+        const a = t * (s > 0 ? 0.43 : 0.52),
+          u = x - s * a;
+        const spread = (1 - t) ** 0.72;
+        const d = 0.064 + ((s > 0 ? 0.024 : 0.03) + v * (s > 0 ? 0.089 : 0.119) - 0.064) * spread;
+        return [u + s * (s > 0 ? 0.039 : 0.017) * spread ** 5, shoulder(u) - d, k * (edge(u) - 0.004 + 0.011 * t)];
+      };
+      skin(
+        range(30, (t) => [wrap(t, 0), wrap(t, 1)]),
+        s > 0 ? glass : red,
+      );
+      line(
+        range(24, (t) => wrap(t * 0.87, 0.8)),
+        0.006,
+        s > 0 ? running : red,
+      );
+      if (s < 0) band(k * 0.62, k * 0.735, 0.313, 0.347, red, 0.022);
+    }
+    if (s < 0) {
+      if (!suv) band(-0.284, 0.284, 0.56, 0.712, trim, 0.023);
+      line(
+        range(24, (t) => face(1.28 * t - 0.64, h - 0.221 + 0.04 * (2 * t - 1) ** 4, 0.018)),
+        0.004,
+        seam,
+      );
+      band(-0.232, 0.232, h - 0.211, h - 0.193, trim, 0.018);
+    }
+    const y = s > 0 ? 0.426 : ev || model === 'tucson' ? 0.376 : h - 0.342;
+    band(-0.269, 0.269, y - 0.065, y + 0.065, trim, 0.03);
+    band(-0.26, 0.26, y - 0.056, y + 0.056, material(0xffbc00), 0.034);
+    // Deliberately invalid display number with an IL strip.
+    band(s * 0.258, s * 0.225, y - 0.055, y + 0.055, material(0x124aaf), 0.038);
+    band(s * 0.254, s * 0.23, y + 0.012, y + 0.029, led, 0.04);
+    for (let i = -3; i <= 3; i++) {
+      const z = -s * 0.013 + i * 0.059 + Math.trunc(i / 2) * 0.022;
+      line(
+        range(16, (t) => face(z + 0.018 * Math.sin(t * 2 * Math.PI), y + 0.035 * Math.cos(t * 2 * Math.PI), 0.039)),
+        0.005,
+        trim,
+      );
+    }
+    for (const k of [-1, 1]) band(-s * 0.013 + k * 0.081, -s * 0.013 + k * 0.099, y - 0.005, y + 0.005, trim, 0.039);
+  }
+  if (model === 'taxi') {
+    mesh(new T.BoxGeometry(0.24, 0.036, 0.64), trim, -0.18, 1.446);
+    mesh(new T.BoxGeometry(0.208, 0.14, 0.556), material(0xf7bf21), -0.18, 1.525);
+    const letters = ['111010010010010', '010101111101101', '101101010101101', '111010010010111'];
+    for (const side of [-1, 1])
+      letters.forEach((glyph, j) =>
+        [...glyph].forEach((bit, i) => {
+          if (bit === '1')
+            mesh(
+              new T.BoxGeometry(0.006, 0.018, 0.023),
+              black,
+              -0.18 + side * 0.105,
+              1.564 - 0.019 * Math.floor(i / 3),
+              side * (0.18 - j * 0.12 - (i % 3) * 0.026),
+            );
+        }),
+      );
+  }
+  // Roll the corners into the fenders, keeping the nose and detailing together.
+  for (const part of root.children) {
+    if (part.userData.axle || (Math.abs(part.position.x) < 2 && part.position.length() > 0)) continue;
+    part.updateMatrix();
+    part.geometry.applyMatrix4(part.matrix);
+    part.position.set(0, 0, 0);
+    part.rotation.set(0, 0, 0);
+    part.scale.setScalar(1);
+    const p = part.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i);
+      const z = p.getZ(i);
+      const end = x > 0 ? nose : tail;
+      const t = Math.min(1, Math.max(0, (Math.abs(x) - end + 0.55) / 0.55));
+      const f = t * t * (3 - 2 * t),
+        q = Math.abs(z) / edge(x > 0 ? nose : -tail);
+      const sweep = 0.095 * q * q + 0.084 * q ** 6;
+      const lip = 0.014 * Math.exp(-(((y - 0.435) / 0.106) ** 2)) - 0.11 * Math.max(0, 0.35 - y);
+      const recess = (a, b) => Math.exp(-(((y - a) / b) ** 2));
+      const trunk = 0.042 * recess(0.47, 0.085) - 0.038 * recess(0.66, 0.095) + 0.041 * recess(0.94, 0.047);
+      p.setX(i, p.getX(i) + Math.sign(x) * f * ((x < 0 ? trunk : lip) - sweep));
+      p.setZ(i, p.getZ(i) * (1 - 0.068 * t * t * q ** 4));
+    }
+    part.geometry.computeVertexNormals();
+  }
+  // Keep tyres circular. Fit the body between axle centres and give
+  // each end its own overhang, excluding mirrors and the taxi light.
+  const wb = wheelbase / 2000,
+    end = length / 2000;
+  const wheelScale = Math.min(wb / axle, bodyWidth / (2000 * width));
+
+  const shell = (part) => part.material === coat || part.material === windowGlass;
+  const bounds = new T.Box3();
+  for (const part of root.children) {
+    part.updateMatrix();
+    part.geometry.applyMatrix4(part.matrix);
+    part.position.set(0, 0, 0);
+    part.rotation.set(0, 0, 0);
+    part.scale.setScalar(1);
+    if (shell(part)) {
+      part.geometry.computeBoundingBox();
+      bounds.union(part.geometry.boundingBox);
+    }
+  }
+  const maxX = Math.abs(bounds.max.x) + 0.069,
+    minX = Math.abs(bounds.min.x) + 0.061;
+  for (const part of root.children) {
+    const p = part.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i),
+        d = Math.abs(x);
+      const start = axle + arch;
+      const outer = x > 0 ? maxX : minX;
+      const mapped =
+        d <= axle - arch
+          ? (d * (wb - arch * wheelScale)) / (axle - arch)
+          : d < start
+            ? wb + (d - axle) * wheelScale
+            : wb + arch * wheelScale + ((d - start) * (end - wb - arch * wheelScale)) / (outer - start);
+      const bodyY = y * wheelScale + Math.max(0, (y - 0.59) / (height - 0.59)) * (roofHeight / 1000 - height * wheelScale);
+      p.setXYZ(i, Math.sign(x) * mapped, part.userData.axle ? y * wheelScale : bodyY, (z * bodyWidth) / (2000 * width));
+    }
+    part.geometry.computeVertexNormals();
+    part.geometry.computeBoundingBox();
+    part.geometry.computeBoundingSphere();
+  }
+  // Match the registered envelope, retaining the exact axle centres.
+  const envelope = new T.Box3();
+  let widest = 0;
+  for (const part of root.children) {
+    if (part.geometry.boundingBox.min.y > 1.43 && model === 'taxi') continue;
+    envelope.union(part.geometry.boundingBox);
+    if (!part.userData.mirror) widest = Math.max(widest, part.geometry.boundingBox.max.z);
+  }
+  for (const part of root.children) {
+    const g = part.geometry,
+      p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i);
+      p.setZ(i, (p.getZ(i) * bodyWidth) / (2000 * widest));
+      const extent = x > 0 ? envelope.max.x : -envelope.min.x;
+      if (Math.abs(x) > wb + 0.37)
+        p.setX(i, x + (Math.sign(x) * (end - extent) * (Math.abs(x) - wb - 0.37)) / (extent - wb - 0.37));
+      if (y > 1) p.setY(i, 1 + ((y - 1) * (roofHeight / 1000 - 1)) / (envelope.max.y - 1));
+    }
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  }
+  return root;
+}

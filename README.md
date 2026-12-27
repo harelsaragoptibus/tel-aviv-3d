@@ -66,7 +66,7 @@ The page loads the binary layers as base64 text (`*.b64.txt`).
 | What | Source | Licence |
 | --- | --- | --- |
 | Surface materials (`tex/`) | [Poly Haven](https://polyhaven.com) scans, packed as detail and relief layers | CC0 |
-| Cars (`mdl/cars.*`) | "Generic passenger car pack" by comrade1280 on Sketchfab; thinned, made repaintable | CC BY 4.0 |
+| Cars (`mdl/cars.*`) | Original logo-free fleet by OpenAI Codex, see below | CC0 1.0 |
 | People (`mdl/people.*`, `mdl/person*.webp`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars; thinned, walk cycle stored per frame | MIT |
 
 Cars and people are placed by rule, not from data: a car stands only on streets no bus route uses or in mapped car parks.
@@ -159,3 +159,52 @@ mask limits the wet film. Sun and sky colors follow the scene. Night glints
 sample the existing local lamp field and approximate the distant skyline.
 The ten-second wave cycle uses two unequal run-ups. The sand remembers
 the preceding high-water mark analytically, without a history buffer.
+
+### Street fleet
+
+[israeli-cars.js](israeli-cars.js) generates all fourteen original procedural models
+authored by OpenAI Codex for this project. The geometry and materials of
+every model are provided under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+No manufacturer emblems or real registration numbers appear on the meshes.
+Names below identify the design references. The proposed sampling weights
+draw on the [Israeli registration dataset](https://data.gov.il/datasets/ministry_of_transport/private-and-commercial-vehicles/053cea08-09bc-40ec-8f7a-156f0677aff3).
+They are not observed Tel Aviv market shares. The workshop van preference
+and local duplicate avoidance also affect the distribution.
+
+Model dimensions in mm exclude mirrors and the taxi roof sign.
+The links give reference specifications. Trim and market variants differ.
+
+| Reference | Length | Width | Height | Wheelbase | Weight |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Toyota Corolla E210 sedan](https://www.toyota-guadeloupe.fr/beta/wp-content/uploads/2019/06/corolla_03_2019.pdf#page=39) | 4630 | 1780 | 1435 | 2700 | 15% |
+| [Kia Picanto JA facelift](https://www.autostahl.com/wp-content/uploads/2021/05/Kia_Picanto_Preisliste_Modelljahr21_6.pdf#page=8) | 3595 | 1595 | 1485 | 2400 | 12% |
+| [Hyundai i10 AC3](https://www.hyundai.news/newsroom/dam/eu/press-kits/20200113_the_i10/20200110_Technical_Data_i10.pdf#page=1) | 3670 | 1680 | 1480 | 2425 | 6% |
+| [Hyundai i20 BC3](https://www.hyundai.news/newsroom/dam/eu/models/20210610_sop_i20_n_and_i20_n_line/hyundai-sop-i20-and-i20-n-line-tech-data.pdf#page=1) | 4040 | 1750 | 1450 | 2580 | 5% |
+| [Mazda 3 BP sedan](https://xr793.com/wp-content/uploads/2023/04/2019-Mazda-Mazda3-Sedan-AUS.pdf#page=22) | 4660 | 1795 | 1440 | 2725 | 9% |
+| [Škoda Octavia NX](https://cdn.skoda-storyboard.com/2020/07/TD-OCTAVIA-diesel-en.pdf#page=2) | 4689 | 1829 | 1470 | 2686 | 7% |
+| [Kia Sportage QL facelift](https://cdn.modera.org/original/i/kia-baltic/Brochures/EE/kia_sportage_my19_product_brochure__13915_79671.pdf#page=25) | 4485 | 1855 | 1645 | 2670 | 10% |
+| [Hyundai Tucson NX4](https://www.hyundai.news/newsroom/dam/eu/uk/20201211_tucson_prices_specifications/hyundai-uk-tucson-technical-data-1220.pdf#page=4) | 4500 | 1865 | 1650 | 2680 | 9% |
+| [Toyota Yaris XP210](https://irp-cdn.multiscreensite.com/9d689d99/files/uploaded/EuroCarBody2020_Benchmark_Data_Toyota_Yaris_PDF.pdf#page=1) | 3940 | 1745 | 1500 | 2560 | 6% |
+| [BYD Atto 3 (2022)](https://www.byd.com/material/byd-site/eu/product/atto3/BYD%20ATTO%203.pdf#page=5) | 4455 | 1875 | 1615 | 2720 | 5% |
+| [Geely Geometry C](https://geely.co.il/wp-content/uploads/2025/01/Geometry-C-Workshop-Manual.pdf#page=58) | 4432 | 1833 | 1560 | 2700 | 5% |
+| [Kia Niro DE facelift](https://www.kia.com/content/dam/kwcms/kme/ie/en/assets/contents/utilty/brochure/model-brochures/Niro-Family-Brochure-2020.pdf#page=12) | 4355 | 1805 | 1545 | 2700 | 3% |
+| [Octavia NX taxi](https://cdn.skoda-storyboard.com/2020/07/TD-OCTAVIA-diesel-en.pdf#page=2) | 4689 | 1829 | 1470 | 2686 | 4% |
+| [Citroën Berlingo K9 M](https://www.citroenvansales.com/wp-content/uploads/2024/03/Citroen-Berlingo-2019-Brochure-PV.pdf#page=44) | 4403 | 1848 | 1840 | 2785 | 4% |
+
+To regenerate offline, run `node scripts/build_cars.mjs` with local Chrome
+and the development dependencies installed, then `npm run build:districts`.
+The script simplifies the meshes using meshoptimizer, packs the two levels
+and generates a small colour atlas. Chrome encodes the WebP. Neither the
+authoring module nor meshoptimizer loads in the map.
+
+| Model | Shape references (Wikimedia Commons) |
+| --- | --- |
+| Toyota Corolla E210 European sedan, 2019 | [Side](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Monrepos_2019_IMG_1932.jpg) and [front quarter](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Limousine_Monrepos_2019_IMG_1908.jpg) by Alexander Migl, CC BY-SA 4.0 |
+| BYD Atto 3, first generation, 2022–23 | [Front](https://commons.wikimedia.org/wiki/File:2024_BYD_Atto_3_Comfort.jpg) by Calreyn88 and [rear](https://commons.wikimedia.org/wiki/File:BYD_ATTO_3_in_Brisbane,_Australia,_2022,_06.jpg) by Kgbo, CC BY-SA 4.0 |
+
+The photographs are visual references only. No photograph, third-party mesh
+or external texture is bundled with the cars.
+
+Outdoor review renders use [Urban Street 01](https://polyhaven.com/a/urban_street_01)
+by Andreas Mischok via Poly Haven ([CC0](https://polyhaven.com/license))
+for the background and reflections. The HDRI is only used outside the site.

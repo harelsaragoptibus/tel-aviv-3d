@@ -9,11 +9,13 @@
     "test": "node --test bench/*.test.mjs",
     "build:districts": "npm run build:preview && node scripts/pack_assets.mjs && node scripts/build_neighborhoods.mjs && node scripts/build_districts.mjs",
     "check:districts": "node scripts/build_preview.mjs --check && node scripts/pack_assets.mjs --check && node scripts/build_neighborhoods.mjs --check && node scripts/build_districts.mjs --check && node scripts/check_streets.mjs",
+    "build:cars": "node scripts/build_cars.mjs",
     "build:trees": "node scripts/build_tree_plan.mjs",
     "build:preview": "node scripts/build_preview.mjs"
   },
   "engines": { "node": ">=20" },
   "devDependencies": {
+    "meshoptimizer": "0.24.0",
     "playwright": "1.61.1",
     "pngjs": "7.0.0",
     "three": "0.160.0"

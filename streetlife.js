@@ -1,14 +1,13 @@
 import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=1';
 // Parked cars and people on the pavements around the viewer.
-// Cars: "Generic passenger car pack" by comrade1280 (CC BY 4.0), thinned and made repaintable.
+// Original logo-free fleet. Model order and sampling weights come from the packed metadata.
 // People: Microsoft Rocketbox avatars (MIT), thinned, with a recorded walk stored as positions per frame.
 import * as THREE from 'three';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453);
 // what is actually parked on an Israeli street: mostly white, silver and grey
 export const PAINT = [[.86, .87, .87], [.88, .88, .86], [.84, .85, .86], [.55, .57, .59], [.60, .61, .62], [.28, .29, .31], [.20, .21, .23], [.03, .03, .035], [.05, .055, .07], [.05, .10, .24], [.30, .02, .02], [.45, .42, .36], [.10, .16, .17]];
-export const MIX = [0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 6, 6, 6, 6, 6, 9, 9, 9, 3, 3, 8, 1, 5]; // Israeli streets: small hatchbacks and saloons first, few big ones
 export const TINT = [[0, 24], [1, 14], [3, 11], [4, 9], [5, 12], [6, 9], [7, 6], [8, 4], [9, 5], [10, 3], [11, 2], [12, 1]].flatMap(([i, n]) => Array(n).fill(i)); // white, silver and grey, then the rest
-let lastCar = [-1, -1]; const other = (m, p) => { if (m === lastCar[0] && (p === lastCar[1] || h(m, p, lastCar[1]) < .6)) m = [2, 6, 0, 9][(m + p) % 4]; lastCar = [m, p]; return lastCar; }; // no two alike side by side
+let lastCar = [-1, -1]; const other = (m, p) => { if (m === lastCar[0] && (p === lastCar[1] || h(m, p, lastCar[1]) < .6)) m = [1, 2, 0, 3][(m + p) % 4]; lastCar = [m, p]; return lastCar; }; // no two alike side by side
 
 // eight people, many wardrobes: the shirt takes a colour of its own, the cloth keeps its folds; skin, hair and trousers stay
 const SHIRT = [[0.441, 0.27, 0.5], [0.081, 0.27, 0.5], [0.202, 0.27, 0.5], [0.256, 0.27, 0.5], [0.378, 0.43, 0.6], [0.019, 0.43, 0.6], [0.087, 0.43, 0.6], [0.13, 0.43, 0.86]]; // brightness of the original cloth, and the band of the texture its sleeves lie in
@@ -31,7 +30,9 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   ctx.assets = null;
   const low = ctx.lowq;
   // ---- cars
-  const carMat = new ctx.Lit({ roughness: .4 });
+  const mix = ch.flatMap(({weight}, i) => Array(weight).fill(i));
+  const delivery = ch.findIndex(m => m.n === 'berlingo');
+  const carMat = new ctx.Lit({ roughness: .4, side: THREE.DoubleSide });
   carMat.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float aKind; varying float vKind; varying vec3 vCp, vCd;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKind = aKind; vCp = position; vCd = vec3(0.0);\n#ifdef USE_INSTANCING\n { vec3 cw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz - cameraPosition; mat3 cm = mat3(instanceMatrix); vCd = vec3(dot(cw, cm[0]), dot(cw, cm[1]), dot(cw, cm[2])); }\n#endif').replace('#include <color_vertex>', 'vColor = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\n vColor = instanceColor;\n#endif');
     sh.fragmentShader = 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
@@ -39,6 +40,17 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           vec3 inC = vec3(0.020, 0.021, 0.023); if (sideways) { float win = smoothstep(0.90, 0.94, e.y) * (1.0 - smoothstep(1.30, 1.36, e.y)) * step(abs(e.x + 0.15), 1.25) * (1.0 - cBx(e.xy, vec2(-0.08, 1.1), vec2(0.05, 0.3), 0.0)); inC = mix(inC, vec3(0.17, 0.19, 0.20), win); for (int r = 0; r < 2; r++) { float x0 = r == 0 ? 0.02 : -0.92; float lean = (q.y - 0.75) * -0.28; vec2 p = vec2(q.x - x0 - lean, q.y); inC = mix(inC, vec3(0.045, 0.045, 0.048), max(cBx(p, vec2(0.0, 0.82), vec2(0.075, 0.28), 0.06), cBx(p, vec2(-0.01, 1.19), vec2(0.045, 0.085), 0.03))); } }
           else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.10, 0.11, 0.115) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.040, 0.040, 0.043), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); } } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
+      .replace('#include <opaque_fragment>', `
+        // Continuous sky and horizon contribution in view space. Use the
+        // incident light on the material so the highlight fades at night.
+        vec3 eye = normalize(vViewPosition);
+        vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        float fresnel = pow(1.0-clamp(dot(eye,normal),0.,1.),4.);
+        float sky = smoothstep(-.08,.24,ray.y);
+        vec3 tint = mix(vec3(.16,.19,.23),vec3(.63,.79,1.),sky);
+        float mask = max(cGl,pt*.38);
+        outgoingLight += mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
+        #include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = cGl > 0.5 ? 0.05 : pt > 0.5 ? 0.26 : vKind > 1.5 && vKind < 2.5 ? 0.15 : 0.7;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor = mix(material.specularColor, vec3(0.13), max(cGl, pt * 0.4));');
   };
@@ -58,7 +70,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   await ctx.yieldBatch();
   for (const r of ctx.roads) if (r.pts) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = GC / 2; s < L; s += GC / 2) put(r, a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L).roads.add(r); }
   for (const a of ctx.areas) if (a.k === 'parking') { const r = a.r[0]; for (let i = 0; i < r.length; i += 2) put(a, r[i], r[i + 1]).lots.add(a); }
-  const mk = (x, y, yaw, id) => { const van = ctx.workAt && h(id, 31) < .34 && ctx.workAt(x, y); if (van) return [x, y, yaw, h(id, 32) < .8 ? 3 : 5, PAINT[h(id, 33) < .7 ? 0 : 2], id]; /* delivery vans and pickups where the workshops are */ const [m, p] = other(MIX[Math.floor(h(id, 3) * MIX.length)] % ch.length, TINT[Math.floor(h(id, 5) * TINT.length)]); return [x, y, yaw, m, PAINT[p], id]; };
+  const mk = (x, y, yaw, id) => { const van = ctx.workAt && h(id, 31) < .34 && ctx.workAt(x, y); if (van) return [x, y, yaw, delivery, PAINT[h(id, 33) < .7 ? 0 : 2], id]; /* delivery vans where the workshops are */ const [m, p] = other(mix[Math.floor(h(id, 3) * mix.length)], TINT[Math.floor(h(id, 5) * TINT.length)]); return [x, y, yaw, m, PAINT[p], id]; };
   const okCar = (x, y, dx, dy) => { for (const f of [-2.6, -1.3, 0, 1.3, 2.6]) for (const l of [-1.1, 1.1]) if (ctx.blocked(x + dx * f - dy * l, y + dy * f + dx * l, 0.7)) return false; return !ctx.busNear(x, y) && !ctx.stopNear(x, y) && !(ctx.lane && ctx.lane(x, y, dx, dy)); };
   // where the kerb was measured, cars stand in the real parking lane beside the carriageway, clear of every bus
   const taken = new Map(), clash = (x, y, ex, ey) => { const i = Math.floor(x / 6), j = Math.floor(y / 6), hit = (ax, ay, ux, uy, bx, by, vx, vy) => { for (const f of [-2.3, -1.1, 0, 1.1, 2.3]) for (const w of [-.95, .95]) { const px = bx + vx * f - vy * w - ax, py = by + vy * f + vx * w - ay; if (Math.abs(px * ux + py * uy) < 2.4 && Math.abs(-px * uy + py * ux) < 1) return true; } return false; };
@@ -67,7 +79,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / (L || 1), dy = (y1 - y0) / (L || 1);
       for (const sd of [1, -1]) for (let s = 2.7; s < L - 2.5;) { const at = run + s, k = [-2.4, 0, 2.4].map((e) => ctx.kerb(r, at + e, -sd)), v = k.some((q) => q == null) ? 0 : Math.min(...k) - r.w / 2, id = id0 + i * 17.3 + s * 1.31 + sd, ko = ctx.kerbOff ? ctx.kerbOff(r, at, sd) : null, pk = ctx.kerb(r, at, sd), vo = pk == null ? 0 : pk - r.w / 2, free = Math.min(...k) - 4.9 + (ko == null ? r.w / 2 : ko) - (vo >= 4.6 ? 4.9 : vo >= 1.85 ? 2.05 : 0), across = v >= 4.6 && free >= 6; s += across ? 2.6 : 5.6; if (v < 1.85 || at < 9 || at > tot - 9 || h(id) > .82) continue;
         const off = r.w / 2 + (across ? v - 2.45 : v - 1.02) + (h(id, 2) - .5) * .1, x = x0 + dx * (at - run) + dy * off * sd, y = y0 + dy * (at - run) - dx * off * sd, ex = across ? dy * sd : dx * sd, ey = across ? -dx * sd : dy * sd; let ok = !ctx.stopNear(x, y);
-        for (const f of [-2.3, -1.2, 0, 1.2, 2.3]) for (const w of [-.9, .9]) { const px = x + ex * f - ey * w, py = y + ey * f + ex * w; if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, 0.6)) ok = false; } if (ok && !clash(x, y, ex, ey)) out.push(mk(x, y, Math.atan2(ey, ex) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
+        for (const f of [-2.37, -1.2, 0, 1.2, 2.37]) for (const w of [-.98, .98]) { const px = x + ex * f - ey * w, py = y + ey * f + ex * w; if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, 0.6)) ok = false; } if (ok && !clash(x, y, ex, ey)) out.push(mk(x, y, Math.atan2(ey, ex) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
   const roadCars = (r) => { if (r._cars) return r._cars; const out = (r._cars = []); if (ctx.kerb && ctx.kerb(r, 0, 1) !== undefined) return r.w < 2.5 ? out : laneCars(r, out); if (!PARK.has(ctx.cls(r)) || r.w < 5.4) return out; const both = r.w >= 7.4, base = r.pts[0][0] * 1.7 + r.pts[0][1] * 3.1; let run = 0, tot = 0; for (let i = 1; i < r.pts.length; i++) tot += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < 6) { run += L; continue; } const dx = (x1 - x0) / L, dy = (y1 - y0) / L;
       for (const sd of both ? [1, -1] : [1]) for (let s = 2.8 + h(base, i, sd) * 2; s < L - 2.8; s += 5.5) { const id = base + i * 17.3 + s * 1.31 + sd, at = run + s; if (at < 11 || at > tot - 11 || h(id) > .74) continue;
