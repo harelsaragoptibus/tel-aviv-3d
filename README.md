@@ -229,3 +229,9 @@ roof height in the existing UV pair (32,000 units per metre). The map
 projects seats, headrests, a mirror and a steering wheel behind the glass
 using the eye direction in cabin space. Phones use the simpler far-window
 projection. Neither path needs a separate transparent cabin pass.
+
+The outer shell is welded at the panel edges before either detail level
+is simplified. Its simplifier also considers the surface normals so a
+small change in geometry does not introduce a sharp bend in a reflection.
+The wheel openings cut through the side profile. Their borders and the
+underside are the only intentional openings in this shell.

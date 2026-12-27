@@ -195,7 +195,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           outgoingLight += (1.-local)*mask*(.09+.34*fresnel)*tint*clamp(length(outgoingLight)*3.+.035,0.,1.);
           if (local > .001) {
             ray.y += cGl*(.055*(vCp.y-1.1)+.007*vCp.x);
-            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(.45,.12,cGl));
+            vec3 streetRGB = streetLook(ray,carProbe.xyz,mix(1.18,.18,cGl));
             vec3 coat = min(streetRGB,vec3(1.8))*mix(vec3(.91,.96,1.),vec3(.69,.77,.82),cGl);
             // Clearcoat retains the base paint at normal incidence. Tinted
             // glass retains a suggestion of the cabin even facing bright sky.
@@ -205,7 +205,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
             float shoulder = smoothstep(.2,.95,vCp.y);
             outgoingLight *= mix(1.,.50 + .37*shoulder,local*pt);
             float dark = 1.-vColor.g;
-            float weight = mix(.215+.14*dark,.32,cGl) + fresnel*.29;
+            float weight = mix(.135+.135*dark,.31,cGl) + fresnel*.29;
             float dome = smoothstep(.22,.92,ray.y);
             coat *= mix(1.,.42,dome*cGl);
             coat *= .73 + .50*smoothstep(.04,.55,coat.g);

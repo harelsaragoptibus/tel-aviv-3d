@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=22";
+import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=23";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');
@@ -101,4 +101,42 @@ test('parking tests rotated bodies against extra ground-floor sections', () => {
   assert.ok(!overhead([49.5,0,0],spec));
   const surround = parkingVolumes([{vols:[{pts:[[-5,-5],[5,-5],[5,5],[-5,5]],y0:0,y1:10}]}]);
   assert.ok(surround([0,0,0],spec));
+});
+
+test('packed body is connected from nose to tail with no exposed panel seams', () => {
+  for (const car of cars) for (const {o,v,i} of car.lod) {
+    // The generator appends the welded outer shell last. Visit that connected
+    // surface only, excluding standalone lights, glass, trim and wheels.
+    const ix = new Uint16Array(bytes.buffer,bytes.byteOffset+o+Math.ceil(6*v/4)*4+8*v,i);
+    const parent = Array.from({length:v},(_,j)=>j);
+    function root(a) {
+      while (parent[a] !== a) {
+        parent[a] = parent[parent[a]];
+        a = parent[a];
+      }
+      return a;
+    }
+    for (let j=0; j<i; j+=3) {
+      const a=root(ix[j]);
+      parent[root(ix[j+1])]=a;
+      parent[root(ix[j+2])]=a;
+    }
+    const end=root(v-1), edges=new Set();
+    for (let j=0; j<i; j+=3) {
+      if (root(ix[j]) !== end) continue;
+      for (let k=0; k<3; k++) {
+        const a=ix[j+k], b=ix[j+(k+1)%3];
+        if (!edges.delete(b*v+a)) edges.add(a*v+b);
+      }
+    }
+    const xs=[];
+    for (const edge of edges) {
+      const at=o+6*Math.floor(edge/v);
+      const x=bytes.readInt16LE(at)/4000, y=bytes.readInt16LE(at+2)/4000;
+      xs.push(x);
+      // Only the open bottom and the wheel wells are allowed boundaries.
+      assert.ok(y<.24 || (Math.abs(Math.abs(x)-car.wb/2)<.43 && y<.80),car.n+' exposed seam '+[x,y]);
+    }
+    assert.ok(Math.max(...xs)-Math.min(...xs)>car.len-.35,car.n+' disconnected bumper');
+  }
 });

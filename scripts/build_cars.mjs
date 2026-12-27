@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=3';
+import { reviewCar, fleet } from '../israeli-cars.js?v=4';
 await opt.ready;
 const chunks = [],
   palette = [],
@@ -49,7 +49,12 @@ function pack(group, far) {
     const strip = !far && tube && kind !== 3 && extent > 0.16;
     const body = !far && g.type === 'BufferGeometry' && (paint || kind === 1 || extent > 0.38);
     const error = strip ? 0.003 : body ? 0.0017 : keepShape ? (far ? 0.012 : 0.005) : far ? 0.09 : 0.036;
-    const [ix] = wheel
+    // Keep a smooth normal field across broad panels, including the
+    // bonnet where a small tangent error produces a large reflection kink.
+    const [ix] = part.userData.shell
+      ? opt.simplifyWithAttributes(src,p.array,3,n.array,3,[.035,.035,.035],null,
+          far ? 900 : 3300,far ? .009 : .0012)
+      : wheel
       ? [src]
       : opt.simplify(src, p.array, 3, Math.min(src.length, target * 3), error);
     const used = new Map();
