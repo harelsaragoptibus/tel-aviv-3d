@@ -28,8 +28,8 @@ import { createNear } from './near.js?v=16';
 import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=6';
 import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
 import { createFacades, wallColour } from './facades.js?v=17';
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=21';
-import { createLife, loadLifeModels } from './life.js?v=20';
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=22';
+import { createLife, loadLifeModels } from './life.js?v=21';
 import { litByLamps, createLight } from './light.js?v=5';
 import { createMarketNight } from './markets_night.js?v=1';
 import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
@@ -404,8 +404,8 @@ const AREA_STYLE = {
   }
 }
 // Load just the simulation metadata until the camera approaches the street.
-const models = simulationAssets('?v=5', tick, LOWQ, renderer, camera, scene, !LOWQ);
-let streetModels = detailsReady.then(() => loadStreetModels('?v=5'));
+const models = simulationAssets('?v=6', tick, LOWQ, renderer, camera, scene, !LOWQ);
+let streetModels = detailsReady.then(() => loadStreetModels('?v=6'));
 let lifeModels = detailsReady.then(() => loadLifeModels('?v=1'));
 const modelDistance = () => camera.position.distanceTo(controls.target);
 function previewModels({ ph }) {
@@ -3932,7 +3932,7 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
   const cell = (S, x, y, c) => { const i = Math.floor(x / c), j = Math.floor(y / c); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) if (S.has((i + p) * 100003 + j + q)) return true; return false; };
   await tick();
   busProbe ??= reflections(LOWQ || PHONE.matches);
-  createStreetLife({ models, probe: busProbe.street, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => ST.clear(x, y, 0.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: (x, y) => { const E = nearEdges(x, y, 10).filter((q) => ed[q.e] && DRIVE.has(RC[ec[q.e]]) && RC[ec[q.e]] !== 'service'); for (const p of E) for (const q of E) if (p.e < q.e && p.dx * q.dx + p.dy * q.dy < -0.85 && (x - p.px) * (x - q.px) + (y - p.py) * (y - q.py) < 0) return true; return false; }, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => inFootprint(x, y) || grounds.solid(x, y) || kirya.solid(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
+  createStreetLife({ models, buildings: B.list, probe: busProbe.street, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => ST.clear(x, y, 0.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: (x, y) => { const E = nearEdges(x, y, 10).filter((q) => ed[q.e] && DRIVE.has(RC[ec[q.e]]) && RC[ec[q.e]] !== 'service'); for (const p of E) for (const q of E) if (p.e < q.e && p.dx * q.dx + p.dy * q.dy < -0.85 && (x - p.px) * (x - q.px) + (y - p.py) * (y - q.py) < 0) return true; return false; }, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => inFootprint(x, y) || grounds.solid(x, y) || kirya.solid(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
     stopNear(x, y, r = 14) { const i = Math.floor(x / 30), j = Math.floor(y / 30); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) for (const s of stopCells.get((i + p) * 100003 + j + q) || []) if (Math.hypot(s.x - x, s.y - y) < r) return true; return false; },
     busTouch(x, y) { for (let i = 0; i < busMesh.count; i++) { const s = busSlots[i] && !busSlots[i].r.train && busSlots[i].s; if (s && Math.abs(s.x - x) < 11 && Math.abs(s.y - y) < 11) return true; } return false; } }).then((s) => { street = s;
     for (const models of s.kit.cars) for (const car of models) drawClose.register(car);

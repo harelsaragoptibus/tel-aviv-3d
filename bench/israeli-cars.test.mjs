@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeCar, movingCarGeometry } from "../streetlife.js?v=21";
+import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=22";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');
@@ -71,4 +71,34 @@ test('packed records are shared between parked and moving cars with one axle rec
     assert.ok(axle.getW(0) > .5 && axle.getW(0) < car.w / 2);
     for (const key of Object.keys(parked.attributes)) assert.equal(parked.attributes[key], moving.attributes[key]);
   }
+});
+
+test('glass UVs carry the model envelope at both resolutions', () => {
+  for (const car of cars) {
+    for (const {o,v} of car.lod) {
+      const normals = o + Math.ceil(v*6/4)*4;
+      const uv = normals+v*4;
+      let panes = 0;
+      for (let j=0; j<v; j++) {
+        if (bytes[normals+4*j+3] !== 1) continue;
+        assert.equal(bytes.readUInt16LE(uv+4*j), Math.round(car.w*32000), car.n);
+        assert.equal(bytes.readUInt16LE(uv+4*j+2), Math.round(car.h*32000), car.n);
+        panes++;
+      }
+      assert.ok(panes > 0, car.n);
+    }
+  }
+});
+
+test('parking tests rotated bodies against extra ground-floor sections', () => {
+  const ring = [[50.9,-6],[51.1,-6],[51.1,6],[50.9,6]];
+  const check = parkingVolumes([{vols:[{pts:ring,y0:0,y1:12}]}]);
+  const spec = {len:4.4,w:1.8,h:1.5};
+  assert.ok(check([49.5,0,0],spec));
+  assert.ok(!check([49.5,0,Math.PI/2],spec));
+  assert.ok(!check([49.5,8.8,.5],spec));
+  const overhead = parkingVolumes([{vols:[{pts:ring,y0:4,y1:12}]}]);
+  assert.ok(!overhead([49.5,0,0],spec));
+  const surround = parkingVolumes([{vols:[{pts:[[-5,-5],[5,-5],[5,5],[-5,5]],y0:0,y1:10}]}]);
+  assert.ok(surround([0,0,0],spec));
 });

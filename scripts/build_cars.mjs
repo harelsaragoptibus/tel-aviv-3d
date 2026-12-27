@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=2';
+import { reviewCar, fleet } from '../israeli-cars.js?v=3';
 await opt.ready;
 const chunks = [],
   palette = [],
@@ -33,7 +33,8 @@ function pack(group, far) {
     // the projector in the opaque instanced material.
     if (part.userData.inner && far) continue;
     if (m.transparent && kind !== 1) continue;
-    if (extent < (far ? 0.121 : 0.026) && kind !== 2 && max.y < 1.46) continue;
+    if (extent < (far ? 0.121 : 0.026) && kind !== 2 && kind !== 3 && max.y < 1.46) continue;
+    if (kind === 3 && extent < .025) continue;
     const tube = g.type === 'TubeGeometry';
     if (tube && g.parameters.radius < (far ? 0.013 : 0.0035) && kind !== 2) continue;
     const color = paint ? 'paint' : m.color.getHexString();
@@ -41,7 +42,7 @@ function pack(group, far) {
     const tile = palette.indexOf(color);
     const src = new Uint32Array(g.index.array);
     if (far && kind === 3 && g.type === 'BufferGeometry' && m.color.getHexString() === '080a0e') continue;
-    const wheel = kind === 3 && extent > 0.29;
+    const wheel = kind === 3 && (extent > 0.29 || g.type === 'BufferGeometry');
     const target = Math.max(4, Math.round(extent * (far ? 10 : 36)));
     const keepShape = extent > 1.3 && g.type === 'BufferGeometry';
     // Thin running lights and body seams otherwise collapse to a line.
@@ -60,7 +61,10 @@ function pack(group, far) {
           normals.push(Math.round(127 * n.getComponent(id, j)));
         }
         normals.push(kind);
-        uv.push(Math.round(((tile % 8) + 0.5) * 8192), Math.round((Math.floor(tile / 8) + 0.5) * 8192));
+        // Glass needs no atlas colour. Store the cabin envelope in its
+        // existing UV pair to scale the interior without another attribute.
+        if (kind === 1) uv.push(...group.userData.cabin);
+        else uv.push(Math.round(((tile % 8) + 0.5) * 8192), Math.round((Math.floor(tile / 8) + 0.5) * 8192));
       }
       indices.push(used.get(id));
     }
@@ -88,6 +92,7 @@ for (const [id, [l, w, h, wb, weight]] of Object.entries(fleet)) {
   const lod = ['near', 'far'].map((level) => {
     const group = reviewCar(id, level);
     group.userData.mm = l;
+    group.userData.cabin = [w*32, h*32];
     return pack(group, level === 'far');
   });
   models.push({ n: id, len: l / 1000, w: w / 1000, h: h / 1000, wb: wb / 1000, weight, lod });

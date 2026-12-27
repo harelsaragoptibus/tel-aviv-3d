@@ -220,3 +220,12 @@ and running-light detail. The front and rear wheel openings use a shoulder profi
 available panel height to prevent the body folding over itself. Windscreen
 wipers, faceted headlamp reflectors and diffusers are near-only details.
 Both detail levels use the same underlying body profile.
+
+Each passenger design and the van have their own section heights, roof
+taper, bonnet crown, corner sweep, arch flare and rim proportions. The taxi
+uses the Octavia body. Tyres use a revolved sidewall and shoulder with two
+circumferential grooves at close range. Glass vertices store body width and
+roof height in the existing UV pair (32,000 units per metre). The map
+projects seats, headrests, a mirror and a steering wheel behind the glass
+using the eye direction in cabin space. Phones use the simpler far-window
+projection. Neither path needs a separate transparent cabin pass.

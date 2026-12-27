@@ -59,6 +59,53 @@ export function movingCarGeometry(source, capacity) {
   return g;
 }
 
+// A detailed ground-floor volume can extend beyond the surveyed footprint.
+// Bucket only the additional rings. The margin lets us look up the car's
+// centre once, even when its nose crosses a cell boundary.
+export function parkingVolumes(buildings) {
+  const cells = new Map();
+  const key = (i,j) => i*100003+j;
+  for (const b of buildings) {
+    if (!b.vols || b.onRoad || b.hidden) continue;
+    for (const part of b.vols) {
+      const ring = part.pts;
+      if (!ring || ring === b.pts || part.y0 > 2 || part.y1 <= .1 || part.open) continue;
+      let l=Infinity, r=-Infinity, s=Infinity, n=-Infinity;
+      for (const [x,y] of ring) {
+        l=Math.min(l,x); r=Math.max(r,x); s=Math.min(s,y); n=Math.max(n,y);
+      }
+      const box = {l,r,s,n,part};
+      for (let i=Math.floor((l-3)/50); i<=Math.floor((r+3)/50); i++)
+        for (let j=Math.floor((s-3)/50); j<=Math.floor((n+3)/50); j++) {
+          const k=key(i,j);
+          if (!cells.has(k)) cells.set(k,[]);
+          cells.get(k).push(box);
+        }
+    }
+  }
+  return ([x,y,yaw],spec) => {
+    const nearby = cells.get(key(Math.floor(x/50),Math.floor(y/50)));
+    if (!nearby) return false;
+    const a=spec.len/2, b=spec.w/2, c=Math.cos(yaw), s=Math.sin(yaw);
+    for (const box of nearby) {
+      if (box.part.y0 > spec.h+.1 || x<box.l-3 || x>box.r+3 || y<box.s-3 || y>box.n+3) continue;
+      // Segment vs oriented rectangle, testing the two local axes and
+      // the segment normal. Parity covers a car wholly inside the ring.
+      const ring=box.part.pts;
+      let inside=false;
+      for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+        const dx=ring[i][0]-x, dy=ring[i][1]-y, ex=ring[j][0]-x, ey=ring[j][1]-y;
+        if ((dy>0)!==(ey>0) && dx > dy*(ex-dx)/(ey-dy)) inside=!inside;
+        const u=dx*c+dy*s, v=dy*c-dx*s, p=ex*c+ey*s, q=ey*c-ex*s;
+        if (Math.min(u,p)>a || Math.max(u,p)<-a || Math.min(v,q)>b || Math.max(v,q)<-b) continue;
+        if (Math.abs(u*q-v*p) <= a*Math.abs(q-v)+b*Math.abs(p-u)) return true;
+      }
+      if (inside) return true;
+    }
+    return false;
+  };
+}
+
 export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas, blocked(x, y, tree), gap(x, y), busNear(x, y), stopNear(x, y), onCar(x, y), v
   const { ch, ph } = await ctx.assets;
   ctx.assets = null;
@@ -89,18 +136,48 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
       }
     ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
         diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0;
-          #ifdef COMPACT_CAR
-            // The phone LOD shades the far window and pillars analytically.
-            vec3 view = normalize(vCd);
-            vec2 farPane = vCp.xy - view.xy * sign(view.z) * vCp.z / max(.23,abs(view.z));
-            float light = cBx(farPane, vec2(-.18,1.15),vec2(1.28,.205),.13);
-            light *= smoothstep(.055,.105,abs(farPane.x+.16));
-            diffuseColor.rgb += light*vec3(.066,.08,.09);
-          #else
-          float cl = length(vCd); if (cl > 0.01 && cl < 26.0) { /* through the glass: seats and headrests against the windows of the far side */ vec3 cd = vCd / cl; float nr = 1.0 - smoothstep(14.0, 26.0, cl); vec3 sd = vec3(0.0); float ts = abs(cd.z) > 0.02 ? -vCp.z / cd.z : 99.0; vec3 q = vCp + cd * clamp(ts, 0.0, 9.0), e = vCp + cd * clamp((sign(cd.z) * 0.72 - vCp.z) / (abs(cd.z) > 0.02 ? cd.z : 0.02), 0.0, 9.0); bool sideways = abs(cd.z) > 0.35 && ts > 0.0;
-          vec3 inC = vec3(0.020, 0.021, 0.023); if (sideways) { float win = smoothstep(0.90, 0.94, e.y) * (1.0 - smoothstep(1.30, 1.36, e.y)) * step(abs(e.x + 0.15), 1.25) * (1.0 - cBx(e.xy, vec2(-0.08, 1.1), vec2(0.05, 0.3), 0.0)); inC = mix(inC, vec3(0.17, 0.19, 0.20), win); for (int r = 0; r < 2; r++) { float x0 = r == 0 ? 0.02 : -0.92; float lean = (q.y - 0.75) * -0.28; vec2 p = vec2(q.x - x0 - lean, q.y); inC = mix(inC, vec3(0.045, 0.045, 0.048), max(cBx(p, vec2(0.0, 0.82), vec2(0.075, 0.28), 0.06), cBx(p, vec2(-0.01, 1.19), vec2(0.045, 0.085), 0.03))); } }
-          else { float tx = (-0.15 - vCp.x) / (abs(cd.x) > 0.02 ? cd.x : 0.02); if (tx > 0.0) { vec3 w = vCp + cd * min(tx, 5.0); inC = mix(vec3(0.16, 0.16, 0.15) * smoothstep(0.8, 1.2, w.y) + 0.015, vec3(0.03), step(w.y, 0.86)); vec2 p = vec2(abs(w.z), w.y); inC = mix(inC, vec3(0.022, 0.022, 0.025), max(cBx(p, vec2(0.36, 0.80), vec2(0.23, 0.30), 0.09), cBx(p, vec2(0.36, 1.19), vec2(0.12, 0.085), 0.05))); } } diffuseColor.rgb = mix(diffuseColor.rgb, inC, nr * 0.85); }
+          pt = 0.;
+          // Glass UVs encode width and roof height in units of 1/32000 m.
+          // Work in a standard cabin with the ray scaled along with the point.
+          vec2 size = vMapUv * (65535./32000.);
+          vec3 scale = vec3(1.,1.50/size.y,1.80/size.x);
+          vec3 p = vCp*scale;
+          vec3 ray = normalize(vCd*scale);
+          vec3 cabin = vec3(.019,.022,.025);
+          bool side = abs(ray.z) > .55;
+          float dx = (ray.x < 0. ? -1. : 1.)*max(.12,abs(ray.x));
+          float depth = side ? (sign(ray.z)*.72-p.z)/ray.z : (sign(dx)*1.14-p.x)/dx;
+          vec3 farSide = p + ray*max(0.,depth);
+          vec2 pane = vec2(side ? farSide.x : farSide.z,farSide.y);
+          float light = cBx(pane,vec2(side ? -.16 : 0.,1.15),vec2(side ? 1.28 : .64,.193),.105);
+          if (side) light *= smoothstep(.055,.092,abs(pane.x+.16));
+          cabin += light*vec3(.14,.157,.17);
+          #ifndef COMPACT_CAR
+          if (dot(vCd,vCd) < 324.) {
+            vec3 emptyCabin = cabin;
+            // Project the near seat pair, then the dash and steering wheel.
+            // Switch section planes for broadside views to avoid long streaks.
+            float plane = side ? (sign(p.z)*.37-p.z)/ray.z : ((ray.x<0.?-.13:-1.01)-p.x)/dx;
+            vec3 hit = p + max(plane,0.)*ray;
+            float across = side ? min(abs(hit.x+.12),abs(hit.x+1.02)) : abs(abs(hit.z)-.37);
+            vec2 seat = vec2(across,hit.y);
+            float back = cBx(seat,vec2(0.,.83),vec2(side?.088:.224,.289),.081);
+            float head = cBx(seat,vec2(0.,1.212),vec2(side?.065:.137,.092),.056);
+            float bolster = smoothstep(.09,.19,across);
+            vec3 cloth = mix(vec3(.043,.04,.038),vec3(.012,.014,.016),bolster);
+            cabin = mix(cabin,cloth*(.68+.47*smoothstep(.93,1.28,hit.y)),max(head,back));
+            if (ray.x < -.38 && p.x > .51) {
+              vec3 dash = p+ray*((.54-p.x)/ray.x);
+              float wheel = abs(length(dash.zy-vec2(-.37,.94))-.172);
+              cabin *= .33+.67*smoothstep(.864,.91,dash.y);
+              cabin = mix(cabin,vec3(.009),1.-smoothstep(.011,.022,wheel));
+              float mirror = cBx(p.zy,vec2(0.,1.307),vec2(.121,.038),.021);
+              cabin = mix(cabin,vec3(.012),mirror);
+            }
+            cabin = mix(cabin,emptyCabin,smoothstep(13.,18.,length(vCd)));
+          }
           #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb,cabin,1.-smoothstep(13.,26.,length(vCd)));
            } if (vKind > 2.5) diffuseColor.rgb *= 0.8;`)
       .replace('#include <color_fragment>', '')
       .replace('#include <opaque_fragment>', `
@@ -128,7 +205,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
             float shoulder = smoothstep(.2,.95,vCp.y);
             outgoingLight *= mix(1.,.50 + .37*shoulder,local*pt);
             float dark = 1.-vColor.g;
-            float weight = mix(.235+.17*dark,.38,cGl) + fresnel*.29;
+            float weight = mix(.215+.14*dark,.32,cGl) + fresnel*.29;
             float dome = smoothstep(.22,.92,ray.y);
             coat *= mix(1.,.42,dome*cGl);
             coat *= .73 + .50*smoothstep(.04,.55,coat.g);
@@ -149,6 +226,8 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   for (const r of ctx.roads) if (r.pts) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = GC / 2; s < L; s += GC / 2) put(r, a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L).roads.add(r); }
   for (const a of ctx.areas) if (a.k === 'parking') { const r = a.r[0]; for (let i = 0; i < r.length; i += 2) put(a, r[i], r[i + 1]).lots.add(a); }
   const mk = (x, y, yaw, id) => { const van = ctx.workAt && h(id, 31) < .34 && ctx.workAt(x, y); if (van) return [x, y, yaw, delivery, PAINT[h(id, 33) < .7 ? 0 : 2], id]; /* delivery vans where the workshops are */ const [m, p] = other(mix[Math.floor(h(id, 3) * mix.length)], TINT[Math.floor(h(id, 5) * TINT.length)]); return [x, y, yaw, m, PAINT[p], id]; };
+  const intersectsPart = parkingVolumes(ctx.buildings || []);
+  const clear = candidate => !intersectsPart(candidate,ch[candidate[3]]);
   const okCar = (x, y, dx, dy) => { for (const f of [-2.6, -1.3, 0, 1.3, 2.6]) for (const l of [-1.1, 1.1]) if (ctx.blocked(x + dx * f - dy * l, y + dy * f + dx * l, 0.7)) return false; return !ctx.busNear(x, y) && !ctx.stopNear(x, y) && !(ctx.lane && ctx.lane(x, y, dx, dy)); };
   // where the kerb was measured, cars stand in the real parking lane beside the carriageway, clear of every bus
   const taken = new Map(), clash = (x, y, ex, ey) => { const i = Math.floor(x / 6), j = Math.floor(y / 6), hit = (ax, ay, ux, uy, bx, by, vx, vy) => { for (const f of [-2.3, -1.1, 0, 1.1, 2.3]) for (const w of [-.95, .95]) { const px = bx + vx * f - vy * w - ax, py = by + vy * f + vx * w - ay; if (Math.abs(px * ux + py * uy) < 2.4 && Math.abs(-px * uy + py * ux) < 1) return true; } return false; };
@@ -166,17 +245,21 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           const px = x + ux*f - uy*w, py = y + uy*f + ux*w;
           if (ctx.gap(px, py) < .02 || ctx.blocked(px, py, .6)) ok = false;
         }
-        if (ok && !clash(x, y, ux, uy)) out.push(candidate); } run += L; } return out; };
+        if (ok && clear(candidate) && !clash(x, y, ux, uy)) out.push(candidate); } run += L; } return out; };
   const roadCars = (r) => { if (r._cars) return r._cars; const out = (r._cars = []); if (ctx.kerb && ctx.kerb(r, 0, 1) !== undefined) return r.w < 2.5 ? out : laneCars(r, out); if (!PARK.has(ctx.cls(r)) || r.w < 5.4) return out; const both = r.w >= 7.4, base = r.pts[0][0] * 1.7 + r.pts[0][1] * 3.1; let run = 0, tot = 0; for (let i = 1; i < r.pts.length; i++) tot += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
     for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < 6) { run += L; continue; } const dx = (x1 - x0) / L, dy = (y1 - y0) / L;
       for (const sd of both ? [1, -1] : [1]) for (let s = 2.8 + h(base, i, sd) * 2; s < L - 2.8; s += 5.5) { const id = base + i * 17.3 + s * 1.31 + sd, at = run + s; if (at < 11 || at > tot - 11 || h(id) > .74) continue;
         const j = (h(id, 1) - .5) * .5, off = r.w / 2 - 1.12 + (h(id, 2) - .5) * .12, x = x0 + dx * (s + j) + dy * off * sd, y = y0 + dy * (s + j) - dx * off * sd, ox = dy * sd, oy = -dx * sd;
         if (ctx.gap(x + ox * 1.75, y + oy * 1.75) < .15 || ctx.gap(x + ox * 1.75 + dx * 3.6, y + oy * 1.75 + dy * 3.6) < .15 || ctx.gap(x + ox * 1.75 - dx * 3.6, y + oy * 1.75 - dy * 3.6) < .15 || !okCar(x, y, dx, dy)) continue; // a side street or a junction: nobody parks across it
-        out.push(mk(x, y, Math.atan2(dy * sd, dx * sd) + (h(id, 7) - .5) * .035, id)); } run += L; } return out; };
+        const candidate = mk(x, y, Math.atan2(dy * sd, dx * sd) + (h(id, 7) - .5) * .035, id);
+        if (clear(candidate)) out.push(candidate); } run += L; } return out; };
   const inRing = (r, x, y) => { let c = false; for (let i = 0, n = r.length / 2; i < n; i++) { const j = (i + 1) % n, ay = r[i * 2 + 1], by = r[j * 2 + 1]; if ((ay > y) !== (by > y) && x < r[i * 2] + (r[j * 2] - r[i * 2]) * (y - ay) / (by - ay)) c = !c; } return c; };
   const lotCars = (a) => { if (a._cars) return a._cars; const out = (a._cars = []), r = a.r[0], n = r.length / 2; let b = [0, 1, 0], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const j = (i + 1) % n, dx = r[j * 2] - r[i * 2], dy = r[j * 2 + 1] - r[i * 2 + 1], L = Math.hypot(dx, dy); if (L > b[0]) b = [L, dx / L, dy / L, r[i * 2], r[i * 2 + 1]]; }
     const [, ux, uy, bx, by] = b, vx = -uy, vy = ux; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < n; i++) { const px = r[i * 2] - bx, py = r[i * 2 + 1] - by, u = px * ux + py * uy, v = px * vx + py * vy; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } if ((u1 - u0) * (v1 - v0) > 60000) return out;
-    for (let v = v0 + 2.9, k = 0; v < v1 - 2; v += k % 2 ? 11 : 5.2, k++) for (let u = u0 + 1.6; u < u1 - 1.2; u += 2.6) { const x = bx + ux * u + vx * v, y = by + uy * u + vy * v, id = x * 1.3 + y * 2.7; if (h(id) > .66) continue; let ok = true; for (const f of [-2.5, 2.5]) for (const l of [-1, 1]) { const px = x + vx * f + ux * l, py = y + vy * f + uy * l; if (!inRing(r, px, py) || ctx.gap(px, py) < .3) ok = false; } if (ok && okCar(x, y, vx, vy) && !clash(x, y, vx, vy)) out.push(mk(x, y, Math.atan2(vy, vx) + (h(id, 4) > .5 ? Math.PI : 0) + (h(id, 7) - .5) * .06, id)); } return out; };
+    for (let v = v0 + 2.9, k = 0; v < v1 - 2; v += k % 2 ? 11 : 5.2, k++) for (let u = u0 + 1.6; u < u1 - 1.2; u += 2.6) { const x = bx + ux * u + vx * v, y = by + uy * u + vy * v, id = x * 1.3 + y * 2.7; if (h(id) > .66) continue; let ok = true; for (const f of [-2.5, 2.5]) for (const l of [-1, 1]) { const px = x + vx * f + ux * l, py = y + vy * f + uy * l; if (!inRing(r, px, py) || ctx.gap(px, py) < .3) ok = false; } if (ok && okCar(x, y, vx, vy)) {
+        const candidate = mk(x, y, Math.atan2(vy, vx) + (h(id, 4) > .5 ? Math.PI : 0) + (h(id, 7) - .5) * .06, id);
+        if (clear(candidate) && !clash(x, y, vx, vy)) out.push(candidate);
+      } } return out; };
   // ---- people
   function decodeWalk(p, pb) {
     const FR = 16, n = p.v, raw = new Int16Array(pb, p.o, FR * n * 4), uv = new Uint16Array(pb.slice(p.o + FR * n * 8, p.o + FR * n * 8 + n * 4)), io = p.o + FR * n * 8 + n * 4, ix = new Uint16Array(pb.slice(io, io + p.i * 2)), d = new Float32Array(FR * n * 4);
