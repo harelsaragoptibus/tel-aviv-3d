@@ -52,19 +52,21 @@ vec3 intakeSurface(vec2 p, float kind, float dist) {
 }
 
 #ifndef COMPACT_CAR
-// Intersect a curved upholstery section in cabin space. Retain the
-// nearest hit so a headrest can occlude the seat behind it at any yaw.
-void seatPart(vec3 p, vec3 ray, vec3 centre, vec3 radii, inout vec4 hit) {
-  vec3 o=(p-centre)/radii, d=ray/radii;
-  float a=dot(d,d), b=dot(o,d), disc=b*b-a*(dot(o,o)-1.);
-  if (disc<=0.) return;
-  float t=(-b-sqrt(disc))/a;
-  if (t<=0. || t>=hit.w) return;
-  vec3 at=o+t*d;
-  vec3 n=normalize(at/radii);
-  float wrap=.44+.50*max(0.,dot(n,vec3(.48,.84,-.23)))+.25*abs(n.z);
-  float stitch=1.-smoothstep(.016,.052,abs(abs(at.z)-.73));
-  hit=vec4(vec3(.072,.068,.062)*wrap*(1.-.48*stitch),t);
+// Project one row onto its seat backs and the nearest side bolster.
+// The lower half of the palette holds the two padded upholstery views.
+void seatRow(vec3 p, vec3 ray, float x, float shade, inout vec4 hit) {
+  vec2 t=(vec2(x,-sign(ray.z)*.37)-p.xz) /
+    (mix(vec2(-1.),vec2(1.),step(vec2(0.),ray.xz))*max(abs(ray.xz),vec2(.001)));
+  vec3 face=p+t.x*ray;
+  vec3 side=p+t.y*ray;
+  vec2 uv=vec2((abs(face.z)-.37)*1.57, (1.017-face.y)*1.54)+.5;
+  vec2 edge=vec2((side.x-x)*1.57,(1.017-side.y)*1.54)+.5;
+  vec4 a=texture2DLodEXT(map,vec2(uv.x,1.+uv.y)*.5,0.);
+  vec4 b=texture2DLodEXT(map,vec2(1.+edge.x,1.+edge.y)*.5,0.);
+  if (t.x>0. && t.x<hit.w && max(abs(uv.x-.5),abs(uv.y-.5))<.497 && a.a>.5)
+    hit=vec4(a.rgb*shade,t.x);
+  if (t.y>0. && t.y<hit.w && max(abs(edge.x-.5),abs(edge.y-.5))<.497 && b.a>.5)
+    hit=vec4(b.rgb*shade*.68,t.y);
 }
 #endif
 
@@ -80,24 +82,19 @@ vec3 cabinView(vec3 p, vec3 ray, float distanceToEye) {
   float window=cBx(vec2(side?back.x+.14:back.z,back.y),vec2(0.,1.143),
     vec2(side?1.23:.635,.202),.089);
   if (side) window*=smoothstep(.054,.086,abs(back.x+.15));
-  cabin+=window*vec3(.22,.237,.25);
+  cabin+=window*vec3(.123,.148,.166);
   #ifndef COMPACT_CAR
     if (distanceToEye<17.) {
       vec4 hit=vec4(cabin,depth);
-      for (int j=0;j<2;j++) {
-        float z=j==0?-.37:.37;
-        seatPart(p,ray,vec3(-.14,.834,z),vec3(.117,.333,.242),hit);
-        seatPart(p,ray,vec3(-.18,1.195,z),vec3(.079,.10,.152),hit);
-        seatPart(p,ray,vec3(-1.00,.84,z),vec3(.123,.275,.27),hit);
-        seatPart(p,ray,vec3(-1.055,1.121,z),vec3(.079,.092,.138),hit);
-      }
+      seatRow(p,ray,-.98,.48,hit);
+      seatRow(p,ray,-.135,.88,hit);
       if (p.y>.86 && ray.y<-.001) {
         float t=(.86-p.y)/ray.y;
         vec3 at=p+ray*t;
         if (t<hit.w && at.x>.39) {
           float vent=1.-smoothstep(.009,.019,abs(at.x-.79));
           float hood=1.-smoothstep(.15,.25,length(at.xz-vec2(.64,-.37)));
-          hit=vec4(vec3(.061,.063,.065)*(1.-vent*.77)*(1.-hood*.58),t);
+          hit=vec4(vec3(.049,.049,.047)*(1.-vent*.77)*(1.-hood*.58)*(.62+.38*smoothstep(.47,.64,at.x)),t);
         }
       }
       // A tilted steering wheel, spokes and boss in front of the driver.

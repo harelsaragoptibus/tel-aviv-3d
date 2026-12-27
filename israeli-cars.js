@@ -11,7 +11,7 @@ export const fleet = {
   mazda3: [4660, 1795, 1440, 2725, 9, 'sedan', 'shield', 0x8d101b, 10, -1.95, -0.94, 0.23, 1.12],
   octavia: [4689, 1829, 1470, 2686, 7, 'sedan', 'vertical', 0x899299, 7, -2.06, -1.16, 0.49, 1.32],
   sportage: [4485, 1855, 1645, 2670, 10, 'utility', 'pinch', 0xd6d9db, 5, -2.17, -1.82, 0.46, 1.25],
-  tucson: [4500, 1865, 1650, 2680, 9, 'utility', 'facets', 0x56616e, 6, -2.15, -1.74, 0.52, 1.34],
+  tucson: [4500, 1865, 1650, 2680, 9, 'utility', 'facets', 0x56616e, 6, -2.15, -1.74, 0.52, 1.29],
   yaris: [3940, 1745, 1500, 2560, 6, 'hatch', 'mouth', 0xe6e6e5, 7, -2.13, -1.72, 0.39, 1.33],
   atto3: [4455, 1875, 1615, 2720, 5, 'utility', 'blade', 0x167eba, 5, -2.17, -1.86, 0.49, 1.29],
   geometry: [4432, 1833, 1560, 2700, 5, 'fastback', 'closed', 0xc8cdd1, 5, -2.14, -1.42, 0.33, 1.19],
@@ -31,8 +31,8 @@ const profiles = {
   i20:      [[1.033,1.099,.988,.895,.686],.199,.098,.082,.041,.186,.021,.633,.052],
   mazda3:   [[.941,1.004,.949,.867,.69],  .263,.138,.092,.064,.254,.029,.706,.067],
   octavia:  [[.974,.986,.943,.866,.726],  .205,.073,.058,.034,.145,.012,.632,.024],
-  sportage: [[1.092,1.151,1.041,.979,.85],.208,.084,.082,.055,.198,.034,.674,.048],
-  tucson:   [[1.125,1.155,1.057,.973,.827],.188,.065,.071,.033,.161,.041,.695,.028],
+  sportage: [[1.066,1.154,1.024,.966,.782],.245,.128,.096,.068,.26,.034,.674,.048],
+  tucson:   [[1.084,1.175,1.042,.958,.776],.232,.116,.086,.063,.242,.041,.695,.028],
   yaris:    [[1.026,1.132,.984,.885,.67], .248,.141,.107,.081,.267,.036,.601,.088],
   atto3:    [[1.078,1.127,1.021,.932,.79],.226,.103,.099,.062,.214,.024,.682,.058],
   geometry: [[1.132,1.139,1.036,.895,.695],.256,.189,.104,.071,.245,.018,.667,.082],
@@ -40,10 +40,44 @@ const profiles = {
   berlingo: [[.992,1.006,.987,.927,.82],  .084,.024,.057,.025,.126,.014,.556,.041],
 };
 
+// Average over a physical radius, independent of sampling density. Keep
+// sharp folds and the opposite side of the arch out of the neighbourhood.
+function smoothPanel(g) {
+  const {position:p, normal:n}=g.attributes;
+  const span=.105, grid=new Map();
+  const cell=(x,y,z)=>Math.floor(x/span)*10000+Math.floor(y/span)*100+Math.floor(z/span);
+  const keys=[];
+  for(let i=0;i<p.count;i++) {
+    const key=cell(p.getX(i),p.getY(i),p.getZ(i));
+    if(!grid.has(key)) grid.set(key,[]);
+    grid.get(key).push(i);
+    keys.push(key);
+  }
+  const unit=new T.Vector3(),sum=new T.Vector3(),other=new T.Vector3();
+  const result=n.clone();
+  for(let i=0;i<p.count;i++) {
+    unit.fromBufferAttribute(n,i);
+    sum.copy(unit);
+    for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++) {
+      const ids=grid.get(keys[i]+x*10000+y*100+z);
+      if(!ids) continue;
+      for(const j of ids) {
+        const d=((p.getX(j)-p.getX(i))**2+(p.getY(j)-p.getY(i))**2+(p.getZ(j)-p.getZ(i))**2)/(span*span);
+        if(d>=1) continue;
+        other.fromBufferAttribute(n,j);
+        sum.addScaledVector(other,(1-d)*T.MathUtils.smoothstep(unit.dot(other),.6,.92));
+      }
+    }
+    sum.normalize();
+    result.setXYZ(i,sum.x,sum.y,sum.z);
+  }
+  g.setAttribute('normal',result);
+}
+
 export function reviewCar(model, detail = 'review') {
   const preview = detail === 'review',
     far = detail === 'far';
-  const segments = preview ? 48 : far ? 16 : 28;
+  const segments = preview ? 48 : far ? 16 : 24;
   const [length, bodyWidth, roofHeight, wheelbase, , style, grille, color, spokes, rear, back, front, cowl] = fleet[model];
   const van = style === 'cargo',
     sedan = style === 'sedan',
@@ -175,7 +209,7 @@ export function reviewCar(model, detail = 'review') {
   // Crown and two longitudinal press lines running into the lamps.
   function bonnet(x, z) {
     const q = Math.abs(z) / (edge(x) - 0.065);
-    const ridge = (.004 + muscle*.19) * Math.exp(-(((q - .72) / .18) ** 2));
+    const ridge = (.019 + muscle*.52) * Math.exp(-(((q - .74) / .125) ** 2));
     return shoulder(x) + crown * (1 - q * q) + Math.sin(Math.PI*Math.max(0,Math.min(1,(x-cowl)/(nose-cowl))))**2 * ridge;
   }
   // Use a common set of transverse sections for both bumpers and
@@ -195,10 +229,12 @@ export function reviewCar(model, detail = 'review') {
     const lip=Math.min(.105,(h-Math.max(radius,bottom))*.68);
     const upper=h-lip;
     const base=Math.max(radius,bottom);
-    const mid=base+.52*(upper-base);
+    const mid=base+.50*(upper-base);
     return [
       ...(bottom < radius ? [[bottom,zAt(bottom)-.018],[bottom+.042,zAt(bottom+.042)]] : []),
       [base,zAt(base)], [mid,zAt(mid)],
+      [mid+.38*(upper-mid),zAt(mid+.38*(upper-mid))],
+      [mid+.81*(upper-mid),zAt(mid+.81*(upper-mid))],
       [upper,zAt(upper)],
       [h-lip*.55,zAt(upper)-.004],
       [h-lip*.22,zAt(upper)-.018],
@@ -434,8 +470,8 @@ export function reviewCar(model, detail = 'review') {
         seam,
       );
       if (x < 0) {
-        oval(x + 0.16, shoulder(x) - 0.11, s * (edge(x + 0.16) - 0.006), 0.102, 0.031, 0.012, seam);
-        oval(x + 0.16, shoulder(x) - 0.106, s * (edge(x + 0.16) + 0.008), 0.093, 0.015, 0.023, paint);
+        oval(x + 0.16, shoulder(x) - 0.11, s * (edge(x + 0.16) + 0.007), 0.112, 0.034, 0.016, seam);
+        oval(x + 0.16, shoulder(x) - 0.106, s * (edge(x + 0.16) + 0.019), 0.103, 0.018, 0.025, paint);
       }
     }
     skin(
@@ -483,29 +519,24 @@ export function reviewCar(model, detail = 'review') {
       inner.scale.x = 0.96;
       inner.scale.z = 0.87;
       const z = s * (edge(x) - 0.035);
-      line(
-        range(32, (t) => [
-          x + arch * Math.cos(t * Math.PI),
-          radius + arch * Math.sin(t * Math.PI),
-          s * (edge(x + arch * Math.cos(t * Math.PI)) - 0.022),
-        ]),
-        suv ? 0.036 : 0.012,
-        suv ? trim : paint,
-      );
-      for (const dir of [-1, 1]) {
-        const end = x + dir * arch;
-        line(
-          [
-            [end, 0.17, s * (edge(end) - 0.03)],
-            [end, radius, s * (edge(end) - 0.022)],
-          ],
-          suv ? 0.036 : 0.012,
-          suv ? trim : paint,
-        );
-      }
+      // A continuous flange returns into the wheel well. Its outer
+      // edge flattens slightly at the top on the angular crossovers.
+      const lip = rails ? (model==='tucson' ? .065 : .053) : .022;
+      const moulding = (t,drop=0) => {
+        const a=t*Math.PI;
+        return [[-.011,-.035],[.003,.013],[lip*.78,.015],[lip,-.003]].map(([r,d])=>{
+          const u=x+(arch+r)*Math.cos(a);
+          const rise=(arch+r)*Math.sin(a);
+          const flat=model==='tucson' ? .56*r*Math.sin(a)**8 : 0;
+          return [u,radius+rise-flat-drop,s*(edge(u)+d)];
+        });
+      };
+      skin([moulding(0,radius-.17),...range(far?16:32,t=>moulding(t)),moulding(1,radius-.17)],
+        rails ? trim : paint);
       wheel = Math.sign(x);
+      // The barrel and back cap are hidden by the tyre.
       const disc = (r, d, offset, mat) =>
-        mesh(new T.CylinderGeometry(r, r, d, segments), mat, x, radius, z + s * offset).rotateX(Math.PI / 2);
+        mesh(new T.CircleGeometry(r,segments),mat,x,radius,z+s*(offset+d/2)).rotateY(s<0?Math.PI:0);
       // Rounded tyre shoulder, recessed brake disk and diamond-cut spoke faces.
       const hoop = (r, t, d, m) =>
         mesh(new T.TorusGeometry(r, t, preview ? 12 : 4, preview ? 64 : segments), m, x, radius, z + s * d);
@@ -513,7 +544,7 @@ export function reviewCar(model, detail = 'review') {
       // shoulder and sidewall share normals, avoiding a flat black disk.
       const bead = radius*rim;
       const section = far
-        ? [[bead,.002],[radius*.88,.011],[radius,-.024],[radius,-.171],[bead,-.185]]
+        ? [[bead,.002],[radius*.90,.011],[radius,-.024],[radius,-.171]]
         : [[bead,.002],[bead+.009,.008],[radius*.846,.014],
           [radius*.955,.003],[radius*.992,-.017],[radius,-.038],
           [radius,-.062],[radius-.005,-.066],[radius,-.07],
@@ -527,7 +558,8 @@ export function reviewCar(model, detail = 'review') {
         skin(range(segments,t=>[bead-.009,bead].map(r=>
           [x+r*Math.cos(2*Math.PI*t),radius+r*Math.sin(2*Math.PI*t),z+s*.013])),alloy);
       } else {
-        hoop(bead,.007,.011,alloy);
+        skin(range(segments,t=>[bead-.008,bead+.004].map(r=>
+          [x+r*Math.cos(2*Math.PI*t),radius+r*Math.sin(2*Math.PI*t),z+s*.013])),alloy);
         disc(bead*.78,.012,.009,seam);
       }
       if (preview) hoop(radius * 0.45, 0.002, 0.017, trim);
@@ -564,8 +596,8 @@ export function reviewCar(model, detail = 'review') {
               spoke(bead * .99, sign * (ev ? 0.32 : 1.21 / spokes) + b, d - 0.005),
             ],
           ];
-          if (!far) skin(blade(ev ? 0.184 : 0.104, 0.024), trim);
-          skin(blade(ev ? 0.094 : 0.064, 0.029), alloy);
+          if (!far) skin(blade(ev ? 0.202 : 0.139, 0.024), trim);
+          skin(blade(ev ? 0.119 : 0.087, 0.029), alloy);
         }
         if (ev)
           skin(
@@ -703,10 +735,12 @@ export function reviewCar(model, detail = 'review') {
       // Shallow chin spoiler follows the bumper radius and rises at
       // both ends. Avoid a flat silver bar across the lower fascia.
       const chin=(t,v)=>{
-        const z=(2*t-1)*.728;
-        return face(z,.193+.055*(z/.728)**6+v*.034,.014+.012*v);
+        const z=(2*t-1)*.784;
+        const rise=(z/.784)**6;
+        return face(z,.162+.041*rise+v*(.048+.059*rise),.016+.040*Math.sin(v*Math.PI*.83));
       };
-      skin(range(32,t=>[chin(t,0),chin(t,1)]),trim);
+      skin(range(32,t=>[chin(t,0),chin(t,.52),chin(t,1)]),trim);
+      if (rails) skin(range(24,t=>[chin(.19+t*.62,.21),chin(.19+t*.62,.47)]),alloy);
       if (!far) line(range(32,t=>chin(t,1)),.004,seam);
       if (ev || rails) {
         band(-0.335, 0.335, 0.347, 0.489, trim, 0.018);
@@ -1025,7 +1059,7 @@ export function reviewCar(model, detail = 'review') {
   mesh(outerSkin,paint).userData.shell = true;
   // Roll the corners into the fenders, keeping the nose and detailing together.
   for (const part of root.children) {
-    if (part.userData.axle || (Math.abs(part.position.x) < 2 && part.position.length() > 0)) continue;
+    if (part.userData.axle || part.userData.inner) continue;
     part.updateMatrix();
     part.geometry.applyMatrix4(part.matrix);
     part.position.set(0, 0, 0);
@@ -1040,12 +1074,16 @@ export function reviewCar(model, detail = 'review') {
       const t = Math.min(1, Math.max(0, (Math.abs(x) - end + 0.55) / 0.55));
       const f = t * t * (3 - 2 * t),
         q = Math.abs(z) / edge(x > 0 ? nose : -tail);
-      const sweep = (.058+.32*sweepDepth) * (.32*q*q+.68*q**6);
-      const lip = .004 - .06*Math.max(0,.34-y);
+      const sweep = (.091+.39*sweepDepth) * (.43*q*q+.57*q**6);
+      // Return the valance under the bumper. Scoop the corners at the
+      // side intakes and carry the leading ridge around to the arch.
+      const lip = .016 - .125*(1-T.MathUtils.smoothstep(y,.15,.35))
+        - .035*Math.exp(-(((y-.417)/.152)**2 + ((q-.81)/.175)**2))
+        + .032*Math.exp(-(((y-.545)/.115)**2))*q*q;
       const recess = (a, b) => Math.exp(-(((y - a) / b) ** 2));
       const trunk = .009*recess(.47,.14) + .008*recess(.94,.11);
       p.setX(i, p.getX(i) + Math.sign(x) * f * ((x < 0 ? trunk : lip - rake * Math.max(0,y-.43)) - sweep));
-      p.setZ(i, z * (1 - .054*t*t*q**4));
+      p.setZ(i, z * (1 - .083*t*t*q**4));
     }
     part.geometry.computeVertexNormals();
   }
@@ -1085,8 +1123,24 @@ export function reviewCar(model, detail = 'review') {
           : d < start
             ? wb + (d - axle) * wheelScale
             : wb + arch * wheelScale + ((d - start) * (end - wb - arch * wheelScale)) / (outer - start);
+      // Move the trim, door seams and paint together. Tuck the rocker
+      // inward and raise the shoulder above each wheel opening.
+      let side = z;
+      if (!part.userData.axle && !part.userData.inner) {
+        const waist = T.MathUtils.smoothstep(Math.abs(z),width-.29,width-.054);
+        const beltY = shoulder(x);
+        const depth = beltY-y;
+        const archRise = Math.exp(-(((d-axle)/.43)**2));
+        const hollow = Math.exp(-(((depth-.39-.064*x)/.177)**2));
+        const crease = Math.exp(-(((depth-.121)/.076)**2));
+        const sill = 1-T.MathUtils.smoothstep(y,.19,.426);
+        const taper = 1-T.MathUtils.smoothstep(d,axle+.31,axle+.72);
+        const press = (.008+muscle*.18)*crease - (.027+muscle*.29)*hollow - .039*sill;
+        side += Math.sign(z)*waist*taper*(press*(1-archRise)+archRise*(.011+.028*(1-T.MathUtils.smoothstep(y,.68,.855))))
+          * T.MathUtils.smoothstep(depth,-.08,.075);
+      }
       const bodyY = y * wheelScale + Math.max(0, (y - 0.59) / (height - 0.59)) * (roofHeight / 1000 - height * wheelScale);
-      p.setXYZ(i, Math.sign(x) * mapped, part.userData.axle ? y * wheelScale : bodyY, (z * bodyWidth) / (2000 * width));
+      p.setXYZ(i, Math.sign(x) * mapped, part.userData.axle ? y * wheelScale : bodyY, (side * bodyWidth) / (2000 * width));
     }
     part.geometry.computeVertexNormals();
     part.geometry.computeBoundingBox();
@@ -1113,21 +1167,7 @@ export function reviewCar(model, detail = 'review') {
       if (y > 1) p.setY(i, 1 + ((y - 1) * (roofHeight / 1000 - 1)) / (envelope.max.y - 1));
     }
     g.computeVertexNormals();
-    if (part.userData.shell) {
-      // The side is almost planar. Use the same gentle crown all along the
-      // doors so irregular triangle spacing cannot kink a reflected kerb.
-      const normals=g.attributes.normal, v=new T.Vector3(), tangent=new T.Vector3();
-      for (let i=0; i<p.count; i++) {
-        const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-        const blend=1-T.MathUtils.smoothstep(Math.abs(x),wb-.39,wb+.23);
-        v.fromBufferAttribute(normals,i);
-        const strength=blend*T.MathUtils.smoothstep(Math.abs(v.z),.86,.99);
-        if (!strength) continue;
-        tangent.set(.012*x, .115*(y-.63), Math.sign(z)).normalize();
-        v.lerp(tangent,strength).normalize();
-        normals.setXYZ(i,v.x,v.y,v.z);
-      }
-    }
+    if (part.userData.shell) smoothPanel(g);
     g.computeBoundingBox();
     g.computeBoundingSphere();
   }

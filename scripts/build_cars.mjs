@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import { MeshoptSimplifier as opt } from 'meshoptimizer';
 import { chromium } from 'playwright';
-import { reviewCar, fleet } from '../israeli-cars.js?v=5';
+import { reviewCar, fleet } from '../israeli-cars.js?v=6';
 await opt.ready;
 const chunks = [],
   palette = [],
@@ -54,7 +54,7 @@ function pack(group, far) {
     const [ix] = kind === -1 ? [src] : part.userData.shell
       ? opt.simplifyWithAttributes(src,p.array,3,n.array,3,[.035,.035,.035],null,
           far ? 900 : 3300,far ? .009 : .0012)
-      : wheel
+      : wheel || g.type === 'CircleGeometry'
       ? [src]
       : opt.simplify(src, p.array, 3, Math.min(src.length, target * 3), error);
     const used = new Map();
@@ -120,6 +120,42 @@ try {
       ctx.fillStyle = color === 'paint' ? '#f5f5f5' : '#' + color + '80';
       ctx.fillRect((i % 8) * 32, Math.floor(i / 8) * 32, 32, 32);
     });
+    // Reserve the lower half for front and side upholstery, sampled
+    // through the windows. The palette occupies the rows above it.
+    if (colors.length > 32) throw Error('Car palette overlaps seat artwork');
+    ctx.translate(0,128);
+    const pad = (x,y,w,h,r,colors) => {
+      const gradient=ctx.createLinearGradient(x,y,x+w,y);
+      colors.forEach((c,i)=>gradient.addColorStop(i/(colors.length-1),c));
+      ctx.fillStyle=gradient;
+      ctx.beginPath();
+      ctx.roundRect(x,y,w,h,r);
+      ctx.fill();
+    };
+    const leather=['#242226','#595350','#3b3838','#363537','#242327'];
+    const bolster=['#29292b','#625d56','#494548','#29292c'];
+    for (const x of [47,78,184,198]) pad(x,37,3,19,1,['#313234','#868589','#39393a']);
+    pad(16,48,96,93,24,leather);
+    pad(34,6,60,35,11,leather);
+    pad(38,8,52,29,9,['#474344','#5f5a56','#4b4848','#38363a']);
+    pad(31,53,66,83,16,['#323032','#514d49','#454240','#2d2d30']);
+    for (const x of [16,89]) pad(x,57,23,84,11,bolster);
+    for (const y of [72,82,92,102,112]) pad(42,y,44,1,0,['#323133','#3d393a']);
+    ctx.save();
+    ctx.translate(192,48);
+    ctx.transform(1,0,.19,1,0,0);
+    pad(-21,0,40,101,15,leather);
+    pad(-4,7,23,92,11,bolster);
+    pad(-20,-41,35,34,10,leather);
+    ctx.restore();
+    ctx.setLineDash([2,2]);
+    ctx.strokeStyle='#847b70';
+    for(const x of [36,92,196]) {
+      ctx.beginPath();
+      ctx.moveTo(x,65);
+      ctx.lineTo(x,127);
+      ctx.stroke();
+    }
     return c.toDataURL('image/webp', 1);
   }, palette);
   await writeFile('mdl/cars.webp', Buffer.from(url.split(',')[1], 'base64'));

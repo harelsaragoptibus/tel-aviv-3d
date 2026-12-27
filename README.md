@@ -240,7 +240,15 @@ The map uses original procedural optics in [car-details.js](car-details.js).
 Negative signed material IDs identify the outer headlight lens (−1) and
 four intake patterns (−2 through −5). Lens UVs span the full enclosure,
 including the return around the fender. The shader shades projector cups,
-flutes and a light guide under a local street reflection. Near cabins use
-ray intersections with curved seats and the tilted steering wheel. The
-compact shader omits those intersections. These effects use no external
-images or additional transparent draw passes.
+flutes and a light guide under a local street reflection. The offline car generator
+draws original upholstery, seams and headrests in the lower half of
+`mdl/cars.webp`, under the same terms as the fleet. Near cabins project
+front and side views onto two rows at different depths. The compact shader
+skips those projections. These effects use no external images or additional
+transparent draw passes.
+
+The generator shapes the door skins, trim, fenders and lower bumper before
+packing. It smooths normals on nearby faces with similar orientations.
+The wheels retain their round profiles with single visible disc faces.
+Parked and moving cars use the detailed mesh within 30 m of the map focus
+on desktop. Phones retain the compact mesh.

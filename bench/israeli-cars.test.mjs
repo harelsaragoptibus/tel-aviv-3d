@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=24";
+import { decodeCar, movingCarGeometry, parkingVolumes } from "../streetlife.js?v=25";
 
 const cars = JSON.parse(readFileSync('mdl/cars.json'));
 const bytes = readFileSync('mdl/cars.bin');
@@ -170,4 +170,16 @@ test('both LODs retain paired optical surfaces and the same grille style', () =>
     assert.equal(kinds[0],kinds[1],car.n);
   }
   assert.equal(styles.size,4);
+});
+
+test('paint palette stays clear of the upholstery half of the atlas', () => {
+  for (const car of cars) for (const {o,v} of car.lod) {
+    const normals = o + Math.ceil(v*6/4)*4;
+    const uv = normals + v*4;
+    for (let j=0; j<v; j++) {
+      const kind = bytes.readInt8(normals+4*j+3);
+      if (kind === 1 || kind === -1) continue; // cabin dimensions and lens coordinates
+      assert.ok(bytes.readUInt16LE(uv+4*j+2) < 32768, car.n);
+    }
+  }
 });

@@ -1,4 +1,4 @@
-import { carDetails } from './car-details.js?v=1';
+import { carDetails } from './car-details.js?v=2';
 import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=1';
 // Parked cars and people on the pavements around the viewer.
 // Original logo-free fleet. Model order and sampling weights come from the packed metadata.
@@ -135,7 +135,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
         vec3 old = textureCube(danBefore,ray+delta+(danFrom-danFromBefore)/17.,blur).rgb;
         return mix(old,now,danFade);
       }
-    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + (low ? '#define COMPACT_CAR 1\n' : '') + carDetails + sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
+    ` + 'varying float vKind; varying vec3 vCp, vCd; float cGl = 0.0;\nfloat cBx(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return 1.0 - smoothstep(-0.012, 0.012, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r); }\n' + (low ? '#define COMPACT_CAR 1\n' : '') + sh.fragmentShader.replace('void main() {', carDetails + '\nvoid main() {').replace('#include <map_fragment>', `vec4 tx = texture2D(map, vMapUv); float pt = clamp((tx.a * 255.0 - 128.0) / 100.0, 0.0, 1.0);
         diffuseColor.rgb = tx.rgb * mix(vec3(1.0), vColor * 1.12, pt); if (vKind > 0.5 && vKind < 1.5) { diffuseColor.rgb = vec3(0.012, 0.015, 0.016); cGl = 1.0;
           pt = 0.;
           // Glass UVs encode width and roof height in units of 1/32000 m.
@@ -143,9 +143,9 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
           vec2 size = vMapUv * (65535./32000.);
           vec3 scale = vec3(1.,1.50/size.y,1.80/size.x);
           vec3 p = vCp*scale;
-          vec3 ray = normalize(vCd*scale);
+          vec3 ray = vCd*scale;
           float dist=length(vCd);
-          diffuseColor.rgb=mix(diffuseColor.rgb,cabinView(p,ray,dist),1.-smoothstep(13.,26.,dist));
+          if (dist<26.) diffuseColor.rgb=mix(diffuseColor.rgb,cabinView(p,ray,dist),1.-smoothstep(13.,26.,dist));
         } else if (vKind < -.5) {
           pt=0.;
           diffuseColor.rgb = vKind > -1.5 ? opticalUnit(vMapUv,normalize(vCd))
@@ -305,7 +305,7 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
       // companion disappear whenever the available width drops below 60 cm.
       w.single = w.mate && w.p.hi.some((v, i) => v + w.p.lo[i] < .65);
       walkers.push(w); } } }
-  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 42) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
+  function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 30) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
   let k = 0;
   const spots = [], spotYaw = []; // where every walker stands this frame, and which way it goes (of two ways above each other that tells which)
   const walk = (who, px, py, dx, dy, gone, sh = 0, up = 0) => { const m = people[who]; if (m.count >= m.userData.cap) return; const n = m.count++; Q.setFromAxisAngle(UP, Math.atan2(dx, -dy)); M4.compose(V.set(px, .1 + up, -py), Q, SC.set(1, 1, 1)); m.setMatrixAt(n, M4); m.userData.ia.array[n] = fr(gone / 1.52); if (!up) { spots.push(px, py); spotYaw.push(Math.atan2(dy, dx)); } m.setColorAt(n, cloth(h(who, sh), C)); }; // one more walker this frame, for life.js

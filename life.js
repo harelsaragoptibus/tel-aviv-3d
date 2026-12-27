@@ -8,7 +8,7 @@ import { bikePathGrid } from './clearance.mjs?v=1';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createTraffic, obb as obb0 } from './traffic.js?v=9';
 import * as K from './rides.js?v=1';
-import { dress, cloth, TINT, PAINT, movingCarGeometry } from './streetlife.js?v=24';
+import { dress, cloth, TINT, PAINT, movingCarGeometry } from './streetlife.js?v=25';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const WHITE = [.88, .88, .87];
 const BIKEP = [[.02, .02, .022], [.80, .80, .79], [.12, .13, .14], [.35, .36, .37], [.32, .03, .03], [.04, .09, .24], [.02, .02, .022]], BOXP = [[.02, .42, .62], [.75, .33, .02], [.03, .03, .03], [.02, .42, .62], [.60, .03, .03]];
