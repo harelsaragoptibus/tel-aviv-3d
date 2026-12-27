@@ -1,5 +1,5 @@
 import { articulatedDoors } from './bus-sizes.js?v=1';
-import { fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=3';
+import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=3';
 import { trimRoadMarks } from './street-paint.mjs?v=1';
 import { followDisplay } from './frame-pacing.mjs?v=1';
 import { finishBounds } from './geometry-steps.mjs?v=2';
@@ -28,8 +28,8 @@ import { createNear } from './near.js?v=16';
 import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=6';
 import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
 import { createFacades, wallColour } from './facades.js?v=17';
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=17';
-import { createLife, loadLifeModels } from './life.js?v=16';
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=18';
+import { createLife, loadLifeModels } from './life.js?v=17';
 import { litByLamps, createLight } from './light.js?v=5';
 import { createMarketNight } from './markets_night.js?v=1';
 import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
@@ -44,7 +44,7 @@ import { prepareCoast, shoreLookup, seaMaterial, calmWater, openWater, buildCoas
 import { addLamps } from './shore.js?v=5';
 import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=6'; // the beach lies lower than the town
 import { standingCoaches } from './trains-kit.js?v=2';
-import { createTrains } from './trains.js?v=7'; // the trains of the live feed, on their tracks
+import { createTrains } from './trains.js?v=8'; // the trains of the live feed, on their tracks
 import { createBridges } from './bridges.js?v=17'; // the Ayalon in its channel, viaducts, ramps, footbridges
 let BR = null;
 import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=12';
@@ -56,7 +56,7 @@ import { createStreets3d } from './streets3d.js?v=13';
 import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL } from './kinds.js?v=12';
 import { tileRoof } from './quarters.js?v=9';
 import { prepareGrounds, createGrounds } from './grounds.js?v=7';
-import { createDrivers, fading } from './drivers.js?v=3'; // a driver for every live bus and tram
+import { createDrivers, fading } from './drivers.js?v=5'; // a driver for every live bus and tram
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -2055,10 +2055,55 @@ function prepareRide(r) {
   for (let i = r.legs.length; i < r.p.length - 1; i++) {
     const A = r.match[i]; let best = null, bestS = Infinity, bestB = null;
     const gps = Math.hypot(r.p[i + 1].x - r.p[i].x, r.p[i + 1].y - r.p[i].y);
-    if (A.e >= 0) for (const Bc of r.cand[i + 1].slice(0, 3)) {
-      const rt = route(A, Bc, true) || route(A, Bc, false); if (!rt) continue;
-      const s = Math.abs(rt.cost - gps) + 2 * Bc.score; if (s < bestS) { bestS = s; best = rt; bestB = Bc; }
-      if (s < 25) break; // good enough: route length agrees with the GPS displacement
+    // A GPS fix between carriageways must be reachable from the previous
+    // report and allow onward travel. Check the next leg when the nearest
+    // candidate would send the bus back along the road it just travelled.
+    if (A.e >= 0) {
+      const next = r.p[i + 2];
+      const onward = next && Math.hypot(next.x - r.p[i + 1].x, next.y - r.p[i + 1].y);
+      const offer = (from, to) => {
+        const rt = route(from, to, true);
+        if (!rt) return;
+        let score = Math.abs(rt.cost - gps) + 2 * to.score + (from === A ? 0 : 2 * from.score);
+        if (score >= bestS) return;
+        if (onward > 50) {
+          let detour = Infinity;
+          for (const q of r.cand[i + 2]) {
+            const continuation = route(to, q, true);
+            if (continuation) detour = Math.min(detour, continuation.cost - onward);
+            if (detour <= 50) break;
+          }
+          score += Math.max(0, Math.min(350, detour - 50));
+        }
+        if (score < bestS) { bestS = score; best = rt; bestB = to; r.match[i] = from; }
+      };
+      const goals = r.cand[i + 1];
+      for (const to of goals) {
+        offer(A, to);
+        if (bestS < 25) break;
+      }
+      if (bestS > 110 && gps > 60) {
+        const nearby = (p, existing) => {
+          const seen = new Set(existing.map(q => q.e));
+          return nearEdges(p.x, p.y, Math.min(70, gps / 3))
+            .filter(q => !seen.has(q.e)).sort((a, b) => a.d - b.d)
+            .slice(0, 10).map(q => ({ ...q, score: q.d + 12 }));
+        };
+        for (const to of nearby(r.p[i + 1], goals)) offer(A, to);
+        // The first fix has no incoming leg to preserve.
+        if (!i && bestS > 110) {
+          for (const from of r.cand[0].slice(1).concat(nearby(r.p[0], r.cand[0]))) {
+            for (const to of goals) offer(from, to);
+            if (bestS < 50) break;
+          }
+        }
+      }
+      if (!best) for (const to of goals) {
+        const rt = route(A, to, false);
+        if (!rt) continue;
+        const score = Math.abs(rt.cost - gps) + 2 * to.score;
+        if (score < bestS) { bestS = score; best = rt; bestB = to; }
+      }
     }
     if (bestB) r.match[i + 1] = bestB;
     const pts = best ? best.pts : [[A.px, A.py], [r.match[i + 1].px, r.match[i + 1].py]];
@@ -2764,7 +2809,55 @@ const goesUp = (r) => { if (r.upK === undefined && r.rt) r.upK = r.rt.st.some((i
 const onWay = (r) => { const t = r.rt; if (t && t.lev === undefined) t.lev = t.sh >= 0 ? lineLevel(snapShape(SHAPES[t.sh]).pts, goesUp(r)) : null; onRamps(goesUp(r) ? 2 : 1, t ? t.lev : null); }; // the levels of the line's own route decide which of several decks above each other a bus is on
 const busLevel = (r, x, y, yaw) => { onWay(r); const z = rideLevel(x, y, yaw); onRamps(0); return z; };
 let busFrameNo = 0;
-const DRV = createDrivers({ long: (r) => !!(fleetStyle(r.opRef) && articulatedDoors(r.veh)), agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
+// Match upper-floor bus paths to the actual ramp ribbon. The road graph
+// may instead have snapped them to a parallel street underneath it.
+let ramps;
+function alignRamp(r, path, fixed) {
+  if (!BR || !goesUp(r)) return;
+  // The surface lookup clips each segment at its ends. Outside a bend that
+  // leaves a wedge with no hit, so use the closest point including endpoints.
+  ramps ??= BR.H.ways.filter(w => w.kind === 4).flatMap(w => w.d.map(([ux, uy, length], i) => ({
+    x: w.pts[i][0], y: w.pts[i][1], ux, uy, length, half: w.hw,
+    height: Math.max(w.z[i], w.z[i + 1])
+  })));
+  const shifts = path.map(({ x, y }, i) => {
+    if (i <= fixed) return null;
+    const a = path[Math.max(0, i - 6)], b = path[Math.min(path.length - 1, i + 6)];
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+    if (!length) return null;
+    let best = Infinity, shift = null;
+    for (const seg of ramps) {
+      const rx = x - seg.x, ry = y - seg.y, reach = seg.half + 7;
+      if (seg.height < .3 || Math.abs(rx) > reach + seg.length || Math.abs(ry) > reach + seg.length) continue;
+      const { ux, uy } = seg, dot = Math.abs(ux * dx + uy * dy) / length;
+      if (dot < .6) continue;
+      const t = Math.max(0, Math.min(seg.length, rx * ux + ry * uy));
+      const sx = t * ux - rx, sy = t * uy - ry, distance = Math.hypot(sx, sy);
+      const score = distance + 3 * (1 - dot);
+      if (distance > reach || score >= best) continue;
+      best = score;
+      const factor = Math.max(0, 1 - Math.max(0, seg.half - 3) / (distance || 1));
+      shift = [sx * factor, sy * factor];
+    }
+    return shift;
+  });
+  if (!shifts.some(Boolean)) return;
+  // Ease onto the deck over several metres, without moving reserved poses.
+  for (let i = fixed + 1; i < path.length; i++) {
+    let x = 0, y = 0, sum = 0;
+    for (let j = Math.max(0, i - 6); j <= Math.min(path.length - 1, i + 6); j++) {
+      const w = j === i ? 14 : 7 - Math.abs(i - j);
+      sum += w;
+      if (!shifts[j]) continue;
+      x += shifts[j][0] * w;
+      y += shifts[j][1] * w;
+    }
+    const scale = Math.min(1, (i - fixed) / 6) / sum;
+    path[i].x += x * scale;
+    path[i].y += y * scale;
+  }
+}
+const DRV = createDrivers({ hinge: followHinge, ramp: alignRamp, long: (r) => !!(fleetStyle(r.opRef) && articulatedDoors(r.veh)), agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
   seen: (x, y) => camera.position.distanceTo(controls.target) < 2500 && Math.hypot(x - camera.position.x, -y - camera.position.z) < 1500, cars: () => (life && life.traffic ? life.traffic.cars : []), go: (x, y, w) => (life && life.traffic && life.traffic.goFor ? life.traffic.goFor(x, y, w) : true) });
 let stepMs = 6; // milliseconds a frame for new paths and lines; a simulation takes all it needs
 function* driven() { for (const r of liveRides.values()) if (r.p.length > 1) { if (r.opSeen !== r.op || r.rtSeen !== r.rt) { r.opSeen = r.op; r.rtSeen = r.rt; r.byRail = TRN.isRail(r); } if (r.byRail && TRN.classify(r)) continue; if (r.op === 'תבל' && r.rt) r.rail = true; yield r; } }

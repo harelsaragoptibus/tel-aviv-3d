@@ -15,6 +15,7 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
   const walls = (x, y) => { for (const i of [-7, 7]) for (const j of [-7, 7]) { solid(x + i, y + j); if (wet.get(Math.floor((x + i) / 25) * 100003 + Math.floor((y + j) / 25))) return true; } return false; }; // is there a wall beside the road about here
   const wet = new Map(), solid = (x, y) => { const i = Math.floor(x / 25), j = Math.floor(y / 25), k = i * 100003 + j; let a = wet.get(k); if (a === undefined) { a = null; for (let u = 0; u <= 25 && !a; u += 1.25) for (let v = 0; v <= 25 && !a; v += 1.25) if (depth(i * 25 + u, j * 25 + v) > -0.6 && c.solid(i * 25 + u, j * 25 + v)) a = new Uint8Array(15625); wet.set(k, a); } if (!a) return false; const u = Math.min(124, Math.floor((x - i * 25) * 5)), v = Math.min(124, Math.floor((y - j * 25) * 5)), z = u * 125 + v; if (!a[z]) a[z] = c.solid(i * 25 + u / 5 + 0.1, j * 25 + v / 5 + 0.1) ? 2 : 1; return a[z] === 2; }; // walls beside the asphalt, remembered on a grid of 20 cm
   const B = [[6, 1.3], [6, -1.3], [3, 1.3], [3, -1.3], [0, 1.3], [0, -1.3], [-3, 1.3], [-3, -1.3], [-6, 1.3], [-6, -1.3]];
+  const wheels = [[AX, 1.15], [AX, -1.15], [-AX, 1.15], [-AX, -1.15]];
   const fits = (x, y, w) => { const k = Math.cos(w), q = Math.sin(w); for (const [u, l] of B) { const px = x + k * u - q * l, py = y + q * u + k * l; if (depth(px, py) < 0 || solid(px, py)) return false; } return !woody(x, y) || c.trunk(x, y, w) > 0.45; };
   const wood = new Map(), woody = (x, y) => { const i = Math.floor(x / 8), j = Math.floor(y / 8), k = i * 100003 + j; let a = wood.get(k); if (a === undefined) wood.set(k, (a = c.treeNear(i * 8 + 4, j * 8 + 4, 13.5) < 13.4)); return a; }; // is there a trunk within reach of a bus that stands in this square of 8 m
 
@@ -30,9 +31,23 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
         if (ok > N.length * 0.7) { N.forEach((b, q) => { if (b) { p.X[i + q] = b.x; p.Y[i + q] = b.y; p.E[i + q] = b.e; } }); stats.moved = (stats.moved || 0) + 1; p.dirty = true; } } i = j; }
     if (p.dirty) { const V = [0]; for (let k = 1; k < n; k++) V.push(V[k - 1] + Math.max(0.01, Math.hypot(p.X[k] - p.X[k - 1], p.Y[k] - p.Y[k - 1]))); for (const u of p.U) { const k = cell(p, u[1], 1), f = (u[1] - p.V[k - 1]) / (p.V[k] - p.V[k - 1] || 1); u[1] = V[k - 1] + (V[k] - V[k - 1]) * f; } p.V = V; p.L = V[n - 1]; } }
   // what still runs against a one-way street (a roundabout the published line cuts across) goes the legal way round, if there is one that is not a detour
-  function round(p) { for (let i = 1, g = 0; i < p.X.length && g < 60; i++) { if (p.E[i] < 0 || !illegal(p.E[i])) continue; let j = i, last = i; while (j + 1 < p.X.length && p.V[j + 1] - p.V[last] < 14) { j++; if (p.E[j] >= 0 && illegal(p.E[j])) last = j; } g++; const a = i - 1, b = Math.min(p.X.length - 1, last + 1); if (p.V[b] - p.V[a] < 7) { i = last; continue; }
-      const spot = (k, w) => { const m = Math.max(1, w ? k : k), l = p.V[m] - p.V[m - 1] || 1, dx = (p.X[m] - p.X[m - 1]) / l, dy = (p.Y[m] - p.Y[m - 1]) / l; let z = null; for (const q of c.nearEdges(p.X[k], p.Y[k], 16)) { const cs = q.dx * dx + q.dy * dy, e = 2 * q.e + (cs < 0 ? 1 : 0); if (illegal(e) || !VMAX[c.classes[c.ec[q.e]]]) continue; const h = q.d + 14 * (1 - Math.abs(cs)); if (!z || h < z.h) z = { e: q.e, t: q.t, px: q.px, py: q.py, h }; } return z; };
-      let ok = false; for (const [s0, s1] of [[0, 0], [3, 3], [6, 6]]) { const u = Math.max(0, a - s0), v = Math.min(p.X.length - 1, b + s1), A = spot(u, 0), Z = spot(v, 1); if (!A || !Z) continue; const r = c.route(A, Z, true), D = p.V[v] - p.V[u]; if (!r || r.cost > D * 1.7 + 45) continue; const X = [], Y = [], E = []; r.pts.forEach(([x, y], k) => { const n = X.length; if (n && Math.hypot(x - X[n - 1], y - Y[n - 1]) < 0.3) return; X.push(x); Y.push(y); const q = r.segE[Math.min(k - 1, r.segE.length - 1)] ?? A.e, dx = n ? x - X[n - 1] : 0, dy = n ? y - Y[n - 1] : 0; E.push(2 * q + ((gx[eb[q]] - gx[ea[q]]) * dx + (gy[eb[q]] - gy[ea[q]]) * dy < 0 ? 1 : 0)); }); if (X.length < 2 || E.some((e, k) => k && illegal(e))) continue; E[0] = E[1];
+  // A published line can also cut straight across a block between two
+  // correctly oriented streets. Check the chord, not just its end edges.
+  function needsRoute(p, i) {
+    if (p.E[i] >= 0 && illegal(p.E[i])) return true;
+    const length = p.V[i] - p.V[i - 1];
+    if (length < 5) return false;
+    const steps = Math.ceil(length / 3);
+    for (let j = 1; j < steps; j++) {
+      const x = p.X[i - 1] + (p.X[i] - p.X[i - 1]) * j / steps;
+      const y = p.Y[i - 1] + (p.Y[i] - p.Y[i - 1]) * j / steps;
+      if (depth(x, y) < -.3) return true;
+    }
+    return false;
+  }
+  function round(p) { for (let i = 1, g = 0; i < p.X.length && g < 60; i++) { if (!needsRoute(p, i)) continue; let j = i, last = i; while (j + 1 < p.X.length && p.V[j + 1] - p.V[last] < 14) { j++; if (needsRoute(p, j)) last = j; } g++; const a = i - 1, b = Math.min(p.X.length - 1, last + 1); if (p.V[b] - p.V[a] < 3) { i = last; continue; }
+      const spot = (k, w) => { const m = Math.max(1, w ? Math.min(k + 1, p.X.length - 1) : k), l = p.V[m] - p.V[m - 1] || 1, dx = (p.X[m] - p.X[m - 1]) / l, dy = (p.Y[m] - p.Y[m - 1]) / l; let z = null; for (const q of c.nearEdges(p.X[k], p.Y[k], 16)) { const cs = q.dx * dx + q.dy * dy, e = 2 * q.e + (cs < 0 ? 1 : 0); if (illegal(e) || !VMAX[c.classes[c.ec[q.e]]]) continue; const h = q.d + 14 * (1 - Math.abs(cs)); if (!z || h < z.h) z = { e: q.e, t: q.t, px: q.px, py: q.py, h }; } return z; };
+      let ok = false; for (const [s0, s1] of [[0, 0], [1, 1], [3, 3], [6, 6], [10, 10]]) { const u = Math.max(0, a - s0), v = Math.min(p.X.length - 1, b + s1), A = spot(u, 0), Z = spot(v, 1); if (!A || !Z) continue; const r = c.route(A, Z, true), D = p.V[v] - p.V[u]; if (!r || r.cost > D * 1.9 + 55) continue; const X = [], Y = [], E = []; r.pts.forEach(([x, y], k) => { const n = X.length; if (n && Math.hypot(x - X[n - 1], y - Y[n - 1]) < 0.3) return; X.push(x); Y.push(y); const q = r.segE[Math.min(k - 1, r.segE.length - 1)] ?? A.e, dx = n ? x - X[n - 1] : 0, dy = n ? y - Y[n - 1] : 0; E.push(2 * q + ((gx[eb[q]] - gx[ea[q]]) * dx + (gy[eb[q]] - gy[ea[q]]) * dy < 0 ? 1 : 0)); }); if (X.length < 2 || E.some((e, k) => k && illegal(e))) continue; E[0] = p.E[u];
         let turn = false; const pt = (k) => (k < u ? [p.X[k], p.Y[k]] : null), before = pt(u - 1); if (before && (X[1] - X[0]) * (X[0] - before[0]) + (Y[1] - Y[0]) * (Y[0] - before[1]) < 0) turn = true; if (v + 1 < p.X.length) { const n = X.length - 1; if ((X[n] - X[n - 1]) * (p.X[v + 1] - X[n]) + (Y[n] - Y[n - 1]) * (p.Y[v + 1] - Y[n]) < 0) turn = true; } if (turn) continue;
         const v0 = p.V[u], v1 = p.V[v], n = v - u + 1; p.X.splice(u, n, ...X); p.Y.splice(u, n, ...Y); p.E.splice(u, n, ...E); const V = [0]; for (let k = 1; k < p.X.length; k++) V.push(V[k - 1] + Math.max(0.01, Math.hypot(p.X[k] - p.X[k - 1], p.Y[k] - p.Y[k - 1]))); const w1 = V[u + X.length - 1], w0 = V[u]; for (const q of p.U) q[1] = q[1] <= v0 ? Math.min(q[1], w0) : q[1] >= v1 ? q[1] - v1 + w1 : w0 + (w1 - w0) * (q[1] - v0) / (v1 - v0 || 1); p.V = V; p.L = V[V.length - 1]; stats.rounded = (stats.rounded || 0) + 1; ok = true; i = u + X.length - 1; break; }
       if (!ok) { stats.stillAgainst = (stats.stillAgainst || 0) + 1; i = last; } } }
@@ -63,26 +78,197 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
     const Q = []; let k = cell(p, Math.max(0, v0), 1); const slew = off == null ? 0.09 : 0.2; for (let v = v0; v <= v1; v += 1) { const u = Math.max(0, Math.min(p.L, v)); k = cell(p, u, k); const l = p.V[k] - p.V[k - 1] || 1, dx = (p.X[k] - p.X[k - 1]) / l, dy = (p.Y[k] - p.Y[k - 1]) / l, f = (u - p.V[k - 1]) + (v - u), o = lateral(p.E[k], lane); off = off == null ? o : off + Math.max(-slew, Math.min(slew, o - off)); Q.push({ cx: p.X[k - 1] + dx * f, cy: p.Y[k - 1] + dy * f, x: p.X[k - 1] + dx * f + dy * off, y: p.Y[k - 1] + dy * f - dx * off, off, v }); }
     return Q.filter((q, i) => { if (Math.abs(q.off) < 0.3) return true; for (let j = Math.max(0, i - 16); j <= Math.min(Q.length - 1, i + 16); j++) if (Math.hypot(Q[j].cx - q.x, Q[j].cy - q.y) < Math.abs(q.off) - 0.25) return false; return true; }); }
   function even(F) { const R = [F[0]]; let rest = 0; for (let i = 1; i < F.length; i++) { const a = F[i - 1], b = F[i], l = Math.hypot(b.x - a.x, b.y - a.y); let s = 1 - rest; while (s <= l) { const u = s / l; R.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, v: a.v + (b.v - a.v) * u }); s += 1; } rest = l - (s - 1); } return R; }
-  const pose = (F, i) => { const m = F.length - 1, a = F[Math.min(m, i + 4)], b = F[Math.max(0, i - 4)]; return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.atan2(a.y - b.y, a.x - b.x)]; };
+  // Match the interpolated axle positions in poseAt, including after smoothing.
+  const pose = (F, i) => {
+    const axle = (sign) => {
+      const a = F[i + sign * 3], b = F[i + sign * 4];
+      return { x: a.x + (b.x - a.x) * (AX - 3), y: a.y + (b.y - a.y) * (AX - 3) };
+    };
+    const a = axle(1), b = axle(-1);
+    return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.atan2(a.y - b.y, a.x - b.x)];
+  };
   function smooth(F, i0, i1, n) { for (let it = 0; it < n; it++) { let px = F[i0 - 1].x, py = F[i0 - 1].y; for (let i = i0; i < i1; i++) { const x = F[i].x, y = F[i].y, q = F[i + 1]; F[i].x = x * 0.5 + (px + q.x) * 0.25; F[i].y = y * 0.5 + (py + q.y) * 0.25; px = x; py = y; } } }
   let budgetless = false, until = 0; const amiss = (F, fix) => { let m = 0; for (let i = Math.max(4, fix + 1); i < F.length - 4; i++) { const p = pose(F, i); if (!fits(p[0], p[1], p[2])) m++; } return m; };
   function shape(F, fix, p) { // where a corner still does not fit, it is tried nearer the centre line, on it, and swung out wide; the way with the fewest faults is taken
-    const G = F.map((q) => ({ ...q })); shape1(F, fix); let m = amiss(F, fix); if (m < 3 || !p || !(budgetless || (performance.now() < until - 3.5 && c.seen(F[fix].x, F[fix].y)))) return F; let best = F; // A weight above 1 reflects the path past the centre line into oncoming traffic.
+    const G = F.map((q) => ({ ...q })); shape1(F, fix); let m = amiss(F, fix); if (!m || !p || !(budgetless || (performance.now() < until - 3.5 && c.seen(F[fix].x, F[fix].y)))) return F; let best = F; // A weight above 1 reflects the path past the centre line into oncoming traffic.
     for (const k of [0.5, 1, -0.6]) { const H = G.map((q, i) => { if (i <= fix) return { ...q }; const w = k * Math.min(1, (i - fix) / 12, (F.length - 1 - i) / 6), j = cell(p, q.v, 1), l = p.V[j] - p.V[j - 1] || 1, u = Math.max(0, Math.min(1, (q.v - p.V[j - 1]) / l)), cx = p.X[j - 1] + (p.X[j] - p.X[j - 1]) * u, cy = p.Y[j - 1] + (p.Y[j] - p.Y[j - 1]) * u; return { x: q.x + (cx - q.x) * w, y: q.y + (cy - q.y) * w, v: q.v }; }); shape1(H, fix); const z = amiss(H, fix); if (z < m) { m = z; best = H; if (!z) break; } } if (best !== F) for (let i = 0; i < F.length; i++) F[i] = best[i]; if (m) stats.tight = (stats.tight || 0) + 1; return F; }
   function shape1(F, fix) { // F[0..fix] stays as it is
     const n = F.length - 1; if (n - fix < 4) return F; for (let i = Math.max(1, fix + 1); i < n; i++) { const a = F[Math.max(0, i - 5)], b = F[i], d = F[Math.min(n, i + 5)], t = Math.abs(wrap(Math.atan2(d.y - b.y, d.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x))); if (t > 0.12) { let j = i; while (j < n - 1 && j < i + 6) j++; smooth(F, Math.max(fix + 1, i - 14), Math.min(n, j + 14), 30); i = j; } }
-    const miss = (x, y) => (solid(x, y) ? 0.6 : 0) + Math.max(0, 0.06 - depth(x, y)); // how far a corner of the body hangs over the kerb
+    const miss = (x, y) => (solid(x, y) ? 4 : 0) + Math.max(0, 0.13 - depth(x, y)); // how far a corner of the body hangs over the kerb
     const cost = (x, y, w) => { const k = Math.cos(w), q = Math.sin(w); let f = 0, b = 0; for (const [u, l] of B) { const m = miss(x + k * u - q * l, y + q * u + k * l); if (!m) continue; if (u > 0) f += m; else if (u < 0) b += m; else { f += m / 2; b += m / 2; } } const t = woody(x, y) ? Math.max(0, 0.5 - c.trunk(x, y, w)) : 0; return [f + t, b + t]; };
-    const look = budgetless || c.seen(F[fix].x, F[fix].y); let todo = null, a0 = n, a1 = 0; if (look) for (let i = Math.max(4, fix + 1); i < n - 3; i += 2) { const p = pose(F, i); if (fits(p[0], p[1], p[2])) continue; a0 = Math.min(a0, i); a1 = Math.max(a1, i); todo = todo || new Uint8Array(n + 1); for (let q = Math.max(fix + 1, i - 9); q <= Math.min(n - 1, i + 9); q++) todo[q] = 1; }
+    let todo = null, a0 = n, a1 = 0; for (let i = Math.max(4, fix + 1); i < n - 3; i++) { const p = pose(F, i); if (fits(p[0], p[1], p[2])) continue; a0 = Math.min(a0, i); a1 = Math.max(a1, i); todo = todo || new Uint8Array(n + 1); for (let q = Math.max(fix + 1, i - 9); q <= Math.min(n - 1, i + 9); q++) todo[q] = 1; }
     if (todo) { const G = new Float32Array(n + 1), W = new Float32Array(n + 1), rest = new Uint8Array(n + 1); for (let it = 0; it < 30; it++) { const lo = Math.max(fix + 1, a0 - 12 - it), hi = Math.min(n, a1 + 13 + it); let bad = 0; G.fill(0); W.fill(0); for (let i = Math.max(4, lo); i < Math.min(n - 3, hi); i++) { if (!todo[i] || rest[i] > it) continue; const p = pose(F, i), k = -Math.sin(p[2]), q = Math.cos(p[2]), z = cost(...p); if (z[0] + z[1] < 0.001) { rest[i] = it + 3; continue; } bad++; const o = 0.3, l = cost(p[0] + k * o, p[1] + q * o, p[2]), r = cost(p[0] - k * o, p[1] - q * o, p[2]);
         for (const [e, m] of [[0, i + 4], [1, i - 4]]) { const g = Math.max(-0.35, Math.min(0.35, (r[e] - l[e]) * 0.8)); if (!g) continue; for (let j = Math.max(fix + 1, m - 5); j <= Math.min(n - 1, m + 5); j++) { const w = 1 - Math.abs(j - m) / 6; G[j] += g * w; W[j] += w; todo[j] = 1; } } }
       if (!bad) break; for (let i = lo; i < hi; i++) if (W[i]) { const a = F[i - 1], b = F[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y) || 1, g = G[i] / Math.max(1, W[i]); F[i].x -= (b.y - a.y) / l * g; F[i].y += (b.x - a.x) / l * g; } for (let i = Math.max(1, lo); i < hi; i++) if (todo[i]) { const e = i; while (i < hi - 1 && todo[i + 1]) i++; smooth(F, e, i + 1, 2); } } }
     for (let it = 0; it < 4; it++) { let bad = 0; for (let i = Math.max(5, fix + 1); i < n - 4; i++) { const a = F[i - 4], b = F[i], f = F[i + 4]; if (Math.abs(wrap(Math.atan2(f.y - b.y, f.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x))) < 0.62) continue; bad++; smooth(F, Math.max(fix + 1, i - 9), Math.min(n, i + 10), 14); i += 5; } if (!bad) break; } // nothing turns tighter than about 6.5 m
     return F; }
   // the vehicle's own line: d.F samples, d.i0 = number of the first, d.s its place (metres, sample number)
+  // Minimise the worst intrusion as well as its duration. Counting rejected
+  // poses alone can prefer a short cut across a kerb to a shallow overhang.
+  function clearance(F, i, edges, long) {
+    const [x, y, yaw] = pose(F, i), dx = Math.cos(yaw), dy = Math.sin(yaw);
+    let worst = 0;
+    for (const [u, v] of B) {
+      const a = x + u * dx - v * dy, b = y + u * dy + v * dx;
+      worst = Math.max(worst, .04 - depth(a, b), solid(a, b) || solid(a + .25 * Math.sign(v) * -dy, b + .25 * Math.sign(v) * dx) ? 5 : 0);
+    }
+    // The wheel contacts lie between the outline samples. Give an axle
+    // crossing a kerb more weight than a corner swinging past it.
+    let wheel = 0;
+    if (!long) for (const [u, v] of wheels) {
+      const a = x + u * dx - v * dy, b = y + u * dy + v * dx;
+      wheel = Math.max(wheel, .15 - depth(a, b));
+    }
+    // Avoid swinging into an opposing lane to clear a corner. At junctions
+    // a matching through lane takes precedence over a crossing street.
+    let conflict = 0, legal = Infinity;
+    for (const { e, dx: ux, dy: uy, length } of edges) {
+      const dot = dx * ux + dy * uy;
+      if (Math.abs(dot) < .72) continue;
+      // Each trial moves both the body and its heading. Project again
+      // onto the finite segment rather than using the initial snap point.
+      const rx = x - gx[ea[e]], ry = y - gy[ea[e]];
+      const along = Math.max(0, Math.min(length, rx * ux + ry * uy));
+      const ax = rx - ux * along, ay = ry - uy * along;
+      const distance = Math.hypot(ax, ay), width = ew(e) / 2;
+      const side = (rx * uy - ry * ux) * Math.sign(dot);
+      if (ed[e] ? dot > 0 : side >= -.9) {
+        legal = Math.min(legal, Math.max(0, distance - width + .25) + 2 * Math.max(0, .85 - Math.abs(dot)));
+      } else if (distance < width) {
+        const intrusion = ed[e] ? width - distance : Math.min(-.9 - side, width - distance);
+        conflict = Math.max(conflict, Math.min(intrusion + .35, 5 * (Math.abs(dot) - .72) + .4));
+      }
+    }
+    return worst + 1.5 * wheel + Math.min(conflict, legal);
+  }
+
+  function refine(F, fixed, long) {
+    // Move each axle's path independently, blending back into the original
+    // lane over one wheelbase. Check all poses affected by each trial.
+    const lo = Math.max(4, fixed - 3), hi = F.length - 5;
+    const misses = new Float32Array(F.length);
+    const edges = [];
+    for (let i = lo; i <= hi; i++) {
+      edges[i] = c.nearEdges(F[i].x, F[i].y, 7).filter(q => VMAX[c.classes[c.ec[q.e]]]);
+      for (const edge of edges[i]) edge.length = len(edge.e * 2);
+      misses[i] = clearance(F, i, edges[i], long);
+    }
+    const loss = e => e * (e + .1) * (long ? 1 : 1 + Math.max(0, e - .4));
+    for (const step of long ? [.7, .35, .16] : [.95, .65, .38, .22, .1]) {
+      for (let i = lo; i <= hi; i++) {
+        if (misses[i] < .01 || misses[i] < misses[i - 1] || misses[i] < misses[i + 1]) continue;
+        for (const center of long ? [i - 4, i + 4] : [i, i - 4, i + 4]) {
+          if (center <= fixed || center >= F.length - 1) continue;
+          const a = F[center - 1], b = F[center + 1];
+          const angle = Math.atan2(b.y - a.y, b.x - a.x);
+          const start = Math.max(fixed + 1, center - 7), end = Math.min(F.length - 2, center + 7);
+          const left = Math.max(lo, start - 4), right = Math.min(hi, end + 4);
+          const nx = -Math.sin(angle), ny = Math.cos(angle);
+          const move = amount => {
+            for (let j = start; j <= end; j++) {
+              const taper = Math.min(1, (j - fixed) / 5, (F.length - 1 - j) / 5);
+              const w = amount * taper * (.5 + .5 * Math.cos(Math.PI * (j - center) / 8));
+              F[j].x += w * nx;
+              F[j].y += w * ny;
+            }
+          };
+          let best = 0, shift = 0;
+          for (let j = left; j <= right; j++) best += loss(misses[j]);
+          for (const delta of [step, -step]) {
+            move(delta);
+            let cost = .03 * step * step;
+            for (let j = left; j <= right && cost < best; j++) cost += loss(clearance(F, j, edges[j], long));
+            move(-delta);
+            if (cost < best) { best = cost; shift = delta; }
+          }
+          if (!shift) continue;
+          move(shift);
+          for (let j = left; j <= right; j++) misses[j] = clearance(F, j, edges[j], long);
+        }
+        i += 3;
+      }
+    }
+  }
+  // A turn that clears both rigid axles may still sweep the tail across
+  // the inside kerb. Replay the renderer's passive hinge along the path,
+  // including the approach so its angle carries into the next bend.
+  function sweep(F, fixed) {
+    const joint = {};
+    let loss = 0, worst = 0, peak = -1, frame = 0;
+    for (let i = 4; i < F.length - 4; i++) {
+      const [x, y, yaw] = pose(F, i);
+      c.hinge(joint, x, y, yaw, frame++);
+      if (i < fixed - 3) continue;
+      const dx = Math.cos(joint.angle), dy = Math.sin(joint.angle);
+      let miss = 0;
+      for (const u of [-3, 0, 3]) for (const v of [-1.25, 1.25]) {
+        const a = joint.ax + u * dx - v * dy, b = joint.ay + u * dy + v * dx;
+        miss = Math.max(miss, .1 - depth(a, b), solid(a, b) ? 4 : 0);
+      }
+      if (miss > worst) { worst = miss; peak = i; }
+      loss += miss * miss;
+      const ux = Math.cos(yaw), uy = Math.sin(yaw);
+      for (const [u, v] of B) {
+        const a = x + u * ux - v * uy, b = y + u * uy + v * ux;
+        const over = Math.max(0, .05 - depth(a, b), solid(a, b) ? 4 : 0);
+        loss += over * over;
+      }
+    }
+    return { loss: loss + worst * worst, worst, peak };
+  }
+
+  function fitTrailer(F, fixed) {
+    let best = sweep(F, fixed);
+    for (const step of [.9, .65, .4, .2]) {
+      if (best.worst < .08) break;
+      const peak = best.peak;
+      // The hinge is behind the cab. Shape the approach as well as the exit.
+      for (const center of [peak - 10, peak - 5, peak, peak + 5]) {
+        if (center <= fixed || center >= F.length - 1) continue;
+        const a = F[center - 1], b = F[center + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const nx = (a.y - b.y) / len, ny = (b.x - a.x) / len;
+        const shift = amount => {
+          for (let i = Math.max(fixed + 1, center - 9); i <= Math.min(F.length - 2, center + 9); i++) {
+            const taper = Math.min(1, (i - fixed) / 6, (F.length - 1 - i) / 6);
+            const offset = amount * taper * (.5 + .5 * Math.cos(Math.PI * (i - center) / 10));
+            F[i].x += nx * offset;
+            F[i].y += ny * offset;
+          }
+        };
+        let chosen = 0;
+        for (const amount of [step, -step]) {
+          shift(amount);
+          const trial = sweep(F, fixed);
+          shift(-amount);
+          if (trial.loss + .05 * step * step < best.loss) { best = trial; chosen = amount; }
+        }
+        if (chosen) shift(chosen);
+      }
+    }
+  }
   function grow(d, R, now) { const end = d.i0 + d.F.length - 1; const need = 45 + d.v * 6.5 + (d.more || 0); if (d.done || (!now && end - d.s > need)) return; const p = R.P[d.pc], v0 = d.F.length ? d.F[d.F.length - 1].v : d.v0; if (v0 >= p.L - 0.5) { d.done = true; return; }
     const v1 = Math.min(p.L, v0 + (d.F.length > 1 ? 45 : 75) + d.v * 2); if (d.rail) { const G = raw(p, Math.ceil(v0 + 0.01), v1, 0); if (!G.length) { d.done = true; return; } d.F.push(...even([d.F[d.F.length - 1], ...G]).slice(1)); return; }
-    const keep = now ? d.F.length - 1 : Math.max(0, Math.min(d.F.length - 1, Math.ceil(d.end - d.i0) + 8)), G = raw(p, d.F[d.F.length - 1].v + 1, v1, d.lane), side = d.swing ? offAt(p, d.F[d.F.length - 1]) : null; d.swing = false; if (!G.length) { d.done = true; return; } const back = Math.max(keep, d.F.length - 40); d.F.length = back + 1; const H = raw(p, d.F[back].v + 1, v1, d.lane, side).filter((q) => q.v > d.F[back].v + 0.5); const a = d.F[back], b = d.F[Math.max(0, back - 1)]; while (H.length > 2 && (H[0].x - a.x) * (a.x - b.x) + (H[0].y - a.y) * (a.y - b.y) < 0) H.shift(); if (!H.length) { d.done = true; return; } const N = even([a, ...H]), F = d.F.slice(Math.max(0, back - 20), back).concat(N), fx = Math.min(20, back); shape(F, fx, p); const E = even(F.slice(fx)); d.F.length = back; d.F.push(...E);
+    const keep = now ? d.F.length - 1 : Math.max(0, Math.min(d.F.length - 1, Math.ceil(d.end - d.i0) + 8)), G = raw(p, d.F[d.F.length - 1].v + 1, v1, d.lane), side = d.swing ? offAt(p, d.F[d.F.length - 1]) : null; d.swing = false; if (!G.length) { d.done = true; return; } const back = Math.max(keep, d.F.length - 40); d.F.length = back + 1; const H = raw(p, d.F[back].v + 1, v1, d.lane, side).filter((q) => q.v > d.F[back].v + 0.5); const a = d.F[back], b = d.F[Math.max(0, back - 1)]; while (H.length > 2 && (H[0].x - a.x) * (a.x - b.x) + (H[0].y - a.y) * (a.y - b.y) < 0) H.shift(); if (!H.length) { d.done = true; return; } const N = even([a, ...H]), F = d.F.slice(Math.max(0, back - 20), back).concat(N), fx = Math.min(20, back); shape(F, fx, p);
+    // Smoothing changes arc length. Recheck the actual metre-spaced path
+    // before reserving it, keeping the already claimed prefix fixed.
+    const path = F.slice(0, fx).concat(even(F.slice(fx)));
+    if (budgetless || performance.now() < until) {
+      // Even a bus entirely on asphalt can cut into opposing traffic.
+      const turn = path.some((q, i) => i >= 4 && i + 4 < path.length &&
+        Math.hypot(path[i - 4].x + path[i + 4].x - 2 * q.x, path[i - 4].y + path[i + 4].y - 2 * q.y) > .5);
+      if ((!d.long && turn) || amiss(path, fx)) refine(path, fx, d.long);
+    }
+    if (d.long && c.hinge) {
+      fitTrailer(path, fx);
+      // The solver changes arc length. Check the same axle spacing the
+      // driver will use, retaining the approach across planning windows.
+      const spaced = even(path.slice(fx));
+      path.splice(fx, path.length - fx, ...spaced);
+      if (sweep(path, fx).worst > .3) fitTrailer(path, fx);
+    }
+    if (c.ramp) c.ramp(d.r, path, fx);
+    const E = even(path.slice(fx)); d.F.length = back; d.F.push(...E);
     // A folded match can send both axle samples to the same point,
     // flipping the body through 180 degrees in a single step. End this
     // leg before the cusp and let the normal route reacquisition take over.
@@ -107,12 +293,25 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
     }
     // A camera move or the last report can change the update cadence.
     // Consume any outstanding distance without jumping to the new pose.
+    const previous = d.drawS;
     if (d.s > d.drawS) {
       const advance = (d.s-d.drawS)/Math.max(1,d.framesLeft);
       d.drawS += Math.min(advance,dt*(d.rail ? 20 : 32));
       if (d.framesLeft > 0) d.framesLeft--;
     }
-    return d.drawS === d.s ? d.out.p : poseAt(d,d.drawS);
+    if (d.drawS === d.s) return d.out.p;
+    const p = poseAt(d, d.drawS);
+    // A distant bus updates every fifth frame. Near a wall the intermediate
+    // pose can clip a corner even though the reserved pose has cleared it.
+    // Finish the step early only within the ordinary per-frame speed limit.
+    if (!d.rail && !d.hide && d.s - previous <= 32 * dt && walls(p[0], p[1])) {
+      const dx = Math.cos(p[2]), dy = Math.sin(p[2]);
+      if (B.some(([u, v]) => c.solid(p[0] + dx * u - dy * v, p[1] + dy * u + dx * v))) {
+        d.drawS = d.s;
+        return d.out.p;
+      }
+    }
+    return p;
   }
   function poseAt(d, s) { const h = d.rail ? 8 : AX, a = at(d, s + h), b = at(d, s - h); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(a[1] - b[1], a[0] - b[0])]; }
 

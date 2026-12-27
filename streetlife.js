@@ -101,13 +101,50 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
   const W0 = [.5, 1, 1.5, 2]; function widen(P, blk) { const n = P.length, lo = new Float32Array(n), hi = new Float32Array(n); lo.fill(9); hi.fill(9); for (let i = 0; i + 1 < n; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, w = Math.atan2(b[1] - a[1], b[0] - a[0]); for (const [A, sg] of [[hi, 1], [lo, -1]]) { let ok = 0; for (const o of W0) { if (o > Math.min(A[i], 9)) break; if ([0, .3, .5, .7, 1].some((t) => blk(a[0] + (b[0] - a[0]) * t + nx * o * sg, a[1] + (b[1] - a[1]) * t + ny * o * sg, w))) break; ok = o; } A[i] = Math.min(A[i], ok); A[i + 1] = ok; } } // along every stretch, not only at its ends
     const sm = (A) => { const m = A.map((_, i) => { let v = 9; for (let k = -3; k <= 3; k++) v = Math.min(v, A[Math.max(0, Math.min(n - 1, i + k))]); return v; }); return m.map((_, i) => { let v = 0; for (let k = -3; k <= 3; k++) v += m[Math.max(0, Math.min(n - 1, i + k))]; return v / 7; }); }; P.lo = sm(lo).map((v) => v * .85); P.hi = sm(hi).map((v) => v * .85); }
   const roadWalk = (r) => { if (r._walk) return r._walk; const out = (r._walk = []), c = ctx.cls(r), every = BUSY[c] || (c === 'path' && (r.flags & 2) ? 24 : 0); /* the bridges over the Ayalon and the Yarkon are mapped as paths */ if (!every) return out; const crowd = ctx.crowd ? ctx.crowd(r) : 1; const blkAt = (x, y, w) => (up && ctx.deck(x, y, w) ? true : (ctx.kerbside && !ctx.kerbside(x, y)) || ctx.blocked(x, y, .75) || ctx.gap(x, y) < (foot ? .4 : .75) || (!foot && ctx.median && ctx.median(x, y)) || ctx.stopNear(x, y, 3)); const foot = c === 'footway' || c === 'pedestrian' || c === 'path', up = foot && ctx.deck && ((r.flags & 2) || r.layer > 0), /* a footbridge: what lies below does not matter; on a median people walk only where a path is mapped */ base = r.pts[0][0] * 2.3 + r.pts[0][1] * 1.9;
-    for (const sd of foot ? [0] : [1, -1]) { let runP = []; const flush = () => { if (runP.length >= (up ? 6 : 9)) { const L = (runP.length - 1) * 2, n = Math.max(up || h(base, runP.length, sd) < L * crowd / every ? 1 : 0, Math.floor(L * crowd / every)); for (let k = 0; k < n; k++) out.push({ p: runP, L, s: h(base, k, sd + 4) * 2 * L, sp: 1.02 + h(base, k, sd + 6) * .42, r: h(base, k, sd + 11), blk: blkAt, mate: 0, who: Math.floor(h(base, k, sd + 9) * people.length + k * 3) % people.length, sz: .95 + h(base, k, sd + 3) * .1, late: h(base, k, sd + 5), busy: h(base, k, sd + 13) }); for (let k = out.length - n + 1; k < out.length; k++) if (h(base, k, 21) < .3 && !out[k - 1].mate) { const a = out[k - 1], b = out[k]; b.s = a.s; b.sp = a.sp; b.r = a.r; b.late = a.late; b.busy = a.busy; b.mate = 1; if (b.who === a.who) b.who = (b.who + 3) % people.length; } /* two who walk together */ } runP = []; };
+    for (const sd of foot ? [0] : [1, -1]) { let runP = []; const flush = () => { if (runP.length >= (up ? 6 : 9)) { // Offsetting a road around a bend stretches the outside pavement.
+        // Use actual walking distance for both speed and stride.
+        const dist = runP.dist = new Float64Array(runP.length);
+        for (let i = 1; i < runP.length; i++) dist[i] = dist[i - 1] + Math.hypot(runP[i][0] - runP[i - 1][0], runP[i][1] - runP[i - 1][1]);
+        const L = dist[dist.length - 1], n = Math.max(up || h(base, runP.length, sd) < L * crowd / every ? 1 : 0, Math.floor(L * crowd / every)); for (let k = 0; k < n; k++) out.push({ p: runP, L, s: h(base, k, sd + 4) * 2 * L, sp: 1.02 + h(base, k, sd + 6) * .42, r: h(base, k, sd + 11), blk: blkAt, mate: 0, who: Math.floor(h(base, k, sd + 9) * people.length + k * 3) % people.length, sz: .95 + h(base, k, sd + 3) * .1, late: h(base, k, sd + 5), busy: h(base, k, sd + 13) }); for (let k = out.length - n + 1; k < out.length; k++) if (h(base, k, 21) < .3 && !out[k - 1].mate) { const a = out[k - 1], b = out[k]; b.s = a.s; b.sp = a.sp; b.r = a.r; b.late = a.late; b.busy = a.busy; b.mate = 1; if (b.who === a.who) b.who = (b.who + 3) % people.length; } /* two who walk together */ } runP = []; };
       let side = 1.75; const edge = (sd, at) => ctx.kerbMax ? ctx.kerbMax(r, -sd, at) - .45 : r.w / 2; if (!foot) { let best = 1e9; for (const q of [1.75, 3.2, 4.5, 1.1]) { let bad = 0, n = 0, at = 0; for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0) || 1; for (let s = 1; s < L; s += 5) { const e = edge(sd, at + s) + q, x = x0 + (x1 - x0) * s / L + (y1 - y0) / L * e * sd, y = y0 + (y1 - y0) * s / L - (x1 - x0) / L * e * sd; n++; if (ctx.blocked(x, y, .75) || ctx.gap(x, y) < .75 || (ctx.kerbside && !ctx.kerbside(x, y))) bad++; } at += L; } if (bad < best - n * .12) { best = bad; side = q; } } } // the line along the pavement with the fewest obstacles: beside a bike path, not on it
-      let carry = 0, ran = 0; for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < .1) continue; const dx = (x1 - x0) / L, dy = (y1 - y0) / L, r0 = ran; ran += L; for (let s = carry; s < L; s += 2) { const off = foot ? 0 : ctx.kerbMax ? ctx.kerbMax(r, -sd, r0 + s) + side - .45 : r.w / 2 + side, x = x0 + dx * s + dy * off * sd, y = y0 + dy * s - dx * off * sd; if (up && ctx.deck(x, y, Math.atan2(dy, dx))) { runP.push([x, y]); carry = s + 2 - L; continue; } if ((!foot && ctx.median && ctx.median(x, y)) || (ctx.kerbside && !ctx.kerbside(x, y)) || ctx.blocked(x, y, .75) || (!foot && ctx.gap(x, y) < .75) || (foot && ctx.gap(x, y) < .4) || ctx.stopNear(x, y, 3)) flush(); else { const q = runP[runP.length - 1]; if (q && ctx.kerbside && [.06, .2, .35, .5, .65, .8, .94].some((t) => !ctx.kerbside(q[0] + (x - q[0]) * t, q[1] + (y - q[1]) * t))) flush(); /* a corner of the road lies between the two */ runP.push([x, y]); } carry = s + 2 - L; } } flush(); } return out; };
+      let carry = 0, ran = 0; for (let i = 1; i < r.pts.length; i++) { const [x0, y0] = r.pts[i - 1], [x1, y1] = r.pts[i], L = Math.hypot(x1 - x0, y1 - y0); if (L < .1) continue; const dx = (x1 - x0) / L, dy = (y1 - y0) / L, r0 = ran; ran += L; for (let s = carry; s < L; s += 2) { const off = foot ? 0 : ctx.kerbMax ? ctx.kerbMax(r, -sd, r0 + s) + side - .45 : r.w / 2 + side, x = x0 + dx * s + dy * off * sd, y = y0 + dy * s - dx * off * sd; if (up && ctx.deck(x, y, Math.atan2(dy, dx))) { runP.push([x, y]); carry = s + 2 - L; continue; } // A clear pair of endpoints can still straddle an obstacle. Try
+        // a small detour on the same pavement before splitting the run.
+        const previous = runP[runP.length - 1];
+        let next = null;
+        for (const offset of [0, .5, -.5, 1, -1, 1.5, -1.5]) {
+          if (offset && (up || (foot && Math.abs(offset) > r.w / 2))) continue;
+          const a = x + dy * offset, b = y - dx * offset;
+          if (blkAt(a, b, Math.atan2(dy, dx))) continue;
+          if (previous) {
+            const u = a - previous[0], v = b - previous[1], angle = Math.atan2(v, u);
+            const steps = Math.ceil(Math.hypot(u, v) / .4);
+            if (steps > 9 || u * dx + v * dy < .25) continue;
+            let clear = true;
+            for (let j = 1; j < steps; j++) {
+              if (blkAt(previous[0] + u * j / steps, previous[1] + v * j / steps, angle)) {
+                clear = false;
+                break;
+              }
+            }
+            if (!clear) continue;
+          }
+          next = [a, b];
+          break;
+        }
+        if (!next) {
+          flush();
+          if (!blkAt(x, y, Math.atan2(dy, dx))) next = [x, y];
+        }
+        if (next) runP.push(next);
+        carry = s + 2 - L; } } flush(); } return out; };
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), SC = new THREE.Vector3(), C = new THREE.Color();
   let near = [], walkers = [], fx = 1e9, fy = 1e9, on = false; const RC = low ? 70 : 230, RP = low ? 45 : 120;
   function gather(x, y) { const rs = new Set(), ls = new Set(); for (let i = Math.floor((x - RC) / GC); i <= Math.floor((x + RC) / GC); i++) for (let j = Math.floor((y - RC) / GC); j <= Math.floor((y + RC) / GC); j++) { const c = grid.get(i * 100003 + j); if (c) { c.roads.forEach((r) => rs.add(r)); c.lots.forEach((a) => ls.add(a)); } }
-    near = []; for (const r of rs) near.push(...roadCars(r)); for (const a of ls) near.push(...lotCars(a)); near = near.filter((c) => Math.hypot(c[0] - x, c[1] - y) < RC); walkers = []; for (const r of rs) for (const w of roadWalk(r)) { const q = w.p[w.p.length >> 1]; if (Math.hypot(q[0] - x, q[1] - y) < RP + w.L / 2) { if (!w.p.lo) widen(w.p, w.blk); walkers.push(w); } } }
+    near = []; for (const r of rs) near.push(...roadCars(r)); for (const a of ls) near.push(...lotCars(a)); near = near.filter((c) => Math.hypot(c[0] - x, c[1] - y) < RC); walkers = []; for (const r of rs) for (const w of roadWalk(r)) { const q = w.p[w.p.length >> 1]; if (Math.hypot(q[0] - x, q[1] - y) < RP + w.L / 2) { if (!w.p.lo) widen(w.p, w.blk);
+      // Stay in single file throughout a narrow run instead of making a
+      // companion disappear whenever the available width drops below 60 cm.
+      w.single = w.mate && w.p.hi.some((v, i) => v + w.p.lo[i] < .65);
+      walkers.push(w); } } }
   function drawCars(x, y) { for (const l of cars) for (const m of l) m.count = 0; for (const c of ctx.more ? near.concat(ctx.more().map((q) => mk(q[0], q[1], q[2], q[3]))) : near) { const d = Math.hypot(c[0] - x, c[1] - y), m = cars[c[3]][d < (low ? 0 : 42) ? 0 : 1]; if (m.count >= CAP || ctx.busTouch(c[0], c[1])) continue; Q.setFromAxisAngle(UP, c[2]); M4.compose(V.set(c[0], .1, -c[1]), Q, SC.set(1, 1, 1)); m.setMatrixAt(m.count, M4); C.setRGB(c[4][0], c[4][1], c[4][2], THREE.LinearSRGBColorSpace); m.setColorAt(m.count, C); m.count++; } for (const l of cars) for (const m of l) uploadInstances(m); }
   let k = 0;
   const spots = [], spotYaw = []; // where every walker stands this frame, and which way it goes (of two ways above each other that tells which)
@@ -117,7 +154,15 @@ export async function createStreetLife(ctx) { // world, Lit, lowq, roads, areas,
       if (!show) { if (on) { for (const m of [...cars.flat(), ...people]) m.count = 0; on = false; fx = 1e9; } return; } on = true;
       if (Math.hypot(x - fx, y - fy) > 12) { fx = x; fy = y; gather(x, y); drawCars(x, y); } else if (++k % 45 === 0) drawCars(x, y);
       for (const m of people) m.count = 0; spots.length = spotYaw.length = 0;
-      for (const w of walkers) { if (w.late > 1 - late * .85 || (ctx.out && w.busy > ctx.out())) continue; const u = ((w.s + w.sp * t) % (2 * w.L) + 2 * w.L) % (2 * w.L), back = u > w.L, s = (back ? 2 * w.L - u : u) / 2, i = Math.min(w.p.length - 2, Math.floor(s)), f = s - i, a = w.p[i], b = w.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, sg = back ? -1 : 1, Lo = -(w.p.lo[i] + (w.p.lo[i + 1] - w.p.lo[i]) * f), Hi = w.p.hi[i] + (w.p.hi[i + 1] - w.p.hi[i]) * f; if (w.mate && Hi - Lo < .6) continue; /* no room for two abreast */ let o = Lo + (Hi - Lo) * (.5 + (w.r - .5) * .9 + (Hi - Lo > .6 ? .05 * sg : 0)); if (Hi - Lo >= .6) { o = Math.min(o, Hi - .6); if (w.mate) o += .6; } const px = a[0] + dx * f + dy / l * o, py = a[1] + dy * f - dx / l * o; if (Math.hypot(px - x, py - y) > RP) continue;
+      for (const w of walkers) { if (w.late > 1 - late * .85 || (ctx.out && w.busy > ctx.out())) continue; const u = ((w.s + w.sp * t - (w.single ? 1.25 : 0)) % (2 * w.L) + 2 * w.L) % (2 * w.L), back = u > w.L, s = back ? 2 * w.L - u : u;
+        const dist = w.p.dist;
+        let i = 0, end = dist.length - 1;
+        while (end - i > 1) {
+          const mid = (i + end) >> 1;
+          if (dist[mid] <= s) i = mid;
+          else end = mid;
+        }
+        const f = (s - dist[i]) / (dist[i + 1] - dist[i] || 1), a = w.p[i], b = w.p[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, sg = back ? -1 : 1, Lo = -(w.p.lo[i] + (w.p.lo[i + 1] - w.p.lo[i]) * f), Hi = w.p.hi[i] + (w.p.hi[i + 1] - w.p.hi[i]) * f; let o = Lo + (Hi - Lo) * (.5 + (w.r - .5) * .9 + (Hi - Lo > .6 ? .05 * sg : 0)); if (Hi - Lo >= .6) { o = Math.min(o, Hi - .6); if (w.mate && !w.single) o += .6; } const px = a[0] + dx * f + dy / l * o, py = a[1] + dy * f - dx / l * o; if (Math.hypot(px - x, py - y) > RP) continue;
         const m = people[w.who]; if (m.count >= m.userData.cap) continue; const n = m.count++; spots.push(px, py); spotYaw.push(Math.atan2(b[1] - a[1], b[0] - a[0])); Q.setFromAxisAngle(UP, Math.atan2(dx * sg, -dy * sg)); M4.compose(V.set(px, .1, -py), Q, SC.set(w.sz, w.sz, w.sz)); m.setMatrixAt(n, M4); m.userData.ia.array[n] = fr((w.sp * t + w.s) / (1.52 * w.sz)); m.setColorAt(n, cloth(h(w.s, w.L), C)); }
     },
     // Crosswalk and terrace walkers are appended by life.tick after street.tick.
