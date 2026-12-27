@@ -259,7 +259,8 @@ export function createDrivers(c) { // { gx, gy, ea, eb, ed, ec, ew, elanes, clas
         Math.hypot(path[i - 4].x + path[i + 4].x - 2 * q.x, path[i - 4].y + path[i + 4].y - 2 * q.y) > .5);
       if ((!d.long && turn) || amiss(path, fx)) refine(path, fx, d.long);
     }
-    if (d.long && c.hinge) {
+    // Out of sight the rear section is fitted only while there is time left in the frame.
+    if (d.long && c.hinge && (budgetless || performance.now() < until || c.seen(path[fx].x, path[fx].y))) {
       fitTrailer(path, fx);
       // The solver changes arc length. Check the same axle spacing the
       // driver will use, retaining the approach across planning windows.
