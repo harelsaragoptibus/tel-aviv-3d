@@ -1,5 +1,6 @@
 // Well-known listed houses: their real colour and main features, drawn by eye from photographs on Wikimedia Commons
 // (no photograph is included). Everything else about them follows the municipal record. Keys are building numbers.
+import { roomCoordinates } from './domestic-glass.js?v=141';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -29,7 +30,9 @@ function tools(b) { const P = b.pts, n = P.length, G = [];
   return T; }
 const DARK = 0x2a2f33, GLASS = 0x3b4a54;
 
+import { neighbourHouses } from './neighbour-houses.js?v=141';
 export const LISTED = {
+  ...neighbourHouses,
   22374: { name: 'Pagoda House', paint: [233, 200, 134], style: 1, floors: 3, h: 11.4, noleaf: true, plain: [5, 6, 7, 8, 9, 10, 11], make(t, b) { const W = 0xf0dfb8, band = 0xe2c58c, P = t.P;
     for (const y of [3.75, 7.5]) { t.ribbon(4, 9, y - .28, .28, 0, 1.25, W); t.ribbon(4, 9, y, .8, 1.08, 1.25, band); t.ribbon(4, 9, y + .8, .08, 1.02, 1.32, W); t.ribbon(4, 9, y + .88, .3, .95, 1.4, 0x4d6237); } // two ribbon balconies round the corner, planted along the edge
     const rest = [...Array(t.n).keys()].filter((e) => e < 4 || e > 12); for (const y of [3.7, 7.45, 11.0]) t.course(rest.filter((e) => t.len(e) > .9), y, .55, .12, band);
@@ -41,12 +44,7 @@ export const LISTED = {
     { const a = P[5], f = t.F(4), g = t.F(5); t.trellis(a[0] - f.tx * 2.2 + g.tx * 2.1, a[1] - f.ty * 2.2 + g.ty * 2.1, f.yaw, 3.8, 3.8, 2.3, 8.5, wood); }
     t.box(7, 1.45, 4.3, .5, 2.5, 2.7, 1, wood); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) t.box(7, .56 + i * .6, 4.95 + j * .95, 1.0, .46, .82, .04, 0x8fa3ad); t.box(7, 1.45, 3.95, .5, 2.8, .35, 1.2, W); t.box(7, 1.45, 7.0, .5, 2.8, .12, 1.25, 0xb9b2a4); // the wooden bay window
     const c = [(P[10][0] + P[14][0]) / 2 + .6, (P[10][1] + P[14][1]) / 2 + .3]; t.post(c[0], c[1], 2.35, 0, 10.6, 0xeee4d2, 20); t.dome(c[0], c[1], 2.3, 10.6, 0xefe7d8, .62); for (const [w, h, r, k] of [[1.5, 2.9, 2.3, W], [1.1, 2.6, 2.36, 0x4a2c1c]]) t.add(new THREE.BoxGeometry(.14, h, w).rotateY(3.72), k, c[0] + Math.cos(3.72) * r, h / 2 + .3, c[1] + Math.sin(3.72) * r); t.add(new THREE.BoxGeometry(1.5, .3, 2.2).rotateY(3.72), 0xd8cfbe, c[0] + Math.cos(3.72) * 2.7, .15, c[1] + Math.sin(3.72) * 2.7); /* the door in the tower */ for (const [a, y, h] of [[3.5, 6.0, 1.5], [3.95, 6.6, 1.5], [3.72, 9.2, 1.1], [2.6, 9.2, 1.1], [5.2, 9.2, 1.1]]) t.add(new THREE.BoxGeometry(.12, h, .42).rotateY(a), DARK, c[0] + Math.cos(a) * 2.32, y + h / 2, c[1] + Math.sin(a) * 2.32); } },
-  17776: { name: "Beit Ha'ir (old City Hall)", paint: [236, 234, 227], style: 1, floors: 3, h: 12.3, noleaf: true, plain: [0, 1, 2, 3, 4, 5], make(t) { const W = 0xf1efe8, P = t.P;
-    t.ribbon(0, 6, 4.35, .4, 0, 2.2, W); t.ribbon(0, 6, 4.75, .85, 2.05, 2.2, 0xe9e7df); t.ribbon(0, 6, 5.6, .1, 1.98, 2.27, W); // the wide round balcony
-    for (let i = 1; i <= 5; i++) { const e0 = t.F(i - 1), e1 = t.F(i), x = e0.nx + e1.nx, y = e0.ny + e1.ny, l = Math.hypot(x, y); t.post(P[i][0] + x / l * 1.75, P[i][1] + y / l * 1.75, .2, 0, 4.4, W, 14); }
-    for (const e of [0, 1, 2, 3, 4, 5]) { const L = t.len(e); for (const u of [.27, .73]) { t.box(e, L * u, 6.0, .03, .82, 3.3, .06, W); t.box(e, L * u, 6.1, .06, .62, 3.1, .05, GLASS); } t.box(e, 0, 5.0, .12, .34, 6.4, .2, W); }
-    t.course([0, 1, 2, 3, 4, 5], 11.3, .4, .35, W); t.balus([0, 1, 2, 3, 4, 5], 12.3, -.2, W); t.box(3, t.len(3) / 2, 2.5, .05, 1.3, 2.3, .08, DARK);
-    for (const s of [-1, 1]) for (let k = 0; k < 13; k++) t.box(3, t.len(3) / 2 + s * (1.1 + k * .34), 0, .95 - k * .04, .36, 2.5 - k * .19, 1.3, 0xdcdad2); t.box(3, t.len(3) / 2, 0, .95, 2.3, 2.5, 1.35, 0xe6e4dc); t.box(3, t.len(3) / 2, 0, 1.64, 1.0, 2.1, .06, 0xf4f3ee); } }, // two flights to the door on the first floor
+  17776: { name: "Beit Ha'ir (old City Hall)", paint: [248, 247, 243], style: 1, floors: 3, h: 9.6, noleaf: true, plain: [0, 1, 2, 3, 4, 5], make(t) { const W = 0xf6f5f0; t.course([0, 6, 7, 8, 9, 10, 11, 12, 13, 14], 5.75, .22, .12, W); t.course([0, 6, 7, 8, 14], 9.2, .4, .4, W); t.balus([0, 6, 14], 9.6, -.15, W, .85); } }, // the round front, the balcony, the set-back floor: showplaces.js
   38592: { name: 'Palatin Hotel', paint: [204, 122, 116], style: 1, floors: 5, h: 16.0, noleaf: true, make(t) { const W = 0xf0e8de, P = t.P, cu = t.len(0) / Math.floor(t.len(0) / 3 + .35), d = 2.5 * cu; for (const e of [0, 7]) { const L = t.len(e), w = L / Math.floor(L / 3 + .35); for (let u = w; u < L - 1; u += w) if (e || Math.abs(u - d) > 2) t.round(e, u, 5.4, .42, GLASS, 0xe9d8cc); }
     t.course([0, 1, 5, 6, 7, 8], 15.7, .35, .4, W); t.course([0, 7, 8], 12.5, .16, .16, 0xb8665f); t.prism(inset(P, 2.1), 16, 18.3, 0x55635d); t.prism(inset(P, 1.6), 18.3, 18.55, 0xa9b5ae); // the set-back glazed roof storey
     t.box(0, d, 6.4, .5, 2.7, 4.9, 1, W); for (const s of [-.6, .6]) t.arch(0, d + s, 7.9, .95, 2.4, DARK, { z: 1.0 }); t.wall(0, new THREE.CylinderGeometry(.24, .24, .06, 14).rotateX(Math.PI / 2), d, 10.75, 1.02, DARK); t.box(0, d, 11.25, .5, 3.0, .2, 1.2, W); t.wall(0, new THREE.ConeGeometry(1.5, 1.3, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1, 1, .6), d, 5.8, .45, W); t.arch(0, d, 0, 1.7, 3.6, DARK, { pointed: true, ring: 0xb8665f }); } },
@@ -88,4 +86,27 @@ export const LISTED = {
   33758: { name: 'Jabotinsky 10', paint: [233, 224, 206] }, 9565: { name: 'Aharonson 10', paint: [176, 160, 134] },
 };
 function wallPost(t, e, u, y0, h, c) { t.wall(e, new THREE.CylinderGeometry(.17, .2, h, 12).translate(0, h / 2, 0), u, y0, .08, c); t.box(e, u, y0 + h, .08, .55, .22, .4, c); }
-export function buildListed(list, mat, world) { const out = []; for (const [i, L] of Object.entries(LISTED)) { const b = list[i]; if (!L.make || !b || !b.pts || b.onRoad) continue; const t = tools(b); try { L.make(t, b); } catch (e) { console.error('listed', L.name, e); continue; } if (!t.G.length) continue; const g = mergeGeometries(t.G); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; m.userData.kind = 'listed'; world.add(m); out.push(m); } return out; }
+export function buildListed(list, mat, world, glass=mat, low=false) {
+  const out = [];
+  for (const [i, L] of Object.entries(LISTED)) {
+    const b = list[i];
+    if (!L.make || !b || !b.pts || b.onRoad) continue;
+    const t = tools(b);
+    t.low=low;
+    L.make(t, b);
+    for (const isWindow of [false,true]) {
+      const parts = t.G.filter(g=>!!g.userData.window===isWindow);
+      if (!parts.length) continue;
+      if (isWindow) parts.forEach((g,j)=>roomCoordinates(g,+i,j));
+      const g = mergeGeometries(parts);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, isWindow ? glass : mat);
+      m.castShadow = !isWindow; m.receiveShadow = true; m.raycast = () => {};
+      m.userData.kind = 'listed';
+      if (isWindow) m.userData.mirrored = -1;
+      world.add(m);
+      out.push(m);
+    }
+  }
+  return out;
+}

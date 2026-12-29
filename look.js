@@ -2,11 +2,12 @@
 // Materials are detail layers: each pixel says how much lighter or darker (and which way the surface leans) than the
 // average of the real thing, so a building keeps its own colour and gains the grain of real plaster, concrete or stone.
 import * as THREE from 'three';
+import { SCANS, surfU, SURF_GLSL } from './surf.js?v=141';
 
 export const LAYER = { asphalt: 0, pavers: 1, slabs: 2, yard: 3, grass: 4, sand: 5, gravel: 6, plaster: 7, concrete: 8, stained: 9, tiles: 10, bark: 11, palm: 12, plane: 13, clean: 14 };
 const N = 15;
 const blank = (a, b, c) => { const t = new THREE.DataArrayTexture(new Uint8Array([a, b, c, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
-export const matU = { uMC: { value: blank(128, 128, 128) }, uMN: { value: blank(128, 128, 230) }, uMOn: { value: 0 } };
+export const matU = { uMC: { value: blank(128, 128, 128) }, uMN: { value: blank(128, 128, 230) }, uMOn: { value: 0 }, ...(SCANS ? surfU : {}) };
 
 export const MAT_GLSL = `
 uniform sampler2DArray uMC, uMN; uniform float uMOn;
@@ -19,7 +20,7 @@ void mSample(float layer, vec2 uv, bool free, out vec3 detail, out vec3 nr){
   if (free) { vec2 u2 = mat2(0.819, 0.574, -0.574, 0.819) * uv * 0.83 + 0.37; float k = smoothstep(0.35, 0.65, mV(uv * 0.55));
     c = mix(c, texture(uMC, vec3(u2, layer)), k); vec4 n2 = texture(uMN, vec3(u2, layer)); n2.xy = (mat2(0.819, -0.574, 0.574, 0.819) * (n2.xy - 0.5)) + 0.5; n = mix(n, n2, k); }
   detail = mix(vec3(1.0), mDetail(c), uMOn); nr = mix(vec3(0.0, 0.0, 0.88), vec3(n.xy * 2.0 - 1.0, n.z), uMOn);
-}`;
+}` + (SCANS ? SURF_GLSL : '');
 
 export async function loadMaterials(lowq, renderer) {
   const S = lowq ? 512 : 1024, bytes = S * S * 4, C = new Uint8Array(N * bytes), R = new Uint8Array(N * bytes);

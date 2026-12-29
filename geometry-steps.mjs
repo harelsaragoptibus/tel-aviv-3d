@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { normalArray } from './mesh-arrays.mjs?v=1';
+import { normalArray } from './mesh-arrays.mjs?v=141';
 
 export function* flatNormals(g, upward = false) {
   const out = yield* normalArray(g.attributes.position.array, upward);

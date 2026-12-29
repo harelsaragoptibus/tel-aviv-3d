@@ -1,6 +1,6 @@
-import { planTile } from './tile-plan.mjs?v=2';
-import { evenLamps } from './night.js?v=6';
-import { buildTile, fitCrowns } from './geometry.mjs?v=2';
+import { planTile } from './tile-plan.mjs?v=141';
+import { evenLamps } from './night.js?v=141';
+import { buildTile, fitCrowns } from './geometry.mjs?v=141';
 
 // Each lane has at most one outstanding tile. Keep the small input available
 // for recovery if a worker fails to start, stalls or cannot clone a record.
@@ -15,7 +15,7 @@ export function geometryPool(three, mobile, yieldBatch) {
       worker = null;
     }
     try {
-      worker = new Worker(new URL('./geometry-worker.js?v=5', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./geometry-worker.js?v=141', import.meta.url), { type: 'module' });
     } catch (error) {
       console.warn('Geometry worker unavailable', error);
     }
@@ -49,7 +49,7 @@ export function geometryPool(three, mobile, yieldBatch) {
       // must never force synchronous geometry into an arbitrary frame.
       if (runtime) throw Error('Runtime geometry unavailable');
       if (task === 'warm') return;
-      if (task === 'plan') return planTile(input);
+      if (task === 'plan') return planTile(input,three);
       if (task === 'lamps') return { gain: evenLamps(input) };
       return task === 'buildings' ? buildTile(input, three) : fitCrowns(input, yieldBatch);
     }

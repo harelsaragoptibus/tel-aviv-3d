@@ -1,10 +1,13 @@
 // Civic and cultural buildings whose shape is not an extrusion: folded concrete, domes, shells, vaults, spires, arcades.
 // Outlines are traced on the municipal aerial of 2022 (tile centre x, y, width; pixels of a 640 px tile), heights come
 // from the municipal record. The straight walls of the same buildings are records in tw.json.
+import { amirWing } from './arts-museum.mjs?v=141';
 import * as THREE from 'three';
-import { Kit, offsetRing } from './towers.js?v=3';
-import { south } from './south.js?v=2';
-import { centre } from './centre.js?v=2';
+import { civicGrade, addCivic } from './civic-grade.mjs?v=141';
+import { Kit, offsetRing } from './towers.js?v=141';
+import { south } from './south.js?v=141';
+import { centre } from './centre.js?v=141';
+import { places } from './showplaces.js?v=141';
 
 const tr = (cx, cy, w) => (p) => p.map(([a, b]) => [cx + (a - 320) * w / 640, cy - (b - 320) * w / 640]);
 const lerp = (a, b, k) => a + (b - a) * k, R2 = Math.PI * 2;
@@ -14,7 +17,8 @@ const hs = (n) => { const s = Math.sin(n * 127.1 + 3.3) * 43758.5453; return s -
 function vault(K, a, b, w, y, rise, c, o = {}) { // a barrel roof along the line a-b, w wide; ribs every o.rib metres in a second tone
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, n = 10, m = Math.max(1, Math.round(L / (o.rib || 6))), k = K.col(c), k2 = K.col(o.c2 || c), P = (s, i) => { const t = i / n * Math.PI, u = -Math.cos(t) * w / 2, v = Math.sin(t) * rise; return [a[0] + ux * s - uy * u, a[1] + uy * s + ux * u, y + v]; };
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) K.quad(P(L * j / m, i + 1), P(L * j / m, i), P(L * (j + 1) / m, i), P(L * (j + 1) / m, i + 1), j % 2 ? k2 : k);
-  if (o.ends !== false) for (const s of [0, L]) for (let i = 1; i < n; i++) K.tri([a[0] + ux * s, a[1] + uy * s, y], P(s, i - (s ? 0 : 0)), P(s, i + (i < n ? 0 : 0) - 1), K.col(o.end || c)); }
+  if (o.ends !== false) for (const s of [0, L]) for (let i = 1; i <= n; i++)
+    K.tri([a[0] + ux * s, a[1] + uy * s, y], P(s, s ? i : i - 1), P(s, s ? i - 1 : i), K.col(o.end || c)); }
 function shell(K, ring, y0, wall, rise, c, c2, steps = 8) { // a smooth dome over any outline
   const k = K.col(c), n = ring.length; let cx = 0, cy = 0; for (const q of ring) { cx += q[0] / n; cy += q[1] / n; } if (wall) K.prism(ring, y0, y0 + wall, c2 || c, { lid: false });
   const at = (q, j) => { const t = j / steps * Math.PI / 2; return [cx + (q[0] - cx) * Math.cos(t), cy + (q[1] - cy) * Math.cos(t), y0 + wall + Math.sin(t) * rise]; };
@@ -32,20 +36,20 @@ function windows(K, ring, z, w, h, gap, c, arch = true, minL = 3) { for (const [
 
 // ---- the buildings
 const B = {
-  // the Amir building of the art museum: a twisting skin of cast concrete panels, long dark slits, a flat roof with a rhombus skylight
-  amir(K) { const P = ccw([[-734, -1092], [-717.7, -1083.8], [-687.6, -1155.8], [-748.5, -1171.4], [-756, -1148]]), H = 26, rows = 5, C = ['#d9d6cd', '#cfccc3', '#e2dfd7', '#c6c3ba', '#d4d1c8'], slit = K.col('#39434a');
-    edges(P).forEach(([a, b], e) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, m = Math.max(1, Math.round(L / 6.5)); const V = (i, j) => { const s = (i + (j % 2 && i > 0 && i < m ? .42 * Math.sin(e + j) : 0)) / m, d = i === 0 || i === m || j === 0 || j === rows ? 0 : 1.5 * Math.sin(i * 1.7 + j * 2.3 + e * 1.1); return [lerp(a[0], b[0], s) + nx * d, lerp(a[1], b[1], s) + ny * d, H * j / rows]; };
-      for (let j = 0; j < rows; j++) for (let i = 0; i < m; i++) { const q = [V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)], c1 = K.col(C[Math.floor(hs(i * 7 + j * 13 + e * 31) * 5)]), c2 = K.col(C[Math.floor(hs(i * 5 + j * 17 + e * 11) * 5)]); if ((i + j) % 2) { K.tri(q[0], q[1], q[2], c1); K.tri(q[0], q[2], q[3], c2); } else { K.tri(q[0], q[1], q[3], c1); K.tri(q[1], q[2], q[3], c2); }
-        if (hs(i * 3 + j * 29 + e * 7) > .62 && j < rows) { const o = .12, mid = (u, v) => [0, 1, 2].map((k) => lerp(lerp(q[0][k], q[1][k], u), lerp(q[3][k], q[2][k], u), v) + (k === 0 ? nx * (o + .45) : k === 1 ? ny * (o + .45) : 0)), y = .3 + .3 * hs(i + j * 3); K.quad(mid(.04, y), mid(.96, y + .22), mid(.96, y + .34), mid(.04, y + .12), slit); } } });
-    K.prism(P, H - 1, H - .95, '#bfb39c'); const T = tr(-690, -1195, 130), S = T([[208, 0], [138, 72], [153, 150], [216, 66]]); K.prism(S, H - .95, H - .2, '#c9c5bb', { top: '#54707e' }); },
+  amir: amirWing,
   bronfman(K) { const T = tr(-1325, -1600, 190), F = ccw(T([[440, 94], [465, 81], [525, 81], [555, 98], [582, 266], [565, 276], [470, 256], [390, 226], [387, 211]])); const y = F.map((q) => 19.2 - 3.2 * Math.max(0, Math.min(1, (q[1] + 1600 + 20) / 90))); K.prism(F, 13, y, '#dedace', { top: '#5f6366' });
     const c = [-1297, -1572], R = offsetRing(ccw([[3.3, 48], [47.8, 37.6], [58.8, -18.8], [40.4, -38.7], [-16, -24.8], [-8.6, 4.9]].map((q) => [c[0] + q[0], c[1] + q[1]])), -3.4); K.prism(R, 12.4, 13.7, '#f1efe8', { top: '#a9a9a5', under: true }); // one flat grey roof with a white edge
     K.prism(ccw(T([[392, 205], [470, 225], [562, 246], [556, 280], [543, 342], [362, 300]])), 13.75, 15.1, '#efede6'); }, // the white canopy runs in under the hall, so that no two walls or roofs share a plane
   habima(K) { const T = tr(-1325, -1600, 190), n = 9; for (let i = 0; i <= n; i++) { const t = (200 + 142 * i / n) * Math.PI / 180, x = -1374 + Math.cos(t) * 23.5, y = -1649 + Math.sin(t) * 26; K.cyl(x, y, 0, 13.1, .45, .45, '#f4f3ee', 10); }
     const arc = []; for (let i = 0; i <= 16; i++) { const t = (196 + 150 * i / 16) * Math.PI / 180; arc.push([-1374 + Math.cos(t) * 24.4, -1649 + Math.sin(t) * 27]); } arc.push([-1352, -1642], [-1392, -1634]); K.prism(ccw(arc), 12.9, 14.5, '#f3f2ed', { under: true }); /* half a metre below the flat roof of the hall (15 m), which runs in over it */ void T; },
   opera(K) { const T = tr(-780, -1230, 170), a = T([[186, 62]])[0], b = T([[170, 168]])[0]; { const q = T([[322, 130]])[0], R = circle(q[0], q[1], 6.4, 36); K.prism(R, 3, R.map((p) => 12.5 + 7 * Math.pow(Math.max(0, ((p[0] - q[0]) * .55 - (p[1] - q[1]) * .83) / 6.4 * .5 + .5), .7)), '#efede6'); } // the white drum with its slanting cut beside the entrance
-    K.prism(ccw(T([[146, 50], [226, 76], [208, 176], [130, 156]])), 13, 17, '#d5c4a3'); vault(K, a, b, 21, 17, 9.5, '#e6e0d2', { rib: 5, c2: '#ddd6c6', end: '#d9d1c0' }); for (const [p, q, o] of [[[146, 50], [226, 76], .3], [[208, 176], [130, 156], .3]]) { const P = T([p])[0], Q = T([q])[0], W = Math.hypot(P[0] - Q[0], P[1] - Q[1]); for (const e of [-1, 1]) arched(K, P, Q, W / 2, 13.2, 11, 10.3, '#51575a', o * e); }
-    K.prism(ccw(T([[80, 282], [130, 280], [190, 300], [200, 330], [180, 380], [150, 440], [70, 400]])), 13, 19.5, '#d9caab', { top: '#8f9a98' }); K.prism(circle(...T([[215, 385]])[0], 25, 40, 18.5, .6), 21, 22, '#cdd2d0', { top: '#93a09f' }); },
+    // Align the end windows and supporting walls with the actual vault caps.
+    const L = Math.hypot(b[0]-a[0], b[1]-a[1]), w = 21;
+    const side = (p,s) => [p[0] - (b[1]-a[1])*s/L, p[1] + (b[0]-a[0])*s/L];
+    const roof = [side(a,-w/2),side(b,-w/2),side(b,w/2),side(a,w/2)];
+    K.prism(roof, 13, 17, '#d9d0be'); vault(K, a, b, w, 17, 9.5, '#e6e0d2', { rib: 5, c2: '#ddd6c6', end: '#d9d1c0' });
+    for (const [p,q] of [[roof[3],roof[0]], [roof[1],roof[2]]]) arched(K,p,q,w/2,13.2,11,10.3,'#51575a',.06);
+    K.prism(ccw(T([[80, 282], [130, 280], [190, 300], [200, 330], [180, 380], [150, 440], [70, 400]])), 13, 19.5, '#dbd3c2', { top: '#8f9a98' }); K.prism(circle(...T([[215, 385]])[0], 25, 40, 18.5, .6), 21, 22, '#cdd2d0', { top: '#93a09f' }); },
   cbs(K) { const T = tr(-1290, -3480, 330), g = '#b7bbbb', h = '#a9aeaf'; vault(K, T([[52, 244]])[0], T([[350, 340]])[0], 21, 24, 4.2, g, { rib: 5, c2: h, end: '#6d777b' }); for (const [x, y] of [[212, 278], [278, 298]]) { const q = T([[x, y]])[0]; K.box(q[0], q[1], 24, 13, 26, 6.4, -17, '#c2c4c1', { top: '#9aa1a3' }); }
     const c = T([[395, 385]])[0]; for (const [a2, b2] of [[[348, 338], [440, 445]], [[395, 330], [470, 350]]]) vault(K, T([a2])[0], T([b2])[0], 24, 24, 6, g, { rib: 5, c2: h, end: '#6d777b' }); K.cyl(c[0] + 42, c[1] + 26, 0, 27, 6.5, 6.5, '#cbc4b4', 20);
     const s0 = T([[395, 480]])[0], s1 = T([[365, 640]])[0]; vault(K, s0, s1, 23, 17, 3.2, '#b7b2b4', { rib: 5, c2: '#aaa6a9', end: '#6d777b' }); },
@@ -103,6 +107,7 @@ const B = {
     box(-14.4, 14.4, -5, 5, 0, 4.7, w, { top: '#b9ad97' }); box(-14.7, 14.7, -5.3, 5.3, 4.3, 4.6, t, { under: true }); box(-14.4, 14.4, -5, -4.7, 4.6, 5.3, t); box(-14.4, 14.4, 4.7, 5, 4.6, 5.3, t); box(-5.4, 5.4, -4.6, 4.6, 4.6, 8.7, w, { top: '#b9ad97' }); box(-5.7, 5.7, -4.9, 4.9, 8.5, 9, t, { under: true, top: '#b3a78f' });
     for (const e of [-1, 1]) { const A = e < 0 ? P(-14.4, -5) : P(14.4, 5), Z = e < 0 ? P(14.4, -5) : P(-14.4, 5); for (let i = 0; i < 9; i++) { const s = 2 + i * 3.1; arched(K, A, Z, s, 0, 2, 3.5, t, .05); arched(K, A, Z, s, 0, 1.6, 3.25, '#3f4a40', .1); } const A2 = e < 0 ? P(-5.4, -4.6) : P(5.4, 4.6), Z2 = e < 0 ? P(5.4, -4.6) : P(-5.4, 4.6); for (const s of [2.2, 5.4, 8.6]) { wallAt(K, A2, Z2, s, 5.7, 1.35, 2.1, t, .05); wallAt(K, A2, Z2, s, 5.85, 1.05, 1.8, '#6b7259', .09); } }
     box(-14.4, 14.4, -9, -5, 3.75, 3.95, '#5d5148', { under: true }); box(-14.4, 14.4, -9.1, -9, 3.45, 4.0, '#4a413a'); for (let s = -13.8; s <= 14; s += 3.45) { const p = P(s, -8.6); K.cyl(p[0], p[1], 0, 3.75, .09, .09, '#4a413a', 6); }
+    K.onHost?.(0); // the parked coach is on separate rails, away from the station
     const g = [-2984.1, -3160.1], b = 22 * Math.PI / 180, W = (s, z) => [g[0] + Math.cos(b) * s, g[1] + Math.sin(b) * s, z]; K.bar(W(-6.8, 1), W(6.8, 1), 2.7, 2.5, '#7a4a35'); K.bar(W(-6.8, .75), W(6.8, .75), 2.5, .25, '#2f2d2b'); K.bar(W(-6.6, 1.9), W(6.6, 1.9), 2.76, .8, '#4a5258'); vault(K, W(-7, 0).slice(0, 2), W(7, 0).slice(0, 2), 2.9, 3.5, .55, '#8d8a82', { rib: 20 }); for (const s of [-5.4, -4, 4, 5.4]) K.box(...W(s, 0).slice(0, 2), .2, .8, 2.2, .65, 22, '#33302e'); },
   // the grandstand of the athletics stadium at Hadar Yosef: rows of seats falling to the track, the press box over the middle, floodlights
   hadaryosef(K) { const c = [2661.4, 1938.1], q = [[0, 54], [32, 63], [-2, -70], [-29, -48]].map((p) => [c[0] + p[0], c[1] + p[1]]), n = 14, L = (t) => [[0, 1].map((k) => lerp(q[0][k], q[1][k], t)), [0, 1].map((k) => lerp(q[3][k], q[2][k], t))], H = (i) => 8.6 - i * .53;
@@ -120,21 +125,34 @@ const B = {
 };
 
 export function applyCivic(list, lmLog, lmExtras) { // the stand-ins these buildings replace
+  // Tel Aviv Towers has a furnished garden on all three podiums (south.js).
+  for (const i of [10358,8035,6918]) if (list[i]) list[i].roofed = true;
   for (let k = lmExtras.length - 1; k >= 0; k--) { const e = lmExtras[k]; if ((e.kind === 'minaret' || e.kind === 'dome') && Math.hypot(e.x + 2844, e.y + 2358) < 40) lmExtras.splice(k, 1); }
 }
 export async function createCivic(ctx) { // ctx: world, Lit, grain, lowq, open(x, y): a column may stand there
   const mat = ctx.grain(new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide, flatShading: true })), made = {}, signs = [], glass = new Kit(), lit = [], H = { tr, vault, circle, gable, wallAt, arched, edges, ccw, windows, offsetRing, lerp, hs };
-  for (const [k, f] of Object.entries({ ...B, ...south(H), ...centre(H) })) {
+  const grades = civicGrade(ctx.list);
+  for (const [k, f] of Object.entries({ ...B, ...south(H), ...centre(H), ...places(H) })) {
+    if (ctx.skip?.has(k)) continue; // drawn by a module of its own
     await ctx.yieldBatch();
-    const K = new Kit(); K.free = ctx.open || (() => true); K.sign = (...a) => signs.push(a); K.glass = glass; try { f(K); } catch (e) { console.warn('civic', k, e.message); continue; } if (!K.P.length) continue; const m = new THREE.Mesh(K.geometry(), mat); m.castShadow = m.receiveShadow = true; m.userData.civic = k; world_add(ctx.world, m); made[k] = K.P.length / 9; }
-  if (glass.P.length) { const gm = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide, emissive: 0xffd6a0, emissiveIntensity: 0 }), m = new THREE.Mesh(glass.geometry(), gm); m.receiveShadow = true; m.userData.civic = 'glass'; world_add(ctx.world, m); lit.push([gm, .13]); }
-  if (signs.length && ctx.canvasTex && !ctx.lowq) lit.push([lettering(ctx, signs), .45]);
+    const plaza = k === 'museum' || k === 'amir' || k === 'operahouse';
+    const K = new Kit(); K.free = ctx.open || (() => true);
+    K.sign = (...a) => { if (!ctx.lowq || plaza) signs.push(a); };
+    K.glass = glass;
+    const grade = grades.track(k, K, signs);
+    if (ctx.plant && (!ctx.lowq || k === 'operahouse' || k === 'ganhair' || k === 'dellal')) K.plant = k === 'danplaza' ?
+      (...q) => ctx.plant(...q, grade.height()) : ctx.plant;
+    try { f(K); } catch (e) { console.warn('civic', k, e.message); continue; } if (!K.P.length) continue; const m = new THREE.Mesh(K.geometry(), mat); m.castShadow = m.receiveShadow = true; m.userData.civic = k;
+    addCivic(ctx.world, m, grade.end());
+    made[k] = K.P.length / 9;
+  }
+  if (glass.P.length) { const gm = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide, emissive: 0xffd6a0, emissiveIntensity: 0 }), m = new THREE.Mesh(glass.geometry(), gm); m.receiveShadow = true; m.userData.civic = 'glass'; addCivic(ctx.world, m, grades.glass); lit.push([gm, .13]); }
+  if (signs.length && ctx.canvasTex) lit.push([lettering(ctx, signs, grades.lettering), .45]);
   return { made, night(v) { for (const [m, k] of lit) m.emissiveIntensity = v * k; } };
 }
-function lettering(ctx, S) { // plain lettering on walls: one texture, one mesh; read from outside
-  const W = 1024, RH = 64, n = S.length, HH = 1 << Math.ceil(Math.log2(n * RH)), w = [], tex = ctx.canvasTex(W, HH, (x) => { x.textBaseline = 'middle'; x.font = '700 46px Arial, sans-serif'; x.fillStyle = '#fff'; S.forEach(([t], i) => { w[i] = Math.min(1000, x.measureText(t).width + 8); x.textAlign = 'left'; x.direction = 'ltr'; x.fillText(t, 4, i * RH + RH / 2 + 2, 1000); }); });
+function lettering(ctx, S, signSpans) { // plain lettering on walls: one texture, one mesh; read from outside
+  const W = 1024, RH = 64, n = S.length, HH = 1 << Math.ceil(Math.log2(n * RH)), w = [], scale = ctx.lowq ? .5 : 1, tex = ctx.canvasTex(W * scale, HH * scale, (x) => { if (scale !== 1) x.scale(scale, scale); x.textBaseline = 'middle'; x.font = '700 46px Arial, sans-serif'; x.fillStyle = '#fff'; S.forEach(([t], i) => { w[i] = Math.min(1000, x.measureText(t).width + 8); x.textAlign = 'left'; x.direction = 'ltr'; x.fillText(t, 4, i * RH + RH / 2 + 2, 1000); }); });
   const P = [], U = [], C = [], k = new THREE.Color(); S.forEach(([, px, py, z, h, az, col], i) => { const a = az * Math.PI / 180, tx = -Math.cos(a), ty = Math.sin(a), l = h * w[i] / 46 * .8 / 2, q = (u, y) => [px + tx * u, y, -(py + ty * u)], A = q(-l, z), B = q(l, z), D = q(l, z + h * 1.1), E = q(-l, z + h * 1.1), v1 = 1 - i * RH / HH, v0 = v1 - RH / HH, x1 = w[i] / W; P.push(...A, ...B, ...D, ...A, ...D, ...E); U.push(0, v0, x1, v0, x1, v1, 0, v0, x1, v1, 0, v1); k.set(col); for (let j = 0; j < 6; j++) C.push(k.r, k.g, k.b); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const nn = new Float32Array(P.length); S.forEach(([, , , , , az], i) => { for (let j = 0; j < 6; j++) { nn[i * 18 + j * 3] = Math.sin(az * Math.PI / 180); nn[i * 18 + j * 3 + 2] = -Math.cos(az * Math.PI / 180); } }); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
-  const sm = new ctx.Lit({ map: tex, emissiveMap: tex, emissive: 0xffb9a0, emissiveIntensity: 0, vertexColors: true, transparent: true, alphaTest: .25, side: THREE.FrontSide }), m = new THREE.Mesh(g, sm); m.userData.civic = 'lettering'; world_add(ctx.world, m); return sm;
+  const sm = new ctx.Lit({ map: tex, emissiveMap: tex, emissive: 0xffb9a0, emissiveIntensity: 0, vertexColors: true, transparent: true, alphaTest: .25, side: THREE.FrontSide }), m = new THREE.Mesh(g, sm); m.userData.civic = 'lettering'; addCivic(ctx.world, m, signSpans); return sm;
 }
-const world_add = (w, m) => { m.raycast = () => {}; w.add(m); };

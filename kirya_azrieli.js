@@ -2,14 +2,14 @@
 // HaShalom station, the station concourse standing over the tracks, the tube footbridge over Begin Road, the Kirya tower's
 // two faces and the ringed shaft of the Marganit tower. Outlines from the municipal layer, OpenStreetMap parts and the aerial of 2022.
 import * as THREE from 'three';
-import { Bag, COL, rnd, hedge, shrub, bench, picnic } from './kirya_kit.js?v=12';
-import { AZRIELI as D } from './kirya_data.js?v=8';
+import { Bag, COL, rnd, hedge, shrub, bench, picnic } from './kirya_kit.js?v=141';
+import { AZRIELI as D } from './kirya_data.js?v=141';
 
 export function shapeAzrieli({ B, VAR, roofC, log }) {
   const L = B.list, S = (pts, y0, y1, tint, variant = VAR.SOLID, wrap = true) => ({ pts, y0, y1, variant, tint, wrap });
   { const b = L[D.mall]; if (b && b.pts) { b.vols = [S(b.pts, 0, D.h, [212, 212, 207])]; b.h = D.h; b.lm = 'Azrieli Mall'; roofC.set([186, 178, 164, 0], b.i * 4); log.push({ name: b.lm, h: 18, x: Math.round(b.cx), y: Math.round(b.cy), vols: 1 }); } }
   { const b = L[D.kirya]; if (b && b.vols) { b.lm = 'Kirya Tower'; for (const v of b.vols) { const glass = v.pts.length > 18 && v.y1 > 150 && v.y0 < 1; v.variant = glass || v.y1 < 20 && v.y0 > 5 ? VAR.GLASS : VAR.CONCRETE; v.tint = v.variant === VAR.GLASS ? [62, 92, 116] : [221, 206, 180]; v.wrap = true; } roofC.set([190, 178, 158, 0], b.i * 4); } }
-  for (const i of D.alon) { const b = L[i]; if (b && b.vols) { b.lm = 'Alon Towers'; for (const v of b.vols) { v.variant = VAR.GLASS; v.tint = v.y0 > 150 ? [70, 130, 180] : [118, 172, 200]; v.wrap = true; } } }
+  for (const i of D.alon) { const b = L[i]; if (b && b.vols) { b.lm = 'Alon Towers'; for (const v of b.vols) { v.variant = VAR.GLASS; v.tint = v.y0 > 150 ? [98, 132, 156] : [128, 158, 174]; v.wrap = true; } } }
   { const b = L[D.sarona.id]; if (b && b.pts) { b.vols = []; b.lm = 'Azrieli Sarona'; } const c = L[D.sarona.base]; if (c && c.pts) { c.vols = [S(c.pts, 0, D.sarona.z0, [200, 205, 207])]; c.h = D.sarona.z0; roofC.set([176, 160, 136, 0], c.i * 4); } }
   { const b = L[D.marganit.id]; if (b && b.vols) { b.lm = 'Marganit Tower'; for (const v of b.vols) if (v.y1 > 70) { v.variant = VAR.SOLID; v.tint = v.y0 > 79 && v.y1 > 115 && v.y1 < 126 ? [92, 70, 52] : [228, 220, 200]; } else { v.variant = VAR.CONCRETE; v.tint = [196, 184, 162]; } } const c = L[D.marganit.copy]; if (c) c.vols = []; }
 }

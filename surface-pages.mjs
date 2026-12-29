@@ -1,5 +1,6 @@
-import { landArrays, landSteps } from './land-arrays.mjs?v=1';
-import { preparePartSteps, updateLayer } from './road-layer.mjs?v=4';
+import {gradeRoot} from './hill.js?v=141';
+import { landArrays, landSteps } from './land-arrays.mjs?v=141';
+import { preparePartSteps, updateLayer } from './road-layer.mjs?v=141';
 import * as THREE from 'three';
 
 // Hold only the clipped survey coordinates and connectivity. Each triangle
@@ -92,9 +93,10 @@ export function triangulateLand(polygon) {
 // A single mesh per material keeps close-up draw calls independent of
 // tile count. The parent retains photo-mode visibility across rebuilds.
 export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels) {
-  const dirty = new Set(), roads = [];
+  const dirty = new Set(), roads = [], materials = new Set();
   let scratch = new Uint32Array();
-  function register(template, y, cells, expand, remote) {
+  function register(template, y, cells, expand, remote, roadScale) {
+    materials.add(template.material);
     const root = new THREE.Object3D(), active = new Map();
     root.userData.noPhoto = template.userData.noPhoto;
     root.renderOrder = y == null ? 0 : -1000 + Math.round(y * 1000);
@@ -115,6 +117,7 @@ export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels)
       if (!active.size) {
         if (!old) return;
         roadMeshes.delete(old);
+        gradeRoot(old,false);
         old.traverse(o => o.geometry.dispose());
         root.clear();
         old.clear();
@@ -146,7 +149,7 @@ export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels)
       }, () => {
         cell.active = false;
         if (active.delete(cell)) dirty.add(refresh);
-      }, remote && { ...remote(cell), finish:finishPart });
+      }, remote && { ...remote(cell), finish:finishPart },roadScale);
     }
   }
   async function street(m, source, y, tick) {
@@ -170,12 +173,12 @@ export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels)
       yield;
       return { pos:position.array, idx:g.index.array, rid:rid?.array, ka:ka?.array,
         n:position.count, runs:ranges };
-    });
+    }, null, 1);
   }
 
   // Retain only the existing survey rings offscreen. The original outline,
   // holes and inside test are evaluated on first entry and after eviction.
-  function land(m, polygons, y) {
+  function land(m, polygons, y, scale=0) {
     const cells = new Map();
     for (const [order, polygon] of polygons.entries()) {
       const ring = polygon.r[0];
@@ -193,7 +196,7 @@ export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels)
     }
     register(m, y, cells, cell => landArrays(cell.rows, THREE), cell => ({
       task:'land', input:() => cell.rows
-    }));
+    }),scale);
   }
   async function warm(tick) {
     for (const layer of dirty) {
@@ -212,5 +215,5 @@ export function surfacePages(stream, world, roadMeshes, flatLayer, drop, levels)
       if (geometry) visit({ geometry, userData:{ kind } });
     }
   }
-  return { street, land, warm, flush, visitUnloaded };
+  return { street, land, warm, flush, visitUnloaded, materials };
 }

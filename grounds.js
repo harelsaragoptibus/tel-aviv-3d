@@ -1,7 +1,16 @@
+import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=141';
+import { bladeMaterial, wildBlades } from './grass-blades.mjs?v=141';
+import { level } from './level.js?v=141';
+import { readingFences } from './coastal-bridges.mjs?v=141';
+import { mappedGroundRows, barrierLayers, barrierGrade, uncovered } from './mapped-barriers.mjs?v=141';
+import {fieldFences} from './eshkol-plan.mjs?v=141';
+import {sectorise} from './ground-sectors.mjs?v=141';
+import {replacesTent} from './luna.js?v=141';
 // Open ground and special sites: sports courts with their lines, nets and cages, athletics tracks, cemeteries, petrol stations,
 // bus depots, container yards, switchyards, pylons and lines, masts, water towers, roundabouts, medians, shade sails, garden pools.
 // Data: grounds.json (made by scripts/grounds/pack.py from OpenStreetMap, the city register and the aerial of 2022) and groundtrees.bin.
 // Far away: one flat mesh whose shader paints the lines and the rows of graves. Near the viewer: instanced kits, built site by site when first needed.
+import { thin } from './roof-skin.js?v=141';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -10,6 +19,7 @@ const pairs = (r) => { const p = []; for (let i = 0; i + 1 < r.length; i += 2) p
 const inR = (r, x, y) => { let c = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
 const box = (r) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return [x0, y0, x1, y1]; };
 const rectOf = (x, y, hl, hw, a) => { const c = Math.cos(a * RAD), s = Math.sin(a * RAD), o = []; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) o.push(x + c * u * hl - s * v * hw, y + s * u * hl + c * v * hw); return o; };
+import {station as rabinYard,publicShade} from './rabin-plan.mjs?v=141';
 class Zones { // outlines in 64 m cells, for point questions
   constructor() { this.g = new Map(); } add(r, tag) { const b = box(r), P = { r, b, tag }; for (let i = Math.floor(b[0] / 64); i <= Math.floor(b[2] / 64); i++) for (let j = Math.floor(b[1] / 64); j <= Math.floor(b[3] / 64); j++) { const k = i * 100003 + j, a = this.g.get(k); if (a) a.push(P); else this.g.set(k, [P]); } }
   at(x, y) { for (const P of this.g.get(Math.floor(x / 64) * 100003 + Math.floor(y / 64)) || []) if (x >= P.b[0] && x <= P.b[2] && y >= P.b[1] && y <= P.b[3] && inR(P.r, x, y)) return P; return null; } }
@@ -66,7 +76,11 @@ const KITS = { // shape, how far it is drawn (m), most at once, casts a shadow
   light18: [() => { const m = new Mk().c(0, 0, 0, 0.24, 0.12, 18, 0x9aa0a3, 8).b(0, 17.6, 0, 0.12, 0.1, 3, 0x6f7579).b(0, 18.4, 0, 0.12, 0.1, 3, 0x6f7579); for (const y of [17.5, 18.3]) for (let k = -2; k <= 2; k++) m.b(0.18, y, k * 0.62, 0.3, 0.42, 0.46, 0x5b6064); return m.geo(); }, 1100, 80, 1],
   post: [() => new Mk().c(0, 0, 0, 0.5, 0.5, 1, 0xffffff, 8).geo(), 420, 420, 1], // scaled: thickness, height
   roofT: [() => { const m = new Mk(), n = 4, e = (u, v) => [u - 0.5, 0.75 + 0.25 * (1 - Math.abs(v * 2 - 1)) - 0.1 * Math.sin(u * n * Math.PI) ** 2, v - 0.5]; for (let i = 0; i < n * 4; i++) for (let j = 0; j < 4; j++) { const a = i / n / 4, b = (i + 1) / n / 4, c = j / 4, d = (j + 1) / 4; m.quad(e(a, c), e(a, d), e(b, d), e(b, c), i % 4 === 0 ? 0xf2f2f0 : 0xffffff); } return m.geo(); }, 1500, 60, 1], // a fabric roof over a court, 1 x 1 x 1
-  sail: [() => { const m = new Mk(), n = 6, y = (u, v) => 0.12 + 0.88 * Math.max(0, 1 - Math.max(Math.abs(u), Math.abs(v))) ** 1.25, k = (u, v) => 1 - 0.09 * (1 - Math.min(1, Math.abs(Math.abs(u) - Math.abs(v)) * 1.6)) * 0 - 0.1 * (Math.max(Math.abs(u), Math.abs(v)) > 0.99 ? 1 - Math.min(Math.abs(u), Math.abs(v)) ** 2 : 0), e = (i, j) => { const u = i / n * 2 - 1, v = j / n * 2 - 1, q = k(u, v); return [u * q / 2, y(u, v), v * q / 2]; }; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) m.quad(e(i, j), e(i, j + 1), e(i + 1, j + 1), e(i + 1, j), 0xffffff); return m.geo(); }, 900, 70, 1],
+  sail: [() => {
+    const m=new Mk();
+    shadeSheet(m.quad.bind(m),(u,v,z)=>[u*.5,z,-v*.5],3.65,.95,4,0xffffff,0xbfc0be);
+    return m.geo();
+  }, 900, 70, 1],
   solar: [() => { const m = new Mk(); for (let i = 0; i < 12; i++) m.b(i / 12 - 0.458, 0.9, 0, 0.074, 0.02, 0.98, 0x1d2a3d); for (const v of [-0.33, 0, 0.33]) m.b(0, 0.86, v, 1, 0.03, 0.012, 0x8d9296); return m.geo(); }, 1200, 12, 1],
   fuelRoof: [() => new Mk().b(0, 4.9, 0, 1, 0.95, 1, 0xffffff).geo(), 1500, 60, 1],
   band: [() => new Mk().b(0, 5.18, 0, 1, 0.42, 1, 0xffffff).geo(), 1500, 60, 0],
@@ -136,7 +150,23 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
   await ctx.yieldBatch();
   // ---------------- roofs on posts: fabric over courts, solar roofs, shade sails
   for (const [x, y, a, hl, hw, k] of J.canopy) { roofs.add(rectOf(x, y, hl, hw, a)); const H = Math.min(10, 7 + hw * 0.12), col = [0xe4e5e1, 0x2f62a8, 0, 0xd9b23c][k]; site(x, y, hl, () => { const L = []; if (k === 2) L.push(T('solar', x, y, a * RAD, hl * 2, 6.6, hw * 2)); else L.push(T('roofT', x, y, a * RAD, hl * 2, H, hw * 2, 0, col)); const c = Math.cos(a * RAD), s = Math.sin(a * RAD), n = Math.max(1, Math.round(hl / 5)); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { const u = (i / n * 2 - 1) * (hl - 0.4), v = e * (hw - 0.4), X = x + c * u - s * v, Y = y + s * u + c * v; if (open(X, Y, 0.3)) L.push(T('post', X, Y, 0, 0.28, k === 2 ? 5.9 : H * 0.74, 0.28, 0, 0xdfe1e0)); } return L; }, 5); count('court roofs'); }
-  for (const [x, y, l, w, a, c] of J.sail) site(x, y, l / 2, () => { const L = [T('sail', x, y, a * RAD, l, 1.7, w, 2.9, c)]; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = x + Math.cos(a * RAD) * u * l / 2 - Math.sin(a * RAD) * v * w / 2, Y = y + Math.sin(a * RAD) * u * l / 2 + Math.cos(a * RAD) * v * w / 2; if (open(X, Y, 0.3)) L.push(T('post', X, Y, 0, 0.13, 3.15, 0.13, 0, 0xc9cccd)); } return L; }, 3); count('sails', J.sail.length);
+  for (const [x,y,l,w,a,c] of J.sail) {
+    // The detailed coastal outline already covers this Jaffa Slope sail.
+    // Keep its original tree exclusion in prepareGrounds.
+    if (x===-4428.5 && y===-4568.5) continue;
+    site(x,y,l/2,()=>{
+      const angle=a*RAD;
+      const fit=fitShade(x,y,l,w,angle,(u,v)=>open(u,v,.3)&&!onPath(u,v,-.50));
+      if(!fit)return [];
+      const L=[T('sail',fit.x,fit.y,angle,fit.l,1,fit.w,0,c)];
+      for(let i=0;i<4;i++) {
+        const [u,v]=corners[i], [X,Y]=fit.poles[i];
+        L.push(T('post',X,Y,0,.125,shadeHeight(u,v,3.65,.95)+.085,.125,0,0xb1b7ba));
+      }
+      return L;
+    },3);
+    count('sails');
+  }
   // ---------------- petrol stations
   const BAND = [0xf3f3ef, 0xe9e4d4, 0xefefef, 0xd9dcdc], glow = []; for (const f of J.fuel) { let [x, y, l, w, a] = f; if (a < 0) { // typical, no roof seen: turned to the street, only where there is room
       let best = null; for (let k = 0; k < 24; k++) { const an = k * 15 * RAD, g = ctx.roadGap(x + Math.cos(an) * 4, y + Math.sin(an) * 4); if (!best || g < best[0]) best = [g, k * 15 + 90]; } a = best[1] % 180; let ok = null; for (const d of [0, 4, 8, 12, 16]) { for (let k = 0; k < 12 && !ok; k++) { const X = x + Math.cos(k * 0.5236) * d, Y = y + Math.sin(k * 0.5236) * d, R = rectOf(X, Y, l / 2, w / 2, a); if (pairs([X, Y, ...R, (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, (R[4] + R[6]) / 2, (R[5] + R[7]) / 2]).every((q) => open(q[0], q[1], 0.7))) ok = [X, Y]; } if (ok) break; } if (!ok) { count('stations without room'); continue; } [x, y] = ok; }
@@ -153,12 +183,47 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
   J.pyl.forEach(([x, y, a, v, minor]) => { if (minor === 9 && v < 100) return; const V = v >= 300 ? 400 : 161; site(x, y, 6, () => (ctx.inFootprint(x, y) || ctx.roadGap(x, y) < 0.3 ? [] : [T('pyl' + V, x, y, a * RAD)]), 20); }); count('pylons', J.pyl.length);
   { const P = []; for (const l of J.line) { for (let i = 3; i < l.length; i++) { const A = J.pyl[l[i - 1]], B = J.pyl[l[i]], V = l[0] >= 300 ? 400 : 161, { H, a } = ARMS[V], D = Math.hypot(B[0] - A[0], B[1] - A[1]); if (D > 900 || D < 5) continue; const off = (T0, w) => [T0[0] + Math.sin(T0[2] * RAD) * w, T0[1] - Math.cos(T0[2] * RAD) * w], dx = B[0] - A[0], dy = B[1] - A[1], sg = (T0) => (Math.cos(T0[2] * RAD) * dx + Math.sin(T0[2] * RAD) * dy >= 0 ? 1 : -1), drop = V === 400 ? 3.5 : 1.8;
       for (const [t, w] of [...a, [1.045, 0]]) for (const s of w ? [-1, 1] : [1]) { const p = off(A, w * s * sg(A)), q = off(B, w * s * sg(B)), y0 = H * t - (w ? drop : 0), sag = (w ? 0.035 : 0.02) * D, n = 8; let u = null; for (let k = 0; k <= n; k++) { const f = k / n, z = [p[0] + (q[0] - p[0]) * f, y0 - 4 * sag * f * (1 - f), -(p[1] + (q[1] - p[1]) * f)]; if (u) P.push(...u, ...z); u = z; } } } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wires = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x3c4246, transparent: true, opacity: 0.5, depthWrite: false })); wires.userData.kind = 'grounds'; wires.userData.noPhoto = true; wires.raycast = () => {}; wires.frustumCulled = false; ctx.world.add(wires); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wires = new THREE.LineSegments(g, thin(new THREE.LineBasicMaterial({ color: 0x3c4246, transparent: true, opacity: 0.5, depthWrite: false }), .2, 1.6)); wires.userData.kind = 'grounds'; wires.userData.noPhoto = true; wires.raycast = () => {}; wires.frustumCulled = false; ctx.world.add(wires); }
   for (const s of J.sub) { poly(s.w, 10, 0x9b9484); solid.add(s.w); const p = pairs(s.w); p.forEach((q, i) => { const e = p[(i + 1) % p.length], L = Math.hypot(e[0] - q[0], e[1] - q[1]), n = Math.max(1, Math.round(L / 6)); for (let k = 0; k < n; k++) { const x = q[0] + (e[0] - q[0]) * (k + 0.5) / n, y = q[1] + (e[1] - q[1]) * (k + 0.5) / n; site(x, y, 4, () => [T('wall', x, y, Math.atan2(e[1] - q[1], e[0] - q[0]), L / n, 3, 1, 0, 0xb9b5a9)]); } });
     const b = box(s.z), mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2, c = Math.cos(s.a * RAD), n = Math.sin(s.a * RAD); site(mx, my, 60, () => { const L = []; for (let i = -14; i <= 14; i++) for (let j = -11; j <= 11; j++) { const u = i * 5.6, v = j * 8.4, x = mx + c * u - n * v, y = my + n * u + c * v; if (!inR(s.z, x, y) || !open(x, y, 0)) continue; if (pairs(s.tr).some((t) => Math.hypot(t[0] - x, t[1] - y) < 6)) continue; L.push(T(i % 4 || j % 2 ? 'breaker' : 'gantry', x, y, s.a * RAD + (i % 4 || j % 2 ? 0 : Math.PI / 2))); } for (const t of pairs(s.tr)) L.push(T('trafo', t[0], t[1], s.a * RAD)); return L; }, 4); }
   for (const [x, y, h] of J.mast) site(x, y, 3, () => (ctx.inFootprint(x, y) || ctx.roadGap(x, y) < 0.3 ? [] : [T('mast', x, y, h1(x) * 1.5, h * 0.62 + 8, h, h * 0.62 + 8), T('ant', x, y, h1(y) * 6, 1, 1, 1, h)]), 12); count('masts', J.mast.length);
   // ---------------- walls and fences mapped one by one; hedges go to the planting
-  for (const w of J.wall) { const [k, h] = w, p = pairs(w.slice(2)); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.4) continue; const step = k === 1 || k === 4 ? 3 : 5, n = Math.max(1, Math.round(L / step)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let q = 0; q < n; q++) { const x = a[0] + (b[0] - a[0]) * (q + 0.5) / n, y = a[1] + (b[1] - a[1]) * (q + 0.5) / n; if (k === 2) { if (ctx.roadGap(x, y) > 0.8) ctx.planting.hedges.push([x, y, yaw, L / n, h]); } else site(x, y, 3, () => (open(x, y, 0.45) && !onPath(x, y, 0.6) && !(k === 4 && courts.at(x, y)) ? [k === 1 || k === 4 ? T('cage', x, y, yaw, L / n / 3, h / 3.6) : T('wall', x, y, yaw, L / n + 0.04, h, 1, 0, k === 3 ? 0xb9b8b0 : 0xc9bda5)] : [])); } } count(['walls', 'fences', 'hedges', 'noise walls', 'school fences'][k]); }
+  const barrierSet = barrierLayers(ctx.world);
+  for (const w of mappedGroundRows(J.wall)) {
+    const [k,h] = w, cage = k===1 || k===4, shared = barrierSet.ground(w);
+    // Keep the same clear openings at the two Reading bridge landings
+    // even when the close-up rails are out of range.
+    const landing = k===1 && (w[2]===-1539 && w[3]===1929.2 ? 87 : w[2]===-1600.9 && w[3]===2107.6 ? 509 : 0);
+    const lines = landing ? readingFences(landing,[0,...w.slice(1)]) : [w];
+    for (const line of lines) {
+      const p = pairs(line.slice(2));
+      for (let i=1; i<p.length; i++) {
+        const a = p[i-1], b = p[i], dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx,dy);
+        if (L < .4) continue;
+        const n = Math.max(1,Math.round(L/(cage ? 3 : 5))), yaw = Math.atan2(dy,dx);
+        for (let q=0; q<n; q++) {
+          const x = a[0]+dx*(q+.5)/n, y = a[1]+dy*(q+.5)/n;
+          if (k===2) {
+            if (ctx.roadGap(x,y)>.8) ctx.planting.hedges.push([x,y,yaw,L/n,h]);
+            continue;
+          }
+          site(x,y,3,()=>{
+            if (!open(x,y,.45) || onPath(x,y,.6) || k===4 && courts.at(x,y)) return [];
+            const items=[];
+            barrierGrade(x,y,yaw,L/n,level,(X,Y,len,z,rise)=>{
+              const it = cage ? T('cage',X,Y,yaw,len/3,h/3.6,1,z)
+                              : T('wall',X,Y,yaw,len,h,1,z,k===3 ? 0xb9b8b0 : 0xc9bda5);
+              it[3][1] = cage ? rise/3 : rise;
+              if (shared) it[5] = shared;
+              items.push(it);
+            });
+            return items;
+          });
+        }
+      }
+    }
+    count(['walls','fences','hedges','noise walls','school fences'][k]);
+  }
   // ---------------- umbrellas on pool lawns
   const UC = [0x7a4fa0, 0x2b58a8, 0xd2b53a, 0x4d9a52, 0xd8d6cd]; for (const [x, y, hl, hw, mix] of J.umb) site(x, y, Math.hypot(hl, hw), () => { const L = []; for (let u = -hl + 1.5; u < hl; u += 4.6) for (let v = -hw + 1.5; v < hw; v += 4.6) { const X = x + u + (h2(u, v) - 0.5), Y = y + v + (h2(v, u) - 0.5); if (open(X, Y, 1) && ctx.treeNear(X, Y, 3) > 1.4) L.push(T('umb', X, Y, h2(u, v) * 0.5, 1, 1, 1, 0, mix ? UC[Math.floor(h2(X, Y) * 4)] : h2(X, Y) < 0.7 ? 0x3a6db0 : 0xd8d6cd)); } return L; });
   await ctx.yieldBatch();
@@ -168,7 +233,7 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
   for (const [x, y, r0, g] of J.rb) {
     if (++islands % 32 === 0) await ctx.yieldBatch();
     let r = 99; for (let k = 0; k < 16; k++) { const a = k * 0.3927; let d = 0.5; while (d < r0 && ctx.roadGap(x + Math.cos(a) * d, y + Math.sin(a) * d) > 0.25) d += 0.25; r = Math.min(r, d); } r -= 0.2; if (r < 1.2 || ctx.roadGap(x, y) < 1) { count('roundabouts too tight'); continue; } const n = 28, P = []; for (let k = 0; k < n; k++) P.push(x + Math.cos(k / n * 6.2832) * r, y + Math.sin(k / n * 6.2832) * r); poly(P, g ? 11 : 10, g ? 0x66763f : 0xa9a294); S.put(new THREE.RingGeometry(r - 0.28, r, n).rotateX(-Math.PI / 2).translate(x, 0.16, -y), 0xb9b6ad); S.c(x, 0, -y, r, r, 0.16, 0xa5a29a, n, true); solid.add(P); count('roundabouts');
-    if (g) for (const f of r > 5 ? [0.45, 0.78] : [0.62]) { const m = Math.max(3, Math.min(16, Math.round(r * f * 6.28 / (f > 0.7 ? 2.6 : 3.4)))); for (let k = 0; k < m; k++) { const a = (k + f) / m * 6.2832; ctx.planting.hedges.push([x + Math.cos(a) * r * f, y + Math.sin(a) * r * f, a + 1.57, 1.15, 0.45 + 0.35 * h2(k, x)]); } } }
+    if (g) for (const f of r > 5 ? [0.45, 0.78] : [0.62]) { const m = Math.max(3, Math.min(16, Math.round(r * f * 6.28 / (f > 0.7 ? 2.6 : 3.4)))); for (let k = 0; k < m; k++) { const a = (k + f) / m * 6.2832; ctx.planting.hedges.push([x + Math.cos(a) * r * f, y + Math.sin(a) * r * f, a + 1.57, 1.15, 0.45 + 0.35 * h2(k, x), 0]); } } }
   await ctx.yieldBatch();
   for (const m of J.med) {
     if (++islands % 100 === 0) await ctx.yieldBatch();
@@ -192,17 +257,23 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
   await ctx.yieldBatch();
   // ---- round 3: things placed one by one. Boxes, tracks and beams on posts, tents, station pits, a building the register lacks, standing trains
   for (const [x, y, a, l, w, z, h, c] of J.box) if (open(x, y, 0.2)) S.b(x, z, -y, l, h, w, c, a * RAD);
-  for (const [c, w, ride, p] of J.tube) for (let i = 3; i < p.length; i += 3) { const a = [p[i - 3], p[i - 1], -p[i - 2]], b = [p[i], p[i + 2], -p[i + 1]], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; if (!ride) { S.bar(a, b, w / 2, c, 6); continue; }
+  for (const [c, w, ride, p] of J.tube) if (!(ride && p[0]>1600 && p[0]<1900 && p[1]>1980 && p[1]<2240)) for (let i = 3; i < p.length; i += 3) { const a = [p[i - 3], p[i - 1], -p[i - 2]], b = [p[i], p[i + 2], -p[i + 1]], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; if (!ride) { S.bar(a, b, w / 2, c, 6); continue; }
     const nx = -(b[2] - a[2]) / L * w / 2, nz = (b[0] - a[0]) / L * w / 2; for (const e of [-1, 1]) S.bar([a[0] + nx * e, a[1], a[2] + nz * e], [b[0] + nx * e, b[1], b[2] + nz * e], 0.09, c, 4); S.bar([a[0], a[1] - 0.45, a[2]], [b[0], b[1] - 0.45, b[2]], 0.16, c, 4);
     for (let k = 0, n = Math.max(1, Math.round(L / 6)); k < n; k++) { const t = (k + 0.5) / n, X = a[0] + (b[0] - a[0]) * t, Y = a[1] + (b[1] - a[1]) * t, Z = a[2] + (b[2] - a[2]) * t; if (Y > 1.2 && open(X, -Z, 0.3)) S.bar([X, 0, Z], [X, Y - 0.4, Z], 0.11, 0xb4b9bb, 5); } if (i === 3) count('rides'); }
-  for (const [x, y, r, h, c] of J.tent) { if (!open(x, y, 0.3)) continue; const k = r > 2 ? 0.55 : 0.8; S.c(x, 0, -y, 0.06, 0.05, h, 0xc9cccc, 5).c(x, h * k, -y, r, 0.05, h * (1 - k), c, 10, true); if (r > 2) S.c(x, h * k - 0.45, -y, r, r, 0.45, c, 10, true); count('tents'); }
+  for (const [x, y, r, h, c] of J.tent) { if (replacesTent(x,y) || !open(x, y, 0.3)) continue; const k = r > 2 ? 0.55 : 0.8; S.c(x, 0, -y, 0.06, 0.05, h, 0xc9cccc, 5).c(x, h * k, -y, r, 0.05, h * (1 - k), c, 10, true); if (r > 2) S.c(x, h * k - 0.45, -y, r, r, 0.45, c, 10, true); count('tents'); }
   for (const r of J.pit) { poly(r, 10, 0x2f3031); solid.add(r); const p = pairs(r); p.forEach((q, i) => { const e = p[(i + 1) % p.length], L = Math.hypot(e[0] - q[0], e[1] - q[1]); S.b((q[0] + e[0]) / 2, 0, -(q[1] + e[1]) / 2, L, 1.0, 0.35, 0xb3ada0, Math.atan2(e[1] - q[1], e[0] - q[0])); }); count('station pits'); }
   for (const [r, H, wall, roof] of J.block) { const p = pairs(r); if (p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p.pop(); if (p.some(([x, y]) => ctx.roadGap(x, y) < 0.5)) { count('building too near a road'); continue; } let A = 0; p.forEach((q, i) => { const e = p[(i + 1) % p.length]; A += q[0] * e[1] - e[0] * q[1]; }); if (A < 0) p.reverse(); solid.add(r); for (const f of THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(...q)), [])) S.tri(f.map((k) => [p[k][0], H, -p[k][1]]), roof);
     p.forEach((q, i) => { const e = p[(i + 1) % p.length], L = Math.hypot(e[0] - q[0], e[1] - q[1]), a = Math.atan2(e[1] - q[1], e[0] - q[0]), n = Math.max(1, Math.round(L / 2.4)), at = (t, h) => [q[0] + (e[0] - q[0]) * t, h, -(q[1] + (e[1] - q[1]) * t)]; for (const [z0, z1, c] of [[0, 0.7, 0xa9a69d], [0.7, H - 1.1, wall], [H - 1.1, H, 0xd9d6cc]]) S.quad(at(0, z0), at(1, z0), at(1, z1), at(0, z1), c); for (let k = 0; k <= n && L > 2; k++) { const m = at(k / n, 0); S.b(m[0], 0.7, m[2], 0.09, H - 1.8, 0.34, 0xe4e6e3, a); } }); count('buildings the register lacks'); }
   const standing = []; for (const [i, y0, y1] of J.train) { const p = pairs(ctx.rails[i].p), S1 = [0]; for (let k = 1; k < p.length; k++) S1.push(S1[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])); const at = (s) => { let k = 1; while (k < p.length - 1 && S1[k] < s) k++; const t = (s - S1[k - 1]) / (S1[k] - S1[k - 1] || 1); return [p[k - 1][0] + (p[k][0] - p[k - 1][0]) * t, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * t]; }, T0 = S1[p.length - 1], row = []; for (let s = 13; s < T0 - 13; s += 1) { const m = at(s); if (m[1] > Math.max(y0, y1) || m[1] < Math.min(y0, y1)) continue; const a = at(s - 9.3), b = at(s + 9.3); row.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0])]); s += 25.1; } row.forEach((c, k) => standing.push([k === 0 || k === row.length - 1 ? 'hcEnd' : 'hcMid', c[0], c[1], c[2] + (k === 0 ? Math.PI : 0)])); }
   let parked = null; const coaches = (x, y, on) => { if (!standing.length || ctx.lowq) return; const near = on && Math.hypot(x + 603, y + 4840) < 900; if (near && !parked) parked = ctx.standing(standing); if (parked) for (const m of parked) m.visible = near; }; count('standing coaches', standing.length);
   for (const [x, y, r] of J.rock) if (open(x, y, 0.3)) { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, 0.62, 0.8); g.rotateY(h2(x, y) * 6); g.translate(x, r * 0.3, -y); S.put(g, [0xc6baa0, 0xb3a68c, 0xd2c8b2][Math.floor(h2(y, x) * 3)]); count('rocks'); }
-  const keptZ = new Zones(); for (const r of J.clear) keptZ.add(r); // courts and slabs drawn here: no play set of the furniture module lands on them
+  const keptZ = new Zones(); keptZ.add(rabinYard); solid.add(rabinYard);
+  for (const r of fieldFences) { solid.add(r); keptZ.add(r); }
+  for (const [x,y] of publicShade) {
+    const footprint = rectOf(x,y,.48,.48,0);
+    solid.add(footprint); keptZ.add(footprint);
+  }
+  for (const r of J.clear) keptZ.add(r); // courts and slabs drawn here: no play set of the furniture module lands on them
   const netP = []; for (const r of J.net) { const p = pairs(r), V = p.map((q) => new THREE.Vector2(...q)); for (const f of THREE.ShapeUtils.triangulateShape(V, [])) for (const k of f) netP.push(p[k][0], 4.6, -p[k][1]); const b = box(r); for (let x = b[0] + 1; x < b[2]; x += 6) for (let y = b[1] + 1; y < b[3]; y += 6) if (inR(r, x, y)) S.c(x, 0, -y, 0.06, 0.06, 4.6, 0x7d8285, 5); solid.add(r); }
   await ctx.yieldBatch();
   // ================= meshes
@@ -229,8 +300,8 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
             vec3 gr = k > 1 ? vec3(0.215, 0.205, 0.125) : k == 1 ? vec3(0.40, 0.34, 0.26) : vec3(0.245, 0.222, 0.18), sc = (k == 1 ? vec3(0.30, 0.31, 0.20) : vec3(0.37, 0.345, 0.295)) * (0.74 + 0.5 * sH(id + 7.0)); float row = clamp((hs.x - abs(f.x)) / max(gA / s, 0.02) + 0.5, 0.0, 1.0); float fr = mix(in1, mix(row * cov / (2.0 * hs.x), cov, smoothstep(1.4, 3.2, gA)), far); sc = mix(sc, vec3(k == 1 ? 0.30 : 0.36, k == 1 ? 0.31 : 0.335, k == 1 ? 0.20 : 0.285), far); c = mix(gr, sc, fr) * (1.0 + n1 * 0.2); if (k < 2) { float f2 = smoothstep(0.6, 2.2, gA); vec2 b = vec2(p.x / (s * 2.0), p.y / 9.0), bf = abs(fract(b) - 0.5), pl = abs(fract(vec2(p.x / (s * 12.0), p.y / 27.0)) - 0.5); float ln2 = smoothstep(0.30, 0.42, bf.x) * 0.42, lane = max(smoothstep(0.455, 0.49, pl.x), smoothstep(0.46, 0.49, pl.y)); c *= mix(1.0, (0.72 + 0.56 * sH(floor(b))) * (1.0 - ln2) * (1.0 - 0.30 * lane) * (0.9 + 0.35 * sN(p * 0.16)), f2 * (1.0 - 0.45 * smoothstep(6.0, 14.0, gA))); } }
           else if (ty == 11) { float s = smoothstep(0.4, 0.65, sN(vSW.xz * 0.9)); c = mix(c, vec3(0.19, 0.14, 0.075), s * 0.45) * (0.85 + 0.5 * n1 + 0.5 * n2 * nr); tone = vec3(1.0); }
           else c *= 1.0 + n1 * 0.16;
-          if (ty >= 2 && ty <= 4) { float wr = smoothstep(0.45, 0.8, sN(vSW.xz * 3.0)); c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.8) * 0.86 * (1.0 + n1 * 0.2); L *= 1.0 - 0.35 * wr; }
-          diffuseColor.rgb = mix(c * tone, lc, L * 0.9); }`); }; m.customProgramCacheKey = () => 'groundsflat'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; g.computeBoundingSphere(); g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload(function () { this.array = null; }); for (const k of ['p', 'l', 't', 'c', 'o', 'i']) F[k] = null; put(o); o.userData.kind = 'area'; ctx.flatLayer(o, 0.089); flat = o; }
+          if (ty >= 2 && ty <= 4) { float wr = smoothstep(0.45, 0.8, sN(vSW.xz * 3.0)); c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.8) * 0.86 * (1.0 + n1 * 0.2); L *= 1.0 - 0.35 * wr; float cr = sH(floor(vSW.xz * 140.0)), cn = 1.0 - smoothstep(0.003, 0.012, gA); c *= mix(1.0, 0.72 + 0.5 * cr + step(0.95, cr) * 0.7, cn); c = mix(c, vec3(0.19, 0.175, 0.15), 0.34 * smoothstep(0.42, 0.78, sN(vSW.xz * 0.55))); /* poured crumbs, dulled where people run */ }
+          diffuseColor.rgb = mix(c * tone, lc, L * 0.9); }`); }; m.customProgramCacheKey = () => 'groundsflat'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; g.computeBoundingSphere(); g.computeBoundingBox(); for (const k in g.attributes) g.attributes[k].onUpload(function () { this.array = null; }); for (const k of ['p', 'l', 't', 'c', 'o', 'i']) F[k] = null; put(o); o.userData.kind = 'area'; ctx.flatLayer(o, 0.089); sectorise(o); flat = o; }
   const mat = new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide }); if (S.L.length) { const o = put(new THREE.Mesh(S.geo(), mat)); o.castShadow = !low; }
   if (netP.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(netP, 3)); g.computeVertexNormals(); const o = put(new THREE.Mesh(g, new ctx.Lit({ color: 0x1d2a2c, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }))); o.castShadow = !low; }
   // chain-link cage panel: 3 x 3.6 m, posts, rails and wire on one card
@@ -251,15 +322,39 @@ export async function createGrounds(ctx) { // { world, Lit, surface, flatLayer, 
           const jr = c.t > 1 ? (h1(r * 91) - 0.5) * 0.7 : (h1(r * 37) - 0.5) * 0.03, k = c.t > 1 ? 0.8 + 0.4 * h1(r * 13) : 0.94 + 0.1 * h1(r * 13), cs = Math.cos(jr), sn = Math.sin(jr), ca = c.ca * cs - c.sa * sn, sa = c.sa * cs + c.ca * sn, a = m.instanceMatrix.array, o = m.count * 16; a[o] = ca * k; a[o + 1] = 0; a[o + 2] = -sa * k; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = k * (0.85 + 0.35 * h1(r * 71)); a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = sa * k; a[o + 9] = 0; a[o + 10] = ca * k; a[o + 11] = 0; a[o + 12] = gx; a[o + 13] = 0; a[o + 14] = -gy; a[o + 15] = 1; const t = 0.42 + 0.34 * h1(r * 53), w = h1(r * 19), q = m.count * 3, z = m.instanceColor.array; z[q] = t; z[q + 1] = t * (0.93 + 0.05 * w); z[q + 2] = t * (0.78 + 0.18 * w); if (w > 0.93 && c.t === 0) { z[q] = z[q + 1] = z[q + 2] = 0.16; } m.count++; } } }
     for (const p of GM) for (const m of p) flush(m); }
   const wild = new Zones(); for (const a of ctx.areas) if (/^(scrub|meadow|grassland|brownfield|wood|forest)$/.test(a.k)) wild.add(a.r[0]);
-  const tuftG = (() => { const p = [], c = [], n = []; for (let i = 0; i < 46; i++) { const a = h1(i) * 6.28, r = 0.34 * Math.sqrt(h1(i + 60)), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.22 + 0.42 * h1(i + 120), l = 0.16 * h1(i + 180), w = 0.011, b = h1(i + 240) * 3.14, t = 0.7 + 0.5 * h1(i + 300); for (const [q, y, m] of [[-w, 0, 0.55], [w, 0, 0.55], [0, h, 1.1]]) { p.push(x * (1 + (y ? 0.5 : 0)) + Math.cos(b) * q + (y ? Math.cos(a) * l : 0), y, z * (1 + (y ? 0.5 : 0)) + Math.sin(b) * q + (y ? Math.sin(a) * l : 0)); n.push(0, 1, 0); c.push(t * m, t * m, t * m); } } const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', p], ['normal', n], ['color', c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return g; })(), TM = low ? null : inst(tuftG, mat, 2600, 60, 0);
-  function tufts(x, y, on) { if (!TM) return; TM.count = 0; const R = 46; if (on) for (let i = Math.floor((x - R) / 1.5); i <= (x + R) / 1.5; i++) for (let j = Math.floor((y - R) / 1.5); j <= (y + R) / 1.5; j++) { if (TM.count >= 2600) break; const a = h2(i, j), b = h2(j, i * 1.3), X = (i + a) * 1.5, Y = (j + b) * 1.5, d = Math.hypot(X - x, Y - y); if (d > R || h2(Math.floor(X / 7), Math.floor(Y / 7)) + a * 0.5 < 0.52 || !wild.at(X, Y) || onPath(X, Y, 0.3) || !open(X, Y, 0.8) || solid.at(X, Y) || courts.at(X, Y)) continue; const s = (0.6 + 0.8 * b) * Math.min(1, (R - d) / 7 + 0.1), g = h2(Math.floor(X / 11) + 5, Math.floor(Y / 11)); const m = T('t', X, Y, a * 6, s, s * (0.6 + 0.6 * a), s)[3]; TM.instanceMatrix.array.set(m, TM.count * 16); const q = TM.count * 3, z = TM.instanceColor.array; z[q] = g < 0.45 ? 0.17 : 0.42; z[q + 1] = g < 0.45 ? 0.24 : 0.33; z[q + 2] = g < 0.45 ? 0.07 : 0.15; TM.count++; } flush(TM); } // straw and the first green after the rains
+  const TM = low ? null : (() => {
+    const { index, ...attributes } = wildBlades(h1), g = new THREE.BufferGeometry();
+    for (const [key, values] of Object.entries(attributes)) g.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
+    g.setIndex(index);
+    return inst(g, bladeMaterial(ctx.Lit, THREE.DoubleSide), 2600, 60, 0);
+  })();
+  function tufts(x, y, on) { if (!TM) return; TM.count = 0; const R = 46; if (on) for (let i = Math.floor((x - R) / 1.5); i <= (x + R) / 1.5; i++) for (let j = Math.floor((y - R) / 1.5); j <= (y + R) / 1.5; j++) { if (TM.count >= 2600) break; const a = h2(i, j), b = h2(j, i * 1.3), X = (i + a) * 1.5, Y = (j + b) * 1.5, d = Math.hypot(X - x, Y - y); if (d > R || h2(Math.floor(X / 7), Math.floor(Y / 7)) + a * 0.5 < 0.52 || !wild.at(X, Y) || onPath(X, Y, 0.3) || !open(X, Y, 0.8) || solid.at(X, Y) || courts.at(X, Y) || ctx.tuftClear?.(X,Y)===false) continue; const s = (0.6 + 0.8 * b) * Math.min(1, (R - d) / 7 + 0.1), g = h2(Math.floor(X / 11) + 5, Math.floor(Y / 11)); const m = T('t', X, Y, a * 6, s, s * (0.6 + 0.6 * a), s)[3]; TM.instanceMatrix.array.set(m, TM.count * 16); const q = TM.count * 3, z = TM.instanceColor.array; z[q] = g < 0.45 ? 0.17 : 0.42; z[q + 1] = g < 0.45 ? 0.24 : 0.33; z[q + 2] = g < 0.45 ? 0.07 : 0.15; TM.count++; } flush(TM); } // straw and the first green after the rains
   const flush = (m) => { m.visible = m.count > 0; if (!m.count) return; for (const [a, k] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * k); a.needsUpdate = true; } };
   const all = []; for (const a of sites.values()) for (const s of a) if (s.far >= 12) all.push(s); // tall things are looked for over the whole city, the rest in the cells around
-  function gather(x, y, dist, on) { for (const k in M) M[k].count = 0; const add = (s, d) => { if (!s.it) s.it = s.make(); for (const it of s.it) { const m = M[it[0]]; if (m.count >= m.instanceMatrix.count || Math.hypot(it[1] - x, it[2] - y) > m.userData.reach) continue; m.instanceMatrix.array.set(it[3], m.count * 16); const c = it[4] || WHITE, a = m.instanceColor.array, q = m.count * 3; a[q] = c.r; a[q + 1] = c.g; a[q + 2] = c.b; m.count++; } };
+  function gather(x, y, dist, on) { for (const k in M) M[k].count = 0; const add = (s, d) => { if (!s.it) s.it = s.make();
+      // Admit the complete sheet and four supports together. The generic
+      // post batch otherwise cuts out much closer than the fabric.
+      const shade=s.it[0]?.[0]==='sail';
+      if(shade && (M.sail.count>=M.sail.instanceMatrix.count ||
+          M.post.count+4>M.post.instanceMatrix.count ||
+          Math.hypot(s.x-x,s.y-y)>M.sail.userData.reach))return;
+      for (const it of s.it) {
+        const m = M[it[0]], cap = m.instanceMatrix.count;
+        if (!shade && (m.count >= cap || Math.hypot(it[1]-x,it[2]-y) > m.userData.reach)) continue;
+        const pieces = it[5] ? uncovered(it[5],it[3],it[0]==='cage' ? 3 : 1) : null;
+        const c = it[4] || WHITE, a = m.instanceColor.array;
+        for (let j=0, n=pieces?.length ?? 1; j<n && m.count<cap; j++) {
+          m.instanceMatrix.array.set(pieces ? pieces[j] : it[3],m.count*16);
+          const q = m.count*3;
+          a[q]=c.r; a[q+1]=c.g; a[q+2]=c.b;
+          m.count++;
+        }
+      }
+    };
     if (on) { const near = [], R = dist > 1300 ? 0 : low ? 420 : dist > 500 ? 1300 : 900; if (R) for (let i = Math.floor((x - R) / SC); i <= Math.floor((x + R) / SC); i++) for (let j = Math.floor((y - R) / SC); j <= Math.floor((y + R) / SC); j++) for (const s of sites.get(i * 100003 + j) || []) { const d = Math.hypot(s.x - x, s.y - y) - s.r; if (s.far < 12 && d < R && (s.far > 1 || d < (low ? 160 : 460))) near.push([d, s]); } near.sort((a, b) => a[0] - b[0]); for (const [d, s] of near) add(s, d); for (const s of all) { const d = Math.hypot(s.x - x, s.y - y); if (d < maxFar) add(s, d); } }
     for (const k in M) flush(M[k]); }
   return { stats: st, count: () => Object.fromEntries([...Object.entries(M).map(([k, m]) => [k, m.count]), ...GM.map((p, i) => ['grave' + i, p[0].count + p[1].count])].filter((e) => e[1])), meshes: () => [flat, wires, glowM, poolM, ...Object.values(M), ...GM.flat(), ...(TM ? [TM] : [])],
     solid: (x, y) => !!solid.at(x, y), kept: (x, y) => !!keptZ.at(x, y) || [0, 1, 2, 3, 4, 5, 6, 7].some((k) => keptZ.at(x + Math.cos(k * 0.785) * 2.6, y + Math.sin(k * 0.785) * 2.6)), courts, list, sites,
-    tick(x, y, dist, on) { coaches(x, y, dist < 1300); wires.visible = on && dist < 3200; const step = dist > 500 ? 60 : 14, z = dist > 1300 ? 2 : dist > 500 ? 1 : 0, key = `${on}${z}`; if (key === was && Math.hypot(x - lx, y - ly) < step) return; was = key; lx = x; ly = y; gather(x, y, dist, on); graves(x, y, on && dist < 420); tufts(x, y, on && dist < 110); },
+    tick(x, y, dist, on) { coaches(x, y, dist < 1300); wires.visible = on && dist < 3200; const step = dist > 500 ? 60 : 14, z = dist > 1300 ? 2 : dist > 500 ? 1 : 0, key = `${on}${z}/${barrierSet.revision}`; if (key === was && Math.hypot(x - lx, y - ly) < step) return; was = key; lx = x; ly = y; gather(x, y, dist, on); graves(x, y, on && dist < 420); tufts(x, y, on && dist < 110); },
     night(k) { glowM.visible = poolM.visible = k > 0.02; glowM.material.opacity = Math.min(1, k * 1.1); poolM.material.opacity = 0.42 * k; uNight.value = k; } };
 }

@@ -1,4 +1,4 @@
-import { homeRoofs } from './roof-layout.mjs?v=1';
+import { homeRoofs, boxOf } from './roof-layout.mjs?v=141';
 // Geometry kernels shared by module workers and the no-worker fallback.
 // No DOM, renderer or scene objects cross the worker boundary.
 export const signedArea = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };
@@ -35,7 +35,7 @@ export function* buildTileSteps(buildings, THREE) {
     for (const { vol, f } of b.hidden ? [] : all[bi]) {
       const p = vol.pts, n = p.length, ccw = signedArea(p) < 0 ? -1 : 1, y0 = vol.y0, h = vol.y1, tn = vol.tint || [0, 0, 0], tv = vol.variant || 0, pt = vol.p1 || p;
       const fl = multi ? Math.max(1, Math.min(255, Math.round(h / 3.6))) : b.floors;
-      const setInfo = (k) => { info[k * 4] = b.style; info[k * 4 + 1] = seed; info[k * 4 + 2] = fl; info[k * 4 + 3] = (b.flags & (b.fr || b.arc ? 62 : 63) & 127) | (b.nohome ? 128 : 0); year[k] = b.year + (b.wear === 1 ? .5 : b.wear === 2 ? .75 : 0); tint[k * 4] = tn[0]; tint[k * 4 + 1] = tn[1]; tint[k * 4 + 2] = tn[2]; tint[k * 4 + 3] = tv; };
+      const setInfo = (k) => { info[k * 4] = b.style; info[k * 4 + 1] = seed; info[k * 4 + 2] = fl; info[k * 4 + 3] = (b.flags & (b.fr || b.arc ? 62 : 63) & 127) | (b.nohome ? 128 : 0); year[k] = b.year + (b.stone ? .25 : b.wear === 1 ? .5 : b.wear === 2 ? .75 : 0); tint[k * 4] = tn[0]; tint[k * 4 + 1] = tn[1]; tint[k * 4 + 2] = tn[2]; tint[k * 4 + 3] = tv; };
       let per = 0; if (vol.wrap) for (let i = 0; i < n; i++) { const a = p[i], c = p[(i + 1) % n]; per += Math.hypot(c[0] - a[0], c[1] - a[1]); }
       let run = 0; const ring = b.arc && p === b.arc.ring, wd = (p === b.pts || ring) && !vol.wrap && (b.style <= 7), cv = wd && b.style === 2 ? (curved = curvedEdges(p)) : null;
       // Write directly into the final arrays. An overview tile can have
@@ -70,8 +70,10 @@ export function* buildTileSteps(buildings, THREE) {
       }
       const r0 = v, ry = !multi && !vol.crown && b.style >= 0 && b.style <= 7 && h > 5 ? h - 0.75 : vol.ry ?? h; // the roof lies behind a parapet
       if (!vol.crown) roofY = ry;
+      const bx = pt === b.pts && b.box || boxOf(pt), way = Math.round((Math.atan2(bx.uy, bx.ux) / Math.PI + 2) % 1 * 65535) % 65536; // which way the sheets of the roof lie
       for (let i = 0; i < n; i++) {
         const offset = v*4;
+        door[offset] = way >> 8; door[offset+1] = way & 255;
         vertex(pt[i], ry, 0, -1, h, 0, 127, 0, 127);
         if (rk !== 255) {
           tint[offset] = Math.max(1, roof[0]);

@@ -42,10 +42,12 @@ export const SKIN_MAIN = `if (tv == 11) { // a tower described in tw.json
         float pane = h2(vec2(floor(u / cu * sub) + seed * 31.0, fi * 3.1));
         gl = s0.rgb * mix(.93, 1.06, h2(vec2(fi, seed * 33.0))) * ((sfl & 8) != 0 ? mix(.84, 1.2, pane * pane) : mix(.94, 1.06, pane));
         if (lob < .5 && fi < .5 && sp < .2 && pw < .07 && (sfl & 132) == 0) gl = mix(hallRoom(vec2(u, v), po, fh, seed, max(fwidth(u), fwidth(v)) * .7 + 1e-4) * .85, uSky * .6, .28 * (1.0 - uNight)); // a glazed ground floor shows the hall behind it
-        float opn = boxAA(pq, win4, fw), ins = boxAA(q1, win4, fw), mu = 1.0 - boxAA(vec2(gq.x, .5), vec4(.035, .965, -1.0, 2.0), vec2(fw.x * sub, 1.0));
+        float blank = (sfl & 128) != 0 && pw > .42 ? 1.0 : 0.0; // museums, halls, synagogues: a wall without openings, not a grid of tiny holes
+        float opn = boxAA(pq, win4, fw) * (1.0 - blank), ins = boxAA(q1, win4, fw), mu = 1.0 - boxAA(vec2(gq.x, .5), vec4(.035, .965, -1.0, 2.0), vec2(fw.x * sub, 1.0));
         vec3 pcol = mix(gl, mix(gl * 1.25 + .05, ac, .5), mu * .75), wc = wl; if ((sfl & 2) != 0) wc = mix(gl * .62, wl, .12);
         float pier = 1.0 - boxAA(vec2(fu, .5), vec4(pw, 1.0 - pw, -1.0, 2.0), fw); if ((sfl & 1) != 0) wc = mix(wc, ac, pier); else wc = mix(wc, wl, pier); if ((sfl & 16) != 0) wc = mix(wc, ac, (1.0 - pier) * (1.0 - opn));
-        col = mix(wc, mix(wc * .62, pcol, ins), opn); glassAmt = opn * ins * (1.0 - mu); coverage = max(0.0, (1.0 - 2.0 * pw) * (1.0 - sp - hd)); base = (sfl & 2) != 0 ? mix(gl * .7, wl, .1) : mix(wl, ac, (sfl & 17) != 0 ? .5 : 0.0);
+        col = mix(wc, mix(wc * .62, pcol, ins), opn); glassAmt = opn * ins * (1.0 - mu); coverage = max(0.0, (1.0 - 2.0 * pw) * (1.0 - sp - hd)); covR = max(0.0, 1.0 - 2.0 * pw) * boxAA(vec2(.5, fv), vec4(-1.0, 2.0, sp, 1.0 - hd), fw) * (1.0 - blank); base = (sfl & 2) != 0 ? mix(gl * .7, wl, .1) : mix(wl, ac, (sfl & 17) != 0 ? .5 : 0.0);
+        if (blank > .5) { vec2 jc = vec2(u / 1.2, v / .6); jc.x += .5 * mod(floor(jc.y), 2.0); vec2 jw = vec2(fwidth(u) / 1.2, fwidth(v) / .6) * .8 + 1e-4, je = min(fract(jc), 1.0 - fract(jc)) * vec2(1.2, .6); float jn = 1.0 - smoothstep(.003, .008 + max(jw.x * 1.2, jw.y * .6), min(je.x, je.y)), jf = 1.0 - smoothstep(.12, .5, max(jw.x, jw.y)); col *= (1.0 - .13 * jn * jf) * (1.0 + (h2(floor(jc) + seed * 17.0) - .5) * .045 * jf); coverage = 0.0; } // cladding in courses
         float bal = twBal(pat, ci, fi, ncol);
         if (bal > 0.5) { // a recess as deep as the balcony, its slab edge, a rail and the shaded rooms behind
           float slab = .30 / fh, rl = 1.05 / fh; vec2 qb = pq + po * bd / cM; float inb = boxAA(qb, pat == 1 ? vec4(-9.0, 10.0, .0, .97) : vec4(.0, 1.0, .0, .97), fw), door = boxAA(vec2(fract(qb.x), qb.y), vec4(.10, .90, .03, .84), fw);
@@ -158,6 +160,65 @@ function extras(kit, b, ring) { // what stands on the roof or at the foot of a t
   }
 }
 
+// A single tower can have thousands of balusters. Append to fixed pages
+// so growing one long array cannot copy the entire facade in one frame.
+const PAGE = 9 * 384; // whole triangles, three floats per corner
+class NearKit extends Kit {
+  size = 0;
+  tri(a, b, c, k) {
+    const i = this.size % PAGE;
+    if (!i) {
+      this.P.push(this.xyz = new Float32Array(PAGE));
+      this.C.push(this.rgb = new Float32Array(PAGE));
+    }
+    const p = this.xyz, q = this.rgb;
+    p[i] = a[0]; p[i+1] = a[2]; p[i+2] = -a[1];
+    p[i+3] = b[0]; p[i+4] = b[2]; p[i+5] = -b[1];
+    p[i+6] = c[0]; p[i+7] = c[2]; p[i+8] = -c[1];
+    q[i] = q[i+3] = q[i+6] = k[0];
+    q[i+1] = q[i+4] = q[i+7] = k[1];
+    q[i+2] = q[i+5] = q[i+8] = k[2];
+    this.size += 9;
+  }
+  *finish(lift) {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(this.size);
+    const color = new Float32Array(this.size), normal = new Float32Array(this.size);
+    const height = new Float32Array(this.size / 3), box = new THREE.Box3();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let part = 0; part < this.P.length; part++) {
+      const start = part * PAGE, end = Math.min(this.size, start + PAGE);
+      p.set(this.P[part].subarray(0, end - start), start);
+      color.set(this.C[part].subarray(0, end - start), start);
+      if (lift) height.fill(lift, start / 3, end / 3);
+      for (let i = start; i < end; i += 9) {
+        a.fromArray(p, i); b.fromArray(p, i+3); c.fromArray(p, i+6);
+        box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+        // r160's non-indexed normals round the cross product to Float32
+        // before normalization. All three vertices use that same normal.
+        c.sub(b).cross(a.sub(b)).toArray(normal, i);
+        c.fromArray(normal, i).normalize();
+        c.toArray(normal, i); c.toArray(normal, i+3); c.toArray(normal, i+6);
+      }
+      yield;
+    }
+    const center = box.getCenter(new THREE.Vector3());
+    let r2 = 0;
+    for (let start = 0; start < this.size; start += PAGE * 4) {
+      const end = Math.min(start + PAGE * 4, this.size);
+      for (let i = start; i < end; i += 3) r2 = Math.max(r2, center.distanceToSquared(a.fromArray(p, i)));
+      yield;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(p,3));
+    g.setAttribute('color', new THREE.BufferAttribute(color,3));
+    g.setAttribute('normal', new THREE.BufferAttribute(normal,3));
+    // Even an overhanging balcony belongs to this tower's survey footprint.
+    g.setAttribute('aLift', new THREE.BufferAttribute(height,1));
+    g.boundingBox = box;
+    g.boundingSphere = new THREE.Sphere(center, Math.sqrt(r2));
+    return g;
+  }
+}
+
 export function createTowers(ctx) { // ctx: world, Lit, grain, lowq, tab, list (what applyTowers returned), canvasTex
   const { world, tab, list, lowq } = ctx, mat = ctx.grain(new ctx.Lit({ vertexColors: true })), glass = new ctx.Lit({ color: 0xb8d2d8, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false });
   mat.side = THREE.DoubleSide;
@@ -173,27 +234,80 @@ export function createTowers(ctx) { // ctx: world, Lit, grain, lowq, tab, list (
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, alphaTest: .25, side: THREE.DoubleSide, toneMapped: true })); m.raycast = () => {}; world.add(m); this_sign = m; }
   // ---- near the viewer: slabs, rails, fins and mullions as solids
   const cache = new Map(); let shown = [];
-  function build(b) {
-    const kit = new Kit(), gls = new Kit(), one = [1, 1, 1];
+  const now = ctx.now || (() => performance.now());
+  let pending = null;
+  function* build(b) {
+    const kit = new NearKit(), gls = new NearKit(), one = [1, 1, 1];
     for (const v of b.vols) { if (v.sk == null) continue; const P = v.pts, Q = v.p1 || P, n = P.length, H = v.y1 - v.y0; if (H < 3) continue; let per = 0, run = 0; const len = P.map((a, i) => { const c = P[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]); per += l; return l; });
       for (let i = 0; i < n; i++) { const L = len[i], j = (i + 1) % n, u0 = v.wrap ? run : 0, T = v.wrap ? per : L; run += L; if (L < .5) continue; const sk = tab.real(v.skE ? v.skE[i] : v.sk), nc = Math.max(1, Math.floor(T / sk.c + .35)), cu = T / nc, tx = (P[j][0] - P[i][0]) / L, ty = (P[j][1] - P[i][1]) / L, nx = ty, ny = -tx;
         const at = (u, y, d) => { const k = clamp((y - v.y0) / H, 0, 1), s = u / L, ax = P[i][0] + (P[j][0] - P[i][0]) * s, ay = P[i][1] + (P[j][1] - P[i][1]) * s, bx = Q[i][0] + (Q[j][0] - Q[i][0]) * s, by = Q[i][1] + (Q[j][1] - Q[i][1]) * s; return [ax + (bx - ax) * k + nx * d, ay + (by - ay) * k + ny * d, y]; };
         const wall = kit.col(sk.w), acc = kit.col(sk.a), slabC = sk.m & 16 ? acc : wall; // colours are sRGB hex: THREE turns them linear
         const lip = (a, e, y, h, d0, d1, c, K = kit) => { const A = at(a, y, d1), B = at(e, y, d1), C = at(e, y + h, d1), D = at(a, y + h, d1), A0 = at(a, y, d0), B0 = at(e, y, d0), C0 = at(e, y + h, d0), D0 = at(a, y + h, d0); K.quad(A, B, C, D, c); K.quad(D, C, C0, D0, c); K.quad(A0, B0, B, A, c); K.quad(A0, A, D, D0, c); K.quad(B, B0, C0, C, c); };
         const out = Math.max(.06, sk.o), f0 = Math.max(0, Math.ceil((v.y0 - sk.l) / sk.f - .02)), f1 = Math.floor((v.y1 - sk.l) / sk.f + .02);
-        for (let f = f0; f < f1; f++) { const y = sk.l + f * sk.f; if (sk.e && (f + 1) % sk.e === 0) continue; let a = null; const c0 = Math.floor(u0 / cu + 1e-4), c1 = Math.ceil((u0 + L) / cu - 1e-4);
-          if (sk.k) for (let c = c0; c <= c1; c++) { const on = c < c1 && twBal(sk.k, c, f, nc); if (on && a === null) a = c; if (!on && a !== null) { const e0 = Math.max(0, a * cu - u0), e1 = Math.min(L, c * cu - u0); a = null; if (e1 - e0 < .3) continue; lip(e0, e1, y, .28, 0, out, slabC);
-              if (sk.r === 1) lip(e0, e1, y + .28, 1.0, out - .14, out, wall); else { lip(e0, e1, y + 1.28, .05, out - .07, out - .01, acc); if (sk.r === 0) lip(e0, e1, y + .3, .98, out - .05, out - .03, one, gls); else for (let u = e0 + .1; u < e1; u += .28) lip(u, u + .03, y + .28, 1.0, out - .055, out - .025, acc); } } }
+        for (let f = f0; f < f1; f++) {
+          yield;
+          const y = sk.l + f * sk.f; if (sk.e && (f + 1) % sk.e === 0) continue; let a = null; const c0 = Math.floor(u0 / cu + 1e-4), c1 = Math.ceil((u0 + L) / cu - 1e-4);
+          if (sk.k) for (let c = c0; c <= c1; c++) { if (c > c0 && !(c % 32)) yield; const on = c < c1 && twBal(sk.k, c, f, nc); if (on && a === null) a = c; if (!on && a !== null) { const e0 = Math.max(0, a * cu - u0), e1 = Math.min(L, c * cu - u0); a = null; if (e1 - e0 < .3) continue; lip(e0, e1, y, .28, 0, out, slabC);
+              if (sk.r === 1) lip(e0, e1, y + .28, 1.0, out - .14, out, wall); else { lip(e0, e1, y + 1.28, .05, out - .07, out - .01, acc); if (sk.r === 0) lip(e0, e1, y + .3, .98, out - .05, out - .03, one, gls); else for (let u = e0 + .1, bar = 0; u < e1; u += .28) {
+                lip(u, u + .03, y + .28, 1.0, out - .055, out - .025, acc);
+                if (!(++bar % 32)) yield;
+              } } } }
           else if (sk.s > .02 && sk.o > .14) lip(0, L, y, sk.s * sk.f, 0, out, slabC); }
         const yb = Math.max(v.y0, sk.l), yt = v.y1; const fin = (u, w, d, c) => { if (u < -.01 || u > L + .01) return; const a = clamp(u - w / 2, 0, L), e = clamp(u + w / 2, 0, L), A = at(a, yb, d), B = at(e, yb, d), C = at(e, yt, d), D = at(a, yt, d); if (e - a < .01) return; kit.quad(A, B, C, D, c); kit.quad(at(a, yb, 0), A, D, at(a, yt, 0), c); kit.quad(B, at(e, yb, 0), at(e, yt, 0), C, c); };
-        if (sk.n && sk.p > .01) for (let c = Math.floor(u0 / cu); c * cu <= u0 + L + .01; c++) fin(c * cu - u0, sk.p * cu, sk.n, sk.m & 1 ? acc : wall);
-        else if (!sk.k && sk.u && L > 1.2) for (let k = Math.floor(u0 / cu * sk.u); k * cu / sk.u <= u0 + L; k++) fin(k * cu / sk.u - u0, .06, .07, acc); } }
-    const o = []; if (kit.P.length) { const m = new THREE.Mesh(kit.geometry(), mat); m.castShadow = true; m.receiveShadow = true; o.push(m); } if (gls.P.length) o.push(new THREE.Mesh(gls.geometry(), glass)); for (const m of o) { m.raycast = () => {}; m.visible = false; world.add(m); } return o;
+        if (sk.n && sk.p > .01) {
+          for (let c = Math.floor(u0 / cu); c * cu <= u0 + L + .01; c++) {
+            fin(c * cu - u0, sk.p * cu, sk.n, sk.m & 1 ? acc : wall);
+            if (!(c % 32)) yield;
+          }
+        } else if (!sk.k && sk.u && L > 1.2) {
+          for (let k = Math.floor(u0 / cu * sk.u); k * cu / sk.u <= u0 + L; k++) {
+            fin(k * cu / sk.u - u0, .06, .07, acc);
+            if (!(k % 32)) yield;
+          }
+        }
+        yield;
+      }
+    }
+    const o = [];
+    if (kit.size) {
+      const g = yield* kit.finish(b.hl || 0);
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = m.receiveShadow = true;
+      o.push(m);
+    }
+    if (gls.size) {
+      const g = yield* gls.finish(b.hl || 0);
+      o.push(new THREE.Mesh(g, glass));
+    }
+    // Publish the opaque and transparent parts together.
+    for (const m of o) {
+      m.raycast = () => {};
+      m.visible = false;
+      world.add(m);
+    }
+    return o;
   }
-  const R = 420, MAX = 12;
-  return { mat, count: () => shown.length, reset() {}, tick(x, y, show, cam = 0) { if (lowq) return; let L = []; if (show) { for (const b of list) { const d = Math.hypot(b.cx - x, b.cy - y); if (d < R) L.push([d, b]); } L.sort((p, q) => p[0] - q[0]); L = L.slice(0, MAX).map((q) => q[1]); }
-    let made = 0; for (const b of L) if (!cache.has(b) && made < 1) { cache.set(b, build(b)); made++; }
+  const R = 420, FAR = 1250, MAX = 34, MOST = 420000; let timing = 0; // FAR: from the air, what lies before the camera as well; MOST: triangles in all
+  return { mat, count: () => shown.length, get worst() { return timing; }, reset() {}, tick(x, y, show, cam = null) { if (lowq) return; const t0 = now(); let L = []; if (show) { const cx = cam ? cam.x : x, cy = cam ? -cam.z : y, ax = x - cx, ay = y - cy, al = Math.hypot(ax, ay) || 1; for (const b of list) { if (b.tw?.shell) continue; let d = Math.hypot(b.cx - x, b.cy - y); if (d >= R) d = 1e9; if (cam) { const vx = b.cx - cx, vy = b.cy - cy, e = Math.hypot(vx, vy); if (e < FAR && (e < 160 || (vx * ax + vy * ay) / al > e * .35)) d = Math.min(d, e * .8 * Math.sqrt(90 / Math.max(30, b.h))); } if (d < 1e8) L.push([d, b]); } L.sort((p, q) => p[0] - q[0]); L = L.slice(0, MAX).map((q) => q[1]); let sum = 0; L = L.filter((b) => (sum += (cache.get(b) || []).reduce((s, m) => s + m.geometry.attributes.position.count / 3, 0)) < MOST); }
+    if (pending && !L.includes(pending.b)) pending = null;
+    if (!pending) {
+      const b = L.find(item => !cache.has(item));
+      if (b) pending = { b, steps:build(b) };
+    }
+    if (pending) {
+      // Always make some progress, even if finding the nearest towers
+      // already took the available time. Limit publication to one per tick.
+      do {
+        const step = pending.steps.next();
+        if (step.done) {
+          cache.set(pending.b, step.value);
+          pending = null;
+          break;
+        }
+      } while (now() - t0 < 1.8);
+      timing = Math.max(timing, now() - t0);
+    }
     for (const b of shown) if (!L.includes(b)) for (const m of cache.get(b) || []) m.visible = false; for (const b of L) for (const m of cache.get(b) || []) m.visible = true; shown = L.filter((b) => cache.has(b));
-    if (cache.size > 40) for (const [b, o] of cache) { if (shown.includes(b)) continue; for (const m of o) { world.remove(m); m.geometry.dispose(); } cache.delete(b); if (cache.size <= 24) break; } } };
+    if (cache.size > 64) for (const [b, o] of cache) { if (shown.includes(b)) continue; for (const m of o) { world.remove(m); m.geometry.dispose(); } cache.delete(b); if (cache.size <= 44) break; } } };
 }
 let this_sign = null; export const signMesh = () => this_sign;

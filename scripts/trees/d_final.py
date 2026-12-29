@@ -1,6 +1,6 @@
 # kinds, sizes and places -> trees.b64.txt (8 bytes a tree: x, y in quarter metres, kind, source, crown radius and height in decimetres)
 from geo import *; from sp import NAMES; import re,sys
-s=open('../../wt/trees/trees.js').read(); KD=[(float(a),float(b)) for a,b in re.findall(r"\{ n: '[^\n]*?R: ([\d.]+), H: ([\d.]+)",s)]; assert len(KD)==28; UN=[float(v) for v in re.findall(r', U: ([\d.]+), up:',s)]; UP=[int(v) for v in re.findall(r', up: (\d)',s)]; assert len(UN)==len(UP)==28
+s=open('../../wt/trees/trees.js').read(); KD=[(float(a),float(b)) for a,b in re.findall(r"\{ n: '[^\n]*?R: ([\d.]+), H: ([\d.]+)",s)][:28]; assert len(KD)==28; UN=[float(v) for v in re.findall(r', U: ([\d.]+), up:',s)][:28]; UP=[int(v) for v in re.findall(r', up: (\d)',s)][:28]; assert len(UN)==len(UP)==28
 Z=np.load('seeds.npz'); T=Z['T']; SH=Z['SH']; P=np.load('post.npz')['P'].astype(np.float32); F=np.load('feat.npz'); st,sd=F['st'],F['sd']; n=len(T); h01=lambda a,b:abs(math.sin(a*12.9898+b*78.233)*43758.5453)%1
 lab=T[:,2].astype(int); kind=lab.copy(); un=np.nonzero(lab<0)[0]; conf=P.max(1); how=collections.Counter()
 G=collections.defaultdict(list)

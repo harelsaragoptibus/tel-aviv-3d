@@ -222,3 +222,19 @@ test('tree tile reuses rows while panning and invalidates on source edits withou
   assert.equal(tile.instanceMatrix,source);
   assert.equal(tile.instanceColor,colors);
 });
+
+test('late fleet variants are skipped on empty frames without hiding the first active bus',async()=>{
+  const {skipEmptyBatches}=await import('../instance-updates.mjs');
+  const city=new THREE.Group(),fleet=new THREE.Group();
+  const seen=[];
+  const draw=skipEmptyBatches(city,()=>seen.push(fleet.children.filter(m=>m.visible).length),fleet);
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial(),1);
+  mesh.count=0;
+  fleet.add(mesh);
+  draw();
+  assert.ok(mesh.visible);
+  mesh.count=1;draw();
+  mesh.count=0;draw();
+  mesh.add(new THREE.Group());draw();
+  assert.deepEqual(seen,[0,1,0,1]);
+});

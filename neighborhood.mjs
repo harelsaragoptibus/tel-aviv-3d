@@ -44,8 +44,11 @@ export function neighborhood(keys, load, install, recover, limit = 12) {
   let installed = new Set();
   // Entrances reach 135 m and a complete 60 m border cell can be used.
   // Retain it while prefetching the outer 100 m of the next neighborhood.
+  function contains(w,s,e,n) {
+    return coverage(w,s,e,n).every(k => !available.has(k) || installed.has(k));
+  }
   function covers(x, y) {
-    return coverage(x-200, y-200, x+200, y+200).every(k => !available.has(k) || installed.has(k));
+    return contains(x-200,y-200,x+200,y+200);
   }
   function update(x, y, distance) {
     if (recovering || distance > 650) return ready;
@@ -72,7 +75,7 @@ export function neighborhood(keys, load, install, recover, limit = 12) {
     }).catch(async error => {
       if (generation !== token) return;
       cache.clear();
-      recovering = recover(error).then(install);
+      recovering = recover(error).then(data=>{install(data);installed=new Set(available);});
       await recovering;
       covered = true;
       current = next;
@@ -80,6 +83,6 @@ export function neighborhood(keys, load, install, recover, limit = 12) {
     ready.catch(error => console.warn('Neighborhood unavailable', error));
     return ready;
   }
-  return { update, get ready() { return ready; }, get loaded() { return covered; },
+  return { update, contains, get ready() { return ready; }, get loaded() { return covered; },
     get cached() { return cache.size; }, get region() { return current; } };
 }

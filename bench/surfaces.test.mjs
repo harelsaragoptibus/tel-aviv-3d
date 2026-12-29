@@ -6,9 +6,9 @@ import { partitionSurface, extractSurface, surfacePages, triangulateLand } from 
 import { StreetSolids } from '../street-solids.mjs';
 
 const tick = async () => {};
-function fixture() {
+function fixture(north=0) {
   const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 100);
-  camera.position.z = 10;
+  camera.position.z = 10-north;
   const stream = spatialStream(camera, new THREE.DirectionalLight());
   const world = new THREE.Group(), pick = new Set();
   const pages = surfacePages(stream, world, pick, m => {
@@ -88,9 +88,10 @@ test('land matches Three winding, holes, repeated corners and large closed outli
 });
 
 test('terrain enters by the far end of a ring and is rebuilt on return', () => {
-  const { pages, world, move } = fixture();
+  // Test a flat 900 m strip beyond the survey. An in-town strip is subdivided.
+  const { pages, world, move } = fixture(8000);
   const m = new THREE.Mesh();
-  pages.land(m, [{ r:[[900,0, 0,0, 0,2, 900,2]] }, { r:[[1800,0, 1801,0, 1801,1]] }], .05);
+  pages.land(m, [{ r:[[900,8000, 0,8000, 0,8002, 900,8002]] }, { r:[[1800,8000, 1801,8000, 1801,8001]] }], .05);
   move(0);
   const first = m.geometry;
   const positions = first.attributes.position.array.slice();
@@ -182,10 +183,11 @@ test('a moved preview can populate new pages before the synchronous handoff', as
 });
 
 test('pooled street cells retain survey order and dispose the shared beach copy at growth', async () => {
-  const { move, pages } = fixture();
+  const { move, pages } = fixture(8000);
   const m = new THREE.Mesh();
   m.userData.kind = 'road';
   const geometry = { ...source, pos:source.pos.slice() };
+  for(let i=2;i<geometry.pos.length;i+=3) geometry.pos[i]-=8000;
   // The first triangle spans the grid seam, so both cells enter at 500.
   for (let i=9;i<18;i+=3) geometry.pos[i] -= 800;
   await pages.street(m,geometry,.1,tick);

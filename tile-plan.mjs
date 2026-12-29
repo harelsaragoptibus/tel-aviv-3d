@@ -1,9 +1,10 @@
-import { curvedEdges } from './geometry.mjs?v=2';
-import { homeRoofs } from './roof-layout.mjs?v=1';
+import { shadowShell } from './shadow-shell.mjs?v=141';
+import { curvedEdges } from './geometry.mjs?v=141';
+import { homeRoofs } from './roof-layout.mjs?v=141';
 
 // Compute the city-wide inputs for roofs and street life without triangulating
 // distant walls. Bounds include setbacks, sloping towers and open ground floors.
-export function planTile(buildings) {
+export function planTile(buildings, three) {
   const metadata = [], spots = [];
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   function extend(points) {
@@ -30,6 +31,8 @@ export function planTile(buildings) {
     if (b.residential) spots.push({ b, h: roofY ?? b.h, A: b.area });
   }
   const fixtures = homeRoofs(spots);
+  const centre = buildings[0]?.centre;
+  if (centre) Object.assign(fixtures,shadowShell(buildings,centre,three));
   buildings.forEach((b, i) => {
     if (b.residential) Object.assign(metadata[i], { box: b.box, hot: b.hot });
   });

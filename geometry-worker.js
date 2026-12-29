@@ -1,7 +1,7 @@
-import { runtimeGeometry } from './runtime-geometry.mjs?v=1';
-import { planTile } from './tile-plan.mjs?v=2';
-import { evenLamps } from './night.js?v=6';
-import { buildTile, fitCrowns } from './geometry.mjs?v=2';
+import { runtimeGeometry } from './runtime-geometry.mjs?v=141';
+import { planTile } from './tile-plan.mjs?v=141';
+import { evenLamps } from './night.js?v=141';
+import { buildTile, fitCrowns } from './geometry.mjs?v=141';
 
 // Workers have no document import map. Use the exact URL resolved by the page.
 let three;
@@ -13,7 +13,7 @@ self.onmessage = async ({ data: { task, input, threeURL, runtime } }) => {
       return;
     }
     const result = runtime ? runtimeGeometry(task, input, three ??= await import(threeURL))
-      : task === 'plan' ? planTile(input) : task === 'lamps' ? { gain: evenLamps(input) } : task === 'buildings'
+      : task === 'plan' ? planTile(input,three ??= await import(threeURL)) : task === 'lamps' ? { gain: evenLamps(input) } : task === 'buildings'
       ? buildTile(input, three ??= await import(threeURL))
       : await fitCrowns(input);
     const buffers = Object.values(result ?? {}).filter(ArrayBuffer.isView).map(a => a.buffer);

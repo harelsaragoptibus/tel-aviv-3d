@@ -1,4 +1,4 @@
-import { uploadSpan, uploadPrefix } from './dynamic-buffers.mjs?v=1';
+import { uploadSpan, uploadPrefix } from './dynamic-buffers.mjs?v=141';
 
 // Vehicle and pedestrian writers regenerate a prefix each tick, even for
 // parked vehicles. Compare the actual Float32 bits so nearly equal positions
@@ -47,7 +47,7 @@ export function uploadChangedInstances(mesh, extra) {
 
 // Three prepares materials and uploads attributes before testing count.
 // Collect uncullable leaves only when the simulation adds a new set of models.
-export function skipEmptyBatches(world, draw) {
+export function skipEmptyBatches(world, draw, fleet) {
   const batches = [], hidden = [];
   function refresh() {
     batches.length = 0;
@@ -57,6 +57,14 @@ export function skipEmptyBatches(world, draw) {
   }
   function render() {
     try {
+      // Fleet models live beside the town. Operators and trailers can
+      // arrive between frames, after the simulation caches were built.
+      if(fleet?.visible)for(const m of fleet.children){
+        if(m.visible&&m.isInstancedMesh&&!m.count&&!m.children.length){
+          hidden.push(m);
+          m.visible=false;
+        }
+      }
       for (const m of batches) {
         if (m.visible && !m.count && !m.children.length) {
           hidden.push(m);

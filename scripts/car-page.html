@@ -1,0 +1,69 @@
+<!doctype html><title>car converter</title>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Runs in a browser because the sources need its image decoders and its
+// rasteriser: a triangle nobody can see from outside is thrown away here.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const R = 1400, renderer = new THREE.WebGLRenderer({ antialias: false });
+const target = new THREE.WebGLRenderTarget(R, R, { colorSpace: THREE.NoColorSpace });
+const b64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const mean = (img) => { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let s = [0, 0, 0]; for (let i = 0; i < 256; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 64; return '#' + s.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''); };
+window.convert = async (url, spec) => {
+  const rules = spec.rules.map(([src, flags, cls, color, mesh]) => [new RegExp(src, flags), cls, color, mesh && new RegExp(mesh, 'i')]), label = (m) => { let s = ''; for (let o = m; o; o = o.parent) s += ' ' + o.name; return s; };
+  const root = (await new GLTFLoader().loadAsync(url)).scene; root.updateMatrixWorld(true);
+  const parts = [], turn = new THREE.Matrix4(), v = new THREE.Vector3();
+  if (spec.fwd === 'z') turn.makeRotationY(Math.PI / 2); else if (spec.fwd === '-x') turn.makeRotationY(Math.PI); else if (spec.fwd === '-z') turn.makeRotationY(-Math.PI / 2);
+  root.traverse((m) => { if (!m.isMesh) return;
+    const mat = [].concat(m.material)[0], rule = rules.find((r) => r[0].test(mat.name) && (!r[3] || r[3].test(label(m)))); if (!rule) return; if (rule[1] === 'drop') return; // 'clear': the cover of a lamp, kept for the panes
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); if (!g.attributes.normal) g.computeVertexNormals();
+    if (spec.clip) { const p = g.attributes.position; v.fromBufferAttribute(p, 0).applyMatrix4(m.matrixWorld); }
+    const keep = [], p0 = g.attributes.position; for (let i = 0; i < p0.count; i += 3) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); if (!spec.clip || (v.z > spec.clip[0] && v.y < spec.clip[1])) keep.push(i); }
+    const n = keep.length * 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), M = turn.clone().multiply(m.matrixWorld), N = new THREE.Matrix3().getNormalMatrix(M), U = g.attributes.uv; let k = 0;
+    for (const i of keep) for (let j = 0; j < 3; j++, k++) { v.fromBufferAttribute(p0, i + j).applyMatrix4(M).toArray(pos, k * 3); v.fromBufferAttribute(g.attributes.normal, i + j).applyMatrix3(N).normalize().toArray(nor, k * 3); if (U) { uv[k * 2] = U.getX(i + j); uv[k * 2 + 1] = U.getY(i + j); } }
+    const map = mat.map || mat.emissiveMap; let image = null;
+    if (rule[1].startsWith('tex') && map) { const c = document.createElement('canvas'); c.width = c.height = 224; const x = c.getContext('2d'); x.fillStyle = '#' + mat.color.getHexString(); x.fillRect(0, 0, 224, 224); x.drawImage(map.image, 0, 0, 224, 224); if (rule[2]) { x.globalCompositeOperation = 'multiply'; x.fillStyle = rule[2]; x.fillRect(0, 0, 224, 224); } image = c.toDataURL('image/png'); }
+    if (n) parts.push({ cls: rule[1], name: mat.name, color: rule[2] || (map ? mean(map.image) : '#' + mat.color.getHexString()), image, pos, nor, uv }); });
+  // to metres, wheels on the ground, axles symmetric about the origin
+  const box = new THREE.Box3(); for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) box.expandByPoint(v.fromArray(p.pos, i));
+  const s = spec.len / (box.max.x - box.min.x), mid = (box.min.z + box.max.z) / 2, low = box.min.y, cx = (box.min.x + box.max.x) / 2;
+  for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] = (p.pos[i] - cx) * s; p.pos[i + 1] = (p.pos[i + 1] - low) * s; p.pos[i + 2] = (p.pos[i + 2] - mid) * s; }
+  // cut: one source material split by place, [name, [x0, y0, z0, x1, y1, z1] in metres, class, colour]
+  const divide = (p, test, cls, color) => { const yes = [], no = []; for (let t = 0; t < p.pos.length / 9; t++) { const q = p.pos.subarray(t * 9, t * 9 + 9); (test((q[0] + q[3] + q[6]) / 3, (q[1] + q[4] + q[7]) / 3, (q[2] + q[5] + q[8]) / 3) ? yes : no).push(t); } const take = (ids) => { const g = { pos: new Float32Array(ids.length * 9), nor: new Float32Array(ids.length * 9), uv: new Float32Array(ids.length * 6) }; ids.forEach((t, i) => { g.pos.set(p.pos.subarray(t * 9, t * 9 + 9), i * 9); g.nor.set(p.nor.subarray(t * 9, t * 9 + 9), i * 9); g.uv.set(p.uv.subarray(t * 6, t * 6 + 6), i * 6); }); return g; }; const out = no.length ? [{ ...p, ...take(no) }] : []; if (yes.length && cls !== 'drop') out.push({ ...p, ...take(yes), cls, color: color || p.color, image: null }); return out; };
+  const replace = (list) => parts.splice(0, parts.length, ...list);
+  for (const [name, b, cls, color] of spec.cut || []) { const re = new RegExp(name); replace(parts.flatMap((p) => re.test(p.name) ? divide(p, (x, y, z) => x >= b[0] && y >= b[1] && Math.abs(z) >= b[2] && x <= b[3] && y <= b[4] && Math.abs(z) <= b[5], cls, color) : [p])); }
+  // covers of lamps are glass too: out before they can hide the lamp. Plates in the tyre material go as well.
+  replace(parts.flatMap((p) => p.cls === 'glass' ? divide(p, (x, y) => y <= spec.belt - .12, 'clear') : p.cls === 'tyre' ? divide(p, (x, y, z) => Math.abs(z) < spec.w * .25, 'drop') : [p]));
+  const wheels = [0, 1, 2, 3].map(() => new THREE.Box3());
+  for (const p of parts) if (p.cls === 'tyre') for (let i = 0; i < p.pos.length; i += 3) wheels[(p.pos[i] > 0) * 2 + (p.pos[i + 2] > 0)].expandByPoint(v.fromArray(p.pos, i));
+  const W = wheels.map((b) => ({ c: b.getCenter(new THREE.Vector3()).toArray(), r: (b.max.y - b.min.y) / 2, z: [b.min.z, b.max.z] }));
+  const shift = (W[0].c[0] + W[1].c[0] + W[2].c[0] + W[3].c[0]) / 4; for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) p.pos[i] -= shift; for (const w of W) w.c[0] -= shift;
+  // every triangle its own colour, drawn from all round
+  const total = parts.reduce((n, p) => n + p.pos.length / 9, 0), all = new Float32Array(total * 9), id = new Uint8Array(total * 12); let o = 0;
+  for (const p of parts) { p.at = o / 9; all.set(p.pos, o); o += p.pos.length; }
+  for (let t = 0; t < total; t++) for (let j = 0; j < 3; j++) { const q = t + 1; id.set([q & 255, q >> 8 & 255, q >> 16, 255], (t * 3 + j) * 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(all, 3)); g.setAttribute('tag', new THREE.BufferAttribute(id, 4, true));
+  // Three looks: at the car as it stands; at the cabin, with the panes taken out; at the covers of the lamps.
+  const layer = (p) => p.cls === 'cabin' ? 1 : p.cls === 'clear' ? 2 : 0, range = (keep) => { const ix = []; for (const p of parts) if (keep(p)) for (let i = p.at * 3; i < p.at * 3 + p.pos.length / 3; i++) ix.push(i); return new THREE.BufferAttribute(new Uint32Array(ix), 1); }, solid = [(p) => !layer(p), (p) => p.cls !== 'glass' && p.cls !== 'clear', (p) => layer(p) !== 1], from = new Uint8Array(total); for (const p of parts) from.fill(layer(p), p.at, p.at + p.pos.length / 9);
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(g, new THREE.RawShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'precision highp float; uniform mat4 projectionMatrix, modelViewMatrix; attribute vec3 position; attribute vec4 tag; varying vec4 c; void main(){ c = tag; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'precision highp float; varying vec4 c; void main(){ gl_FragColor = c; }' })); mesh.frustumCulled = false; scene.add(mesh);
+  const seen = new Uint32Array(total), look = new Float32Array(total * 3), px = new Uint8Array(R * R * 4), e = spec.len * .56, cam = new THREE.OrthographicCamera(-e, e, e, -e, .1, 40), eye = new THREE.Vector3();
+  const views = []; for (const el of [2, 14, 32, 58]) for (let a = 0; a < 16; a++) views.push([a * 22.5 + el, el]); views.push([0, 89]);
+  renderer.setClearColor(0, 0); renderer.setRenderTarget(target);
+  for (let pass = 0; pass < 3; pass++) { if (pass && !from.includes(pass)) continue; g.setIndex(range(solid[pass])); for (const [a, el] of views) { const A = a * Math.PI / 180, E = el * Math.PI / 180; eye.set(Math.cos(A) * Math.cos(E), Math.sin(E), Math.sin(A) * Math.cos(E)); cam.position.copy(eye).multiplyScalar(12).add(v.set(0, spec.h / 2, 0)); cam.lookAt(0, spec.h / 2, 0); renderer.clear(); renderer.render(scene, cam); renderer.readRenderTargetPixels(target, 0, 0, R, R, px);
+    let last = 0; for (let i = 0; i < px.length; i += 4) { const q = px[i] | px[i + 1] << 8 | px[i + 2] << 16; if (!q || q > total || from[q - 1] !== pass) continue; seen[q - 1]++; if (q !== last) { look[q * 3 - 3] += eye.x; look[q * 3 - 2] += eye.y; look[q * 3 - 1] += eye.z; last = q; } } } }
+  renderer.setRenderTarget(null);
+  const out = []; for (const p of parts) { const n = p.pos.length / 9, vis = seen.slice(p.at, p.at + n); out.push({ cls: p.cls, name: p.name, color: p.color, image: p.image, pos: b64(p.pos), nor: b64(p.nor), uv: b64(p.uv), seen: b64(vis), look: b64(look.slice(p.at * 3, (p.at + n) * 3)) }); }
+  g.dispose(); return { parts: out, wheels: W, total, size: [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z].map((q) => q * s) };
+};
+// the finished near wheel, seen square on: the picture on the distant one
+window.bakeWheel = async (parts, x, y, z, r, f) => { const scene = new THREE.Scene(), rgb = (c) => new THREE.Color(c), S = 384; scene.add(new THREE.HemisphereLight(0xffffff, 0x55575a, 1.25)); const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1.2, 2.4, 2.2 * f); scene.add(sun);
+  for (const p of parts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.nor), 3)); g.setIndex(p.idx); scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: rgb(p.color), roughness: .45, metalness: 0, side: THREE.DoubleSide }))); }
+  const cam = new THREE.OrthographicCamera(-r, r, r, -r, .01, 4); cam.position.set(x, y, z + f * 2); cam.lookAt(x, y, z); renderer.setSize(S, S); renderer.setClearColor(0x0c0d0e, 1); renderer.setRenderTarget(null); renderer.render(scene, cam); const c = document.createElement('canvas'); c.width = 128; c.height = 112; const k = c.getContext('2d'); k.imageSmoothingQuality = 'high'; k.drawImage(renderer.domElement, 0, 0, 128, 112); return c.toDataURL('image/png'); };
+window.paintAtlas = async (colors, images, rims) => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); const old = new Image(); old.src = '/seats'; await old.decode();
+  x.drawImage(old, 0, old.height / 2, old.width, old.height / 2, 0, 512, 1024, 512);
+  colors.forEach(([col, a], i) => { x.fillStyle = col + a.toString(16).padStart(2, '0'); x.clearRect(i % 32 * 32, (i >> 5) * 32, 32, 32); x.fillRect(i % 32 * 32, (i >> 5) * 32, 32, 32); });
+  for (let i = 0; i < images.length; i++) { const X = i % 4 * 256, Y = 64 + (i >> 2) * 224; x.clearRect(X, Y, 256, 224); x.globalAlpha = images[i] === "plate" ? .5 : .345; if (images[i] === 'plate') { x.fillStyle = '#f2b705'; x.fillRect(X, Y, 256, 56); x.fillStyle = '#1d3f94'; x.fillRect(X, Y, 26, 56); x.fillStyle = '#fff'; x.font = '700 13px Arial'; x.textAlign = 'center'; x.fillText('IL', X + 13, Y + 48); x.fillStyle = '#0c0c0c'; x.font = '700 45px Arial'; x.textBaseline = 'middle'; x.fillText('00-000-00', X + 142, Y + 31, 216); x.textBaseline = 'alphabetic'; x.fillStyle = '#f7c51e'; x.fillRect(X, Y + 64, 256, 80); x.fillStyle = '#111'; x.font = '700 64px Arial'; x.fillText('TAXI', X + 128, Y + 127); } else { const im = new Image(); im.src = images[i]; await im.decode(); x.drawImage(im, X, Y, 256, 224); } x.globalAlpha = 1; }
+  for (let i = 0; i < rims.length; i++) { const im = new Image(); im.src = rims[i]; await im.decode(); const X = 256 + (i % 6) * 128, Y = 288 + Math.floor(i / 6) * 112; x.clearRect(X, Y, 128, 112); x.globalAlpha = .345; x.drawImage(im, X, Y, 128, 112); x.globalAlpha = 1; }
+  return c.toDataURL('image/webp', .92); };
+window.ready = true;
+</script>

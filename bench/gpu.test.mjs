@@ -15,7 +15,7 @@ function setup() {
   return { scene, camera, sun };
 }
 
-test('tree draw preserves original order, colour and off-camera shadow casters', () => {
+test('tree draw puts what the camera sees first, then the shadow casters off camera, and restores the source', () => {
   const { scene, camera, sun } = setup();
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 8);
   mesh.userData.kind = 'tree-near';
@@ -35,7 +35,11 @@ test('tree draw preserves original order, colour and off-camera shadow casters',
       assert.equal(mesh.instanceColor.getX(n), id);
     });
   };
-  render(() => check([1, 3]));
+  render(() => {
+    check([3, 1]);
+    mesh.onBeforeRender(); // the picture itself draws only the first of them
+    assert.equal(mesh.count, 1);
+  });
   camera.position.x = 30;
   render(() => check([0, 1]));
   mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(90, 0, 0));

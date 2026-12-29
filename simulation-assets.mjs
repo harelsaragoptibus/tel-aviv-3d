@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { loadPacked } from './packed-assets.mjs?v=1';
+import { warmModels } from './gpu-warmup.mjs?v=141';
+import { loadPacked } from './packed-assets.mjs?v=141';
 
 // The simulation owns the instances, transforms and animation clocks.
 // Only the vertex buffers, animation frames and skins have a residency
 // lifetime. Share them across parked/moving cars and walking/posed people.
 export function simulationAssets(v, yieldBatch, low, renderer, camera, scene, post) {
   const groups = [];
-  function group(load) {
+  function group(load, sharedCarMaterials = false) {
     const meshes = [], textures = new Set();
     function bind(mesh, geometry, skin, animation) {
       mesh.geometry = geometry;
@@ -32,34 +33,28 @@ export function simulationAssets(v, yieldBatch, low, renderer, camera, scene, po
       for (const tex of textures) tex.dispose();
       textures.clear();
     }
+    const mark = step => performance.mark?.((sharedCarMaterials ? 'cars ' : 'people ') + step);
     const page = residency(async () => {
+      mark('wanted');
       await load(bind);
+      mark('read');
       // Stage the real maps before the first draw. Compile with the same
       // light and output configuration as the main pass, while still hidden.
       for (const texture of textures) {
         renderer.initTexture(texture);
         await yieldBatch();
       }
-      const group = new THREE.Group();
-      const target = post ? new THREE.WebGLRenderTarget(1,1) : null;
-      const pending = [];
-      try {
-        for (let i = 0; i < meshes.length; i += 4) {
-          group.children = meshes.slice(i, i+4);
-          const previous = renderer.getRenderTarget();
-          try {
-            if (target) renderer.setRenderTarget(target);
-            pending.push(renderer.compileAsync(group, camera, scene));
-          } finally {
-            renderer.setRenderTarget(previous);
-          }
-          await yieldBatch();
-        }
-        await Promise.all(pending);
-      } finally { target?.dispose(); }
+      // Both car LODs and all paint variants have identical attributes
+      // within each material. Compile one parked and one driving mesh.
+      const samples = sharedCarMaterials
+        ? [...new Map(meshes.filter(m => m.geometry.attributes.aKind).map(m => [m.material,m])).values()]
+        : meshes;
+      await warmModels(renderer, scene, camera, post, samples, yieldBatch, () => mark('sent to compile'));
+      mark('ready');
     }, release);
     groups.push({ page, meshes });
-    return (m) => { m.visible = false; meshes.push(m); };
+    const register = (m) => { m.visible = false; if(m.userData)m.userData.deferredSkin=true; meshes.push(m); };
+    return Object.assign(register, { page });
   }
   async function binary(name) {
     const data = await loadPacked(name, v);
@@ -107,11 +102,15 @@ export function simulationAssets(v, yieldBatch, low, renderer, camera, scene, po
     const data = cars ?? vehicleData();
     cars = null;
     const [{ bytes, compact }, atlas] = await data;
+    let start = performance.now();
     for (const models of vehicles) {
       for (const model of models) model(bytes, atlas, bind, !!compact);
-      await yieldBatch();
+      if (performance.now()-start > 3) {
+        await yieldBatch();
+        start = performance.now();
+      }
     }
-  });
+  }, true);
   const person = group(async bind => {
     const data = people ?? peopleData(avatars.length);
     people = null;
@@ -129,6 +128,7 @@ export function simulationAssets(v, yieldBatch, low, renderer, camera, scene, po
     }
   }
   return { vehicles, avatars, car, person, prime, update,
+    get carsLoaded() { return car.page.loaded; },
     get loaded() { return groups.every(g => g.page.loaded); },
     get ready() { return Promise.all(groups.map(g => g.page.ready)); } };
 }

@@ -1,4 +1,5 @@
-import { preparePartSteps, updateLayer } from './road-layer.mjs?v=4';
+import { paintVisibility } from './road-paint.mjs?v=141';
+import { preparePartSteps, updateLayer } from './road-layer.mjs?v=141';
 import * as THREE from 'three';
 
 export const roadLayers = ['sidewalk','asphalt','motorway','walk','plazaWalk','cycle','mark','kerb','kerbFace','kerbK','kerbD'];
@@ -111,7 +112,7 @@ function finish(job) {
   return result.value;
 }
 
-export function registerRoads(cells, { stream, world, roadMeshes, materials, styles,
+export function registerRoads(cells, { camera, stream, world, roadMeshes, materials, styles,
   kerbMaterial, flatLayer, drawRoad, drawEnd, levels, drop }) {
   const root = new THREE.Group();
   root.userData.noPhoto = true;
@@ -131,7 +132,7 @@ export function registerRoads(cells, { stream, world, roadMeshes, materials, sty
     stream.watch(bounds, () => begin(cell), install, () => {
       mark(active.get(cell));
       active.delete(cell);
-    });
+    }, null, 1);
   }
   function layer(k, parts, old) {
     return updateLayer(old, parts, g => {
@@ -148,6 +149,7 @@ export function registerRoads(cells, { stream, world, roadMeshes, materials, sty
     }, levels, drop);
   }
   function flush() {
+    paintVisibility(camera,active,dirty,globalThis.innerHeight);
     if (!dirty.size) return;
     // Raycaster breaks equal-distance ties in input order. Rebuild this
     // small set in survey layer order even when only one buffer grew.
@@ -155,7 +157,7 @@ export function registerRoads(cells, { stream, world, roadMeshes, materials, sty
     for (const k of roadLayers) {
       if (!dirty.has(k)) continue;
       const parts = [];
-      for (const layers of active.values()) if (layers[k]) parts.push(layers[k]);
+      for (const layers of active.values()) if (layers[k] && layers[k].ink !== false) parts.push(layers[k]);
       const old = meshes.get(k);
       const mesh = parts.length ? layer(k, parts, old) : null;
       if (old === mesh) continue;

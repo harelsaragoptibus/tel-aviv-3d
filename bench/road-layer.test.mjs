@@ -98,7 +98,13 @@ test('warmup yields within a road cell and prefetch stays off screen until entry
   camera.position.x = 500;
   stream.update(); pages.flush();
   assert.equal(calls,96);
-  assert.deepEqual(roads([...roadMeshes][0]),cells[2].ids);
+  // At x=500 this cell crosses the limit of the city height field.
+  // Picking visits both lists. Each must retain the survey order.
+  const m=[...roadMeshes][0];
+  const upper=m.children.find(o=>o.userData.hill);
+  const rows=[roads(m),roads(upper)];
+  for(const a of rows)assert.deepEqual(a,[...a].sort((x,y)=>x-y));
+  assert.deepEqual(rows.flat().sort((x,y)=>x-y),cells[2].ids);
 });
 
 test('equal-distance picks preserve layer priority after independent buffer growth', () => {
@@ -155,4 +161,112 @@ test('pooled deck paint retains all four shader inputs per vertex', () => {
   const mesh = update(null,[deck]);
   assert.equal(mesh.geometry.attributes.ka.itemSize,4);
   assert.deepEqual(mesh.geometry.attributes.ka.array.slice(0,12),deck.ka);
+});
+
+test('coastal growth leaves room for the next neighbourhood without re-uploading the first', () => {
+  // Build short, already tessellated pages. Include the independent
+  // high, low and hill index lists, like the layers spanning the waterline.
+  function page(order, count) {
+    const p = part(order,count, -10);
+    p.idx = p.low = p.hill = new Uint32Array([0,1,2,1,2,3,0,2,3,1,4,5]);
+    p.runs[0] = { part:p, order, start:0,end:12,lowStart:0,lowEnd:12,hillStart:0,hillEnd:12 };
+    return p;
+  }
+  const a = page(3, 118000), b = page(8, 72000);
+  b.low = b.hill = b.idx.subarray(0,3);
+  b.runs[0].lowEnd = b.runs[0].hillEnd = 3;
+  const mesh = update(null,[a]);
+  const pos = mesh.geometry.attributes.position;
+  assert.ok(update(mesh,[a,b]) === mesh);
+  assert.deepEqual(pos.updateRanges,[{ start:a.n*3, count:b.n*3 }]);
+  assert.ok(pos.count <= 2*a.n);
+  assert.deepEqual(roads(mesh),[3,3,3,3,8,8,8,8]);
+  for (const c of mesh.children) assert.deepEqual(roads(c),[3,3,3,3,8]);
+});
+
+test('interleaved erasures and insertions move retained indices without rebuilding them', () => {
+  // One cell contributes to all three lists at several disjoint survey
+  // positions. Alternate left and right shifts within the very same flush.
+  function cell(id,orders) {
+    const p = part(id,8,-10);
+    p.idx = p.low = p.hill = new Uint32Array(orders.length*3);
+    p.runs = orders.map((order,i) => {
+      const start = i*3, end = start+3;
+      p.idx.set([0,1,2+i],start);
+      return { part:p, order,start,end,lowStart:start,lowEnd:end,hillStart:start,hillEnd:end };
+    });
+    return p;
+  }
+  const a = cell(1,[2,4,6,8,10]), b = cell(2,[3,3,7,7,11]), c = cell(3,[1,5,5,9,9]);
+  let reads = 0;
+  a.idx = a.low = a.hill = new Proxy(a.idx, {
+    get(target,key) {
+      if (key !== 'length') reads++;
+      return target[key];
+    },
+  });
+  const m = update(null,[a,b]), pos = m.geometry.attributes.position;
+  reads = 0;
+  assert.equal(update(m,[a,c]),m);
+  assert.equal(reads,0);
+  for (const child of [m,...m.children]) {
+    assert.deepEqual(roads(child),[3,1,1,3,3,1,1,3,3,1]);
+    assert.deepEqual([...child.geometry.index.array.slice(0,30)].filter((_,i) => i%3 === 2),
+      [10,2,3,11,12,4,5,13,14,6]);
+  }
+  // Reuse an evicted object after its former slot is already occupied.
+  // The return must not alias the newer cell.
+  assert.equal(update(m,[b,c]),m);
+  assert.notEqual(b.offset,c.offset);
+  for (const child of [m,...m.children])
+    assert.deepEqual(roads(child),[3,2,2,3,3,2,2,3,3,2]);
+  assert.equal(m.geometry.attributes.position,pos);
+});
+
+test('pending uploads cover every changed stream across promotion, invisible frames and reordering', () => {
+  function page(id) {
+    const p = part(id,7,id%2 ? -10 : 10), flat = [], hill = [], low = [];
+    p.runs = [];
+    for (let k=0; k<4; k++) {
+      const start = flat.length, hillStart = hill.length, lowStart = low.length;
+      const tri = [0,1,2+k];
+      (id%3 === 0 || (id+k)%4 === 0 ? hill : flat).push(...tri);
+      if (id%2) low.push(...tri);
+      p.runs.push({part:p,order:k*5+id%5,start,end:flat.length,
+        hillStart,hillEnd:hill.length,lowStart,lowEnd:low.length});
+    }
+    p.idx = Uint32Array.from(flat);
+    p.hill = Uint32Array.from(hill);
+    p.low = Uint32Array.from(low);
+    return p;
+  }
+  const pool = Array.from({length:13},(_,i) => page(i)), gpu = new WeakMap();
+  let mesh, seed = 99;
+  const random = n => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)%n;
+  for (let frame=0; frame<90; frame++) {
+    const ids = frame%9 === 1 ? [3,6,0] : [...new Set(Array.from({length:6},()=>random(13)))];
+    const parts = ids.map(i => pool[i]);
+    mesh = update(mesh,parts);
+    const sorted = parts.flatMap(p=>p.runs).sort((a,b)=>a.order-b.order);
+    const allRaised = parts.every(p=>!p.idx.length);
+    for (const child of [mesh,...mesh.children]) {
+      const { index,drawRange } = child.geometry;
+      const beach = child.userData.beach;
+      const raised = !!child.userData.hill;
+      const key = beach ? 'low' : raised || allRaised ? 'hill' : 'idx';
+      const expected = [];
+      if (!raised || !allRaised) for (const r of sorted) {
+        const s = key==='idx' ? r.start : r[key+'Start'], e = key==='idx' ? r.end : r[key+'End'];
+        for (let i=s;i<e;i++) expected.push(r.part[key][i] + r.part.offset);
+      }
+      assert.equal(drawRange.count,expected.length);
+      assert.deepEqual(Array.from(index.array.subarray(0,drawRange.count)),expected);
+      if (frame%3 !== 2) continue; // Simulate a culled mesh with pending edits.
+      if (!gpu.has(index)) gpu.set(index,index.array.slice());
+      const copy = gpu.get(index);
+      for (const {start,count} of index.updateRanges) copy.set(index.array.subarray(start,start+count),start);
+      index.clearUpdateRanges();
+      assert.deepEqual(Array.from(copy.subarray(0,drawRange.count)),expected);
+    }
+  }
 });

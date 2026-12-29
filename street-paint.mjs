@@ -191,6 +191,10 @@ export function ownership() {
         if (edges.some(f => face.every(q => f(q) <= 0))) continue;
         const own = planes(face);
         if (own.some(f => other.face.every(q => f(q) <= 0))) continue;
+        // Inferred edges have negative keys. A conflict with a surveyed
+        // or locally corrected run always belongs to that run.
+        if(key<0 && other.key>=0){cut(item,edges);continue;}
+        if(other.key<0 && key>=0){cut(other,own);continue;}
         // Distance from the measured (road-facing) edge inside each strip.
         const diff = q => item.distance(q)-other.distance(q);
         const tie = face.every(q => Math.abs(diff(q)) < 1e-8);

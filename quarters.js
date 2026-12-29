@@ -1,10 +1,14 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=1';
+import {portRoof,warehouseBay} from './port-roofs.mjs?v=141';
+import {coveredPermit} from './eshkol-plan.mjs?v=141';
+import {clayCourse,ridgeCaps} from './ridge-tiles.mjs?v=141';
+import { roofPlanes, edgeKnots } from './roof-planes.mjs?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=141';
 // Places with a look of their own: churches, the halls of Jaffa port, the Rabin Centre, a walled compound, and close to the
 // viewer painted roller doors (own abstract designs) and the triple arches of Ajami. Data: kinds.json (own, old, walled,
 // trees). Also the tiled hip roof laid on the real outline of a house, with an edge of its own thickness.
 import * as THREE from 'three';
-import { offsetRing } from './towers.js?v=3';
-import { bayOf } from './fronts.js?v=6';
+import { offsetRing } from './towers.js?v=141';
+import { bayOf } from './fronts.js?v=141';
 
 const fr = (x) => x - Math.floor(x), hs = (i, k = 0) => fr(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; }, ccw = (p) => (area(p) < 0 ? p.slice().reverse() : p);
@@ -15,14 +19,57 @@ export const AJAMI = (x, y) => x < -3700 && y < -4050 && y > -4620;
 
 // ---- tiled roof on the outline of the house: four slopes over its box, cut to the outline plus 40 cm
 const clip = (p, f) => { const o = []; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], x = f(a), y = f(b); if (x >= 0) o.push(a); if ((x >= 0) !== (y >= 0)) { const t = x / (x - y); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
-export function tileRoof(P, B, y0, rise, tile, wall, out) { // B: centre, axes and half sizes, ridge along u; out(point, colour), three to a triangle
-  const ring = ccw(P), O = offsetRing(ring, -.4), poly = O && O.length > 2 && Math.abs(area(O)) > Math.abs(area(ring)) ? ccw(O) : ring, hu = B.hu + .4, hv = B.hv + .4, sl = rise / hv, d0 = hu - hv, L = (q) => { const x = q[0] - B.x, y = q[1] - B.y; return [x * B.ux + y * B.uy, -x * B.uy + y * B.ux]; };
-  const H = (q) => { const [u, v] = L(q); return y0 + Math.max(0, Math.min(hv - Math.abs(v), hu - Math.abs(u)) * sl); }, T = (a, b, c, k) => { out(a, k); out(b, k); out(c, k); };
-  const side = [[(q) => L(q)[1], (q) => d0 + L(q)[1] - L(q)[0], (q) => d0 + L(q)[1] + L(q)[0]], [(q) => -L(q)[1], (q) => d0 - L(q)[1] - L(q)[0], (q) => d0 - L(q)[1] + L(q)[0]], [(q) => L(q)[0] - d0 - L(q)[1], (q) => L(q)[0] - d0 + L(q)[1]], [(q) => -L(q)[0] - d0 - L(q)[1], (q) => -L(q)[0] - d0 + L(q)[1]]]; // each slope is what lies nearest to its own side of the box
-  for (const S of side) { let q = poly; for (const f of S) { q = clip(q, f); if (q.length < 3) break; } if (q.length < 3) continue; for (const [a, b, c] of flatTri(q)) { const t = [q[a], q[b], q[c]]; if (area(t) < 0) t.reverse(); if (area(t) < .01) continue; T(...t.map((k) => [k[0], k[1], H(k)]), tile); } }
-  const dark = tile.map((v) => v * .72), n = poly.length; for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(l / 2.5)), p = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; let run = null; for (let j = 0; j < m; j++) { const c = p(j / m), d = p((j + 1) / m), z0 = H(c), z1 = H(d); void run; // the edge, 15 cm; where the roof is cut higher up, a wall closes the gap
-    T([...c, z0 - .15], [...d, z1 - .15], [...d, z1], dark); T([...c, z0 - .15], [...d, z1], [...c, z0], dark); if (z0 > y0 + .2 || z1 > y0 + .2) { T([...c, y0 - .15], [...d, y0 - .15], [...d, z1 - .15], wall); T([...c, y0 - .15], [...d, z1 - .15], [...c, z0 - .15], wall); } } }
-  if (n === ring.length) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = [...poly[i], y0 - .15], b = [...poly[j], y0 - .15], c = [...ring[j], y0 - .15], d = [...ring[i], y0 - .15]; T(a, c, b, wall); T(a, d, c, wall); } } // the soffit
+export function tileRoof(P, B, y0, rise, tile, wall, out, caps=true) {
+  const ring=ccw(P), bigger=offsetRing(ring,-.4);
+  const ok=bigger?.length>2 && Math.abs(area(bigger))>Math.abs(area(ring)) &&
+    Math.abs(area(bigger))<Math.abs(area(ring))*1.8;
+  const poly=ok?ccw(bigger):ring, slopes=roofPlanes(B,ok ? .4 : 0,rise);
+  const height=p=>y0+Math.max(0,Math.min(...slopes.map(f=>f(p))));
+  const T=(a,b,c,k,project)=>{
+    out(a,k,project?.(a));out(b,k,project?.(b));out(c,k,project?.(c));
+  };
+  const courses=slopes.map(s=>clayCourse(B,s)),crown=tile.map(v=>v*.92);
+  const n=poly.length;
+  // Clip a concave roof one triangle at a time so disconnected wings
+  // of the same slope cannot be joined over an open yard.
+  const convex=poly.every((p,i)=>area([p,poly[(i+1)%n],poly[(i+2)%n]])>=-1e-6);
+  const patches=convex?[poly]:flatTri(poly).map(t=>t.map(i=>poly[i]));
+  for(const patch of patches)for(const slope of slopes){
+    let q=patch;
+    for(const f of slopes)if(f!==slope){
+      q=clip(q,p=>f(p)-slope(p));
+      if(q.length<3)break;
+    }
+    if(q.length<3||Math.abs(area(q))<1e-6)continue;
+    const own=slopes.indexOf(slope);
+    for(let j=2;j<q.length;j++){
+      const tri=[q[0],q[j-1],q[j]];
+      if(area(tri)<0)tri.reverse();
+      if(area(tri)<1e-6)continue;
+      T(...tri.map(p=>[...p,height(p)]),tile,courses[own]);
+    }
+    if(caps)ridgeCaps(q,slopes,own,height,crown,out);
+  }
+  const dark=tile.map(v=>v*.72);
+  for(let i=0;i<n;i++){
+    const k=(i+1)%n, a=poly[i], b=poly[k], cuts=edgeKnots(slopes,a,b);
+    const p=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    for(let j=1;j<cuts.length;j++){
+      const c=p(cuts[j-1]),d=p(cuts[j]), z0=height(c), z1=height(d);
+      T([...c,z0-.15],[...d,z1-.15],[...d,z1],dark);
+      T([...c,z0-.15],[...d,z1],[...c,z0],dark);
+      if(z0>y0+.001||z1>y0+.001) {
+        T([...c,y0-.15],[...d,y0-.15],[...d,z1-.15],wall);
+        T([...c,y0-.15],[...d,z1-.15],[...c,z0-.15],wall);
+      }
+    }
+    if(ok && n===ring.length) {
+      const a0=[...a,y0-.15], b0=[...b,y0-.15], c=[...ring[k],y0-.15], d=[...ring[i],y0-.15];
+      T(a0,c,b0,wall); T(a0,d,c,wall);
+    }
+  }
+}
+
 
 // ---- a small set of solid shapes: map metres in, triangles out
 class Kit {
@@ -82,14 +129,11 @@ export async function buildPlaces(ctx, KD) { // static pieces, one mesh a place;
 
   // ---- the halls of Jaffa port: pitched light roofs, big doors, restaurants behind glass on the quay (aerial 2022)
   await ctx.yieldBatch();
-  const doors = (K, p, z, wall, colours, glassy, gap = 11) => onWalls(p, 9, gap, (e, u, i, n) => { const [mx, my] = e.F(u, 1.5); if (ctx.inside(mx, my)) return; const g = hs(i + n * 7, Math.round(e.l)); K.prism([[u - 3, 0], [u + 3, 0], [u + 3, .3], [u - 3, .3]].map((q) => e.F(...q)), 4.7, 5, '#6d7478'); if (g < glassy) { K.panel(e.F, u, .06, 0, 5.4, 4.4, '#33434c', 0); for (let k = -1; k <= 1; k++) K.panel(e.F, u + k * 1.8, .1, 0, .12, 4.4, '#9aa1a3', 0); K.panel(e.F, u, .1, 2.6, 5.4, .1, '#9aa1a3', 0); } else { const c = colours[Math.floor(g * 97) % colours.length]; K.panel(e.F, u, .06, 0, 5, 4.4, c, 0); for (let k = -4; k <= 4; k++) K.panel(e.F, u + k * .55, .1, 0, .05, 4.4, rgb(c).map((v) => v * .7), 0); } if (z > 7) for (const s of [-3.6, 0, 3.6]) K.panel(e.F, u + s, .06, z - 2, 1.6, 1, '#46545b', 0); void wall; });
-  const strip = (K, A, z, rise, roof, wall, solar) => { const M = A.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), n = A.length; for (let i = 0; i + 1 < n; i++) for (const s of [0, 1]) { const a = A[i][s], b = A[i + 1][s]; K.quad([...a, z], [...b, z], [...M[i + 1], z + rise], [...M[i], z + rise], roof);
-      if (solar) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.floor(L / 4.4); for (let j = 1; j < m - 1; j++) { if (hs(i * 9 + s, j) < .12) continue; for (const [v0, v1] of [[.22, .5], [.55, .83]]) { const q = (t, v) => { const x = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], y = [M[i][0] + (M[i + 1][0] - M[i][0]) * t, M[i][1] + (M[i + 1][1] - M[i][1]) * t]; return [x[0] + (y[0] - x[0]) * v, x[1] + (y[1] - x[1]) * v, z + rise * v + .16]; }; K.quad(q(j / m, v0), q((j + .92) / m, v0), q((j + .92) / m, v1), q(j / m, v1), '#1b2a40'); } } } }
-    for (const [i, f] of [[0, 0], [n - 1, 1]]) { void f; K.tri([...A[i][0], z], [...A[i][1], z], [...M[i], z + rise], wall); } };
-  const hall = (i, A, z, rise, roof, wall, solar, C, glassy) => { if (has(i)) place((K) => { const p = P(i); K.prism(p, 0, z, wall); for (const e of edges(p)) if (e.l > 6) K.prism([[0, -.1], [e.l, -.1], [e.l, .45], [0, .45]].map((q) => e.F(...q)), z - .12, z + .06, '#7d868a'); strip(K, A, z, rise, roof, wall, solar); doors(K, p, z, wall, C, glassy); }); };
-  hall(45130, [[[-4193.8, -4053.2], [-4234.5, -4050.8]], [[-4196.8, -4107.5], [-4237.5, -4105]]], 7.2, 3.4, '#b3bdc4', '#c3c8c8', true, ['#4f6f8c', '#7d8a90', '#8f3f34'], .35);
-  hall(39349, [[[-4097.5, -3939.8], [-4128, -3938]], [[-4099.5, -3973.5], [-4129.5, -3962.2]], [[-4146.5, -4035.8], [-4153.8, -3994.2]], [[-4218.2, -4031.8], [-4216, -3990.8]]], 7.2, 3.2, SHEET, '#cfd0ca', true, ['#5d7f99', '#8b9599', '#c9c4b6'], .6);
-  hall(7473, [[[-4092.8, -3760.5], [-4097.8, -3760.2]], [[-4094.4, -3793], [-4119.8, -3793.5]], [[-4100.5, -3890.5], [-4125.2, -3889]]], 6, 2.6, '#bdb9a8', '#d3cbb6', false, ['#5b7d8f', '#7a6a55', '#4f7465'], .55);
+  const doors = (K, p, z, wall, colours, glassy, gap = 11, port = false) => onWalls(p, 9, gap, (e, u, i, n) => { const [mx, my] = e.F(u, 1.5); if (ctx.inside(mx, my)) return; const g = hs(i + n * 7, Math.round(e.l)); K.prism([[u - 3, 0], [u + 3, 0], [u + 3, .3], [u - 3, .3]].map((q) => e.F(...q)), 4.7, 5, '#6d7478'); if (g < glassy) { K.panel(e.F, u, .06, 0, 5.4, 4.4, '#33434c', 0); for (let k = -1; k <= 1; k++) K.panel(e.F, u + k * 1.8, .1, 0, .12, 4.4, '#9aa1a3', 0); K.panel(e.F, u, .1, 2.6, 5.4, .1, '#9aa1a3', 0); } else { const c = colours[Math.floor(g * 97) % colours.length]; K.panel(e.F, u, .06, 0, 5, 4.4, c, 0); for (let k = -4; k <= 4; k++) K.panel(e.F, u + k * .55, .1, 0, .05, 4.4, rgb(c).map((v) => v * .7), 0); } if (port) warehouseBay(K,e.F,u,g < glassy,ctx.lowq); if (z > 7) for (const s of [-3.6, 0, 3.6]) K.panel(e.F, u + s, .06, z - 2, 1.6, 1, '#46545b', 0); void wall; });
+  const hall = (i, A, z, rise, roof, wall, C, glassy) => { if (has(i)) place((K) => { const p = P(i); K.prism(p, 0, z, wall); for (const e of edges(p)) if (e.l > 6) K.prism([[0, -.1], [e.l, -.1], [e.l, .45], [0, .45]].map((q) => e.F(...q)), z - .12, z + .06, '#7d868a'); portRoof(K,i,A,z,rise,roof,wall,ctx.lowq); doors(K, p, z, wall, C, glassy,11,true); }); };
+  hall(45130, [[[-4193.8, -4053.2], [-4234.5, -4050.8]], [[-4196.8, -4107.5], [-4237.5, -4105]]], 7.2, 3.4, '#b3bdc4', '#c3c8c8', ['#4f6f8c', '#7d8a90', '#8f3f34'], .35);
+  hall(39349, [[[-4097.5, -3939.8], [-4128, -3938]], [[-4099.5, -3973.5], [-4129.5, -3962.2]], [[-4146.5, -4035.8], [-4153.8, -3994.2]], [[-4218.2, -4031.8], [-4216, -3990.8]]], 7.2, 3.2, SHEET, '#cfd0ca', ['#5d7f99', '#8b9599', '#c9c4b6'], .6);
+  hall(7473, [[[-4092.8, -3760.5], [-4097.8, -3760.2]], [[-4094.4, -3793], [-4119.8, -3793.5]], [[-4100.5, -3890.5], [-4125.2, -3889]]], 6, 2.6, '#bdb9a8', '#d3cbb6', ['#5b7d8f', '#7a6a55', '#4f7465'], .55);
   for (const [i, n, z] of [[7471, 3, 6.6], [7035, 1, 6.4], [10380, 1, 5]]) if (has(i)) place((K) => { const p = P(i), o = ctx.boxOf(p), F = (u, v) => [o.x + u * o.ux - v * o.uy, o.y + u * o.uy + v * o.ux], w = o.hv / n; K.prism(p, 0, z, '#cdc3ab', '#b7b0a0'); for (let k = 0; k < n; k++) K.gable(F, -o.hu + .8, o.hu - .8, w - .4, z, 1.5, k % 2 ? '#bdb6a4' : '#c6c0b0', '#cdc3ab', 'g', 'g', .1, -o.hv + w * (2 * k + 1)); doors(K, p, z, '', ['#6b7f88', '#8a8375', '#5b7466'], .1, 12); });
   if (has(7034)) place((K) => { K.prism(P(7034), 0, 4.4, '#d2c8b0', '#b9b1a0'); onWalls(P(7034), 4, 4, (e, u) => K.open(e.F, u, 0, 0, 1.6, 2.6, '#4b5a5f', '#bcae90', 0, 0, 1)); });
 
@@ -106,7 +150,7 @@ export async function buildPlaces(ctx, KD) { // static pieces, one mesh a place;
   for (const p of KJ.walled || []) place((K) => { for (const e of edges(p)) { const n = Math.max(1, Math.round(e.l / 5)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * (i + .5) / n, 0); if (ctx.inside(x, y) || ctx.gap(x, y) < 1) continue; const u0 = e.l * i / n, u1 = e.l * (i + 1) / n; K.prism([[u0, -.12], [u1, -.12], [u1, .12], [u0, .12]].map((q) => e.F(...q)), 0, 2.9, '#b9b4a6', '#a7a294'); K.prism([[u0, -.2], [u0 + .3, -.2], [u0 + .3, .2], [u0, .2]].map((q) => e.F(...q)), 0, 3.05, '#a9a497'); } } });
   // ---- houses going up: plots the municipal permit layer calls 'under construction' and where nothing stood in 2022. How far each has come is typical, by the year its permit began
   await ctx.yieldBatch();
-  { const C = new Map(); for (const [p, now, all, crane] of KJ.frames || []) { const key = Math.round(p[0][0] / 900) + '_' + Math.round(p[0][1] / 900); let K = C.get(key); if (!K) C.set(key, (K = new Kit())); const o = ctx.boxOf(p), F = (u, v) => [o.x + u * o.ux - v * o.uy, o.y + u * o.uy + v * o.ux], grey = '#a9a59b', seed = Math.round(o.x * 3 + o.y);
+  { const C = new Map(); for (const [p, now, all, crane] of KJ.frames || []) { if(coveredPermit(p))continue; const key = Math.round(p[0][0] / 900) + '_' + Math.round(p[0][1] / 900); let K = C.get(key); if (!K) C.set(key, (K = new Kit())); const o = ctx.boxOf(p), F = (u, v) => [o.x + u * o.ux - v * o.uy, o.y + u * o.uy + v * o.ux], grey = '#a9a59b', seed = Math.round(o.x * 3 + o.y);
       K.prism(p, 0, .12, '#8f7f66'); for (let f = 1; f <= now; f++) K.prism(p, f * 3.3 - .28, f * 3.3, grey, f === now ? '#b4afa4' : grey); if (now) { K.box(F, 0, 0, Math.min(6, o.hu * .6), Math.min(5, o.hv * .7), .1, now * 3.3 + 2.6, '#9b978d'); for (const e of edges(p)) { const n = Math.max(1, Math.round(e.l / 5.5)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * i / n + .3, -.45), G = (a, b) => [x + a, y + b]; K.box(G, 0, 0, .4, .4, .1, now * 3.3 + (hs(seed, i) < .5 ? 1.1 : 0), '#b0aca2'); } if (now > 2 && e.l > 7) { const m = Math.max(1, Math.round(e.l / 6)); for (let i = 0; i < m; i++) for (let f = 1; f < now - 1; f++) { const q = hs(seed + i * 3, f + Math.round(e.a[0])); if (q < .3) K.panel(e.F, e.l * (i + .5) / m, .22, f * 3.3 + .1, e.l / m - .1, 3.1, q < .15 ? '#5f7f6c' : '#8c9aa0', 0); else if (q > .55 && f < now * .5) K.panel(e.F, e.l * (i + .5) / m, -.1, f * 3.3, e.l / m - .5, q > .8 ? 3 : 1.1, '#b7b0a2', 0); } } } }
       for (const e of edges(offsetRing(ccw(p), -3.2))) { const n = Math.max(1, Math.round(e.l / 3)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * (i + .5) / n, 0); if (ctx.inside(x, y) || ctx.gap(x, y) < 1.2) continue; K.prism([[e.l * i / n, -.04], [e.l * (i + 1) / n, -.04], [e.l * (i + 1) / n, .04], [e.l * i / n, .04]].map((q) => e.F(...q)), 0, 2.2, hs(seed, 5) < .5 ? '#c9ccca' : hs(seed, 6) < .5 ? '#46606f' : '#dfe0dc'); } }
       if (crane) { const [x, y] = F(o.hu * .5, -o.hv - 2.2), H = Math.max(24, all * 3.3 + 12), t = hs(seed, 9) * 360, G = frame(x, y, t), k = hs(seed, 8) < .6 ? '#d9b23c' : '#c9c9c4'; if (!ctx.inside(x, y) && ctx.gap(x, y) > 1) { for (const [a, b] of [[-.8, -.8], [.8, -.8], [.8, .8], [-.8, .8]]) K.box(G, a, b, .22, .22, 0, H + 2, k); for (let z = 1.5; z < H; z += 3) { K.box(G, 0, -.8, 1.6, .12, z, z + .12, k); K.box(G, 0, .8, 1.6, .12, z, z + .12, k); K.box(G, -.8, 0, .12, 1.6, z, z + .12, k); K.box(G, .8, 0, .12, 1.6, z, z + .12, k); } K.box(G, 18, 0, 42, .25, H + 1.6, H + 1.8, k); K.box(G, 18, .55, 42, .16, H + .6, H + .76, k); K.box(G, 18, -.55, 42, .16, H + .6, H + .76, k); for (let u = -2; u < 38; u += 2) K.box(G, u, 0, .12, 1, H + .6, H + 1.7, k); K.box(G, -8, 0, 12, 1, H + .6, H + .8, k); K.box(G, -12.5, 0, 2.4, 1.6, H - 1.2, H + 1, '#8f8d86'); K.box(G, 1.6, .2, 1.4, 1.4, H - 1.4, H + .5, '#e6e6e2'); K.box(G, 0, 0, .3, .3, H + 1.8, H + 6.5, k); const c = 14 + hs(seed, 12) * 18; K.box(G, c, 0, .08, .08, H - 14, H + .6, '#33363a'); K.box(G, c, 0, .7, .5, H - 14.8, H - 14, '#c9a22c'); } } }
@@ -129,7 +173,7 @@ export async function buildPlaces(ctx, KD) { // static pieces, one mesh a place;
   // ---- roofs over lanes (HaTikva market, the lanes beside the Carmel market): sheets or a concrete eave from wall to wall; outlines from the register, seen in the aerial
   if ((KJ.over || []).length) place((K) => { for (const [q, h, kind] of KJ.over) { const p = ccw(q.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), [])); K.prism(p, h, h + (kind ? .22 : .06), kind ? '#a9a69d' : '#c9ccc8', kind ? '#8f8f8a' : '#b9bcb8'); for (const t of flatTri(p)) { const w = t.map((i) => p[i]); K.tri(...w.map((v) => [...v, h - .01]), kind ? '#a19e95' : '#b4b8b3'); } } });
   // ---- plots with an excavation permit that has begun (2024 to 2026): hoarding, a shored pit floor, piles, huts, a digger. The permit is a record, the furniture is typical
-  { const C = new Map(); for (const p of KJ.pits || []) { const key = Math.round(p[0][0] / 900) + '_' + Math.round(p[0][1] / 900); let K = C.get(key); if (!K) C.set(key, (K = new Kit())); const o = ctx.boxOf(p), F = (u, v) => [o.x + u * o.ux - v * o.uy, o.y + u * o.uy + v * o.ux], sd = Math.round(o.x * 3 + o.y), q = ccw(p); K.prism(q, 0, .1, '#8d7657'); for (const e of edges(q)) { const n = Math.max(1, Math.round(e.l / 1.6)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * (i + .5) / n, -.5); K.cyl(x, y, .42, .42, .1, .55 + hs(sd, i) * .25, '#a5a198', 7); } } for (let k = 0; k < 3; k++) { const u = (hs(sd, k + 3) - .5) * o.hu * 1.3, v = (hs(sd, k + 9) - .5) * o.hv * 1.2, r = 2 + hs(sd, k + 5) * 2.4, [x, y] = F(u, v); if (inP(x, y, q)) K.cyl(x, y, r, .2, .1, r * .55, ['#96805f', '#7f6c50', '#a48c68'][k], 9, false); }
+  { const C = new Map(); for (const p of KJ.pits || []) { if(coveredPermit(p))continue; const key = Math.round(p[0][0] / 900) + '_' + Math.round(p[0][1] / 900); let K = C.get(key); if (!K) C.set(key, (K = new Kit())); const o = ctx.boxOf(p), F = (u, v) => [o.x + u * o.ux - v * o.uy, o.y + u * o.uy + v * o.ux], sd = Math.round(o.x * 3 + o.y), q = ccw(p); K.prism(q, 0, .1, '#8d7657'); for (const e of edges(q)) { const n = Math.max(1, Math.round(e.l / 1.6)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * (i + .5) / n, -.5); K.cyl(x, y, .42, .42, .1, .55 + hs(sd, i) * .25, '#a5a198', 7); } } for (let k = 0; k < 3; k++) { const u = (hs(sd, k + 3) - .5) * o.hu * 1.3, v = (hs(sd, k + 9) - .5) * o.hv * 1.2, r = 2 + hs(sd, k + 5) * 2.4, [x, y] = F(u, v); if (inP(x, y, q)) K.cyl(x, y, r, .2, .1, r * .55, ['#96805f', '#7f6c50', '#a48c68'][k], 9, false); }
       if (hs(sd, 1) < .55) { const [x, y] = F((hs(sd, 21) - .5) * o.hu, (hs(sd, 22) - .5) * o.hv), G = frame(x, y, hs(sd, 23) * 360); if (inP(x, y, q)) { for (const s of [-1, 1]) K.box(G, 0, s * 1.2, 3.8, .6, .1, .95, '#33373a'); K.box(G, -.4, 0, 3, 2.4, 1.05, 2.1, '#d3a22c'); K.box(G, .3, -.6, 1.3, 1.1, 2.1, 3.1, '#39434a'); const a = [...G(1, .3), 1.8], b = [...G(4.4, .3), 4.6], c = [...G(6.6, .3), 1.4], bar = (m, n, w) => { for (const s of [-1, 1]) K.quad([m[0], m[1], m[2] - w], [n[0], n[1], n[2] - w], [n[0], n[1], n[2] + w], [m[0], m[1], m[2] + w], '#d3a22c'); }; bar(a, b, .28); bar(b, c, .2); K.box(G, 6.6, .3, .9, 1.1, .7, 1.5, '#4a4d4c'); } }
       const O = edges(offsetRing(q, -3)); let hut = null; for (const e of O) { const n = Math.max(1, Math.round(e.l / 3)); for (let i = 0; i < n; i++) { const [x, y] = e.F(e.l * (i + .5) / n, 0); if (ctx.inside(x, y) || ctx.gap(x, y) < 1.2) continue; if (!hut && e.l > 9) { const h = e.F(e.l * .5, 2.2); if (!ctx.inside(...h) && ctx.gap(...h) > 3.4) hut = [e, e.l * .5]; } K.prism([[e.l * i / n, -.04], [e.l * (i + 1) / n, -.04], [e.l * (i + 1) / n, .04], [e.l * i / n, .04]].map((v) => e.F(...v)), 0, 2.2, hs(sd, 5) < .5 ? '#c9ccca' : hs(sd, 6) < .5 ? '#51748a' : '#dfe0dc'); } }
       if (hut) { const [e, u] = hut; for (const [dx, z, c] of [[-3.1, 0, '#d9d8d0'], [3.1, 0, '#7d93a0'], [-3.1, 2.6, '#cfcdc4']]) { K.prism([[u + dx - 3, .9], [u + dx + 3, .9], [u + dx + 3, 3.3], [u + dx - 3, 3.3]].map((v) => e.F(...v)), z, z + 2.5, c); K.panel(e.F, u + dx, 3.34, z + 1, 1.5, .9, '#3a464d', 0); } } }

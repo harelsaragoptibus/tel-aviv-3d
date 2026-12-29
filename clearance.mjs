@@ -46,7 +46,7 @@ export function kerbClearance(cells, cell, line, kerbOff) {
       for (const r of roads) {
         if (seen.has(r)) continue;
         seen.add(r);
-        const p = r.pts, s = line(r).s, reach = r.w / 2 + 7;
+        const p = r.pts, s = line(r).s, reach = r.w / 2 + 8;
         for (let k = 1; k < p.length; k++) {
           const [x, y] = p[k-1], [bx, by] = p[k];
           // A repeated survey point has no direction. The original
@@ -54,7 +54,9 @@ export function kerbClearance(cells, cell, line, kerbOff) {
           const dx = bx - x, dy = by - y, l2 = dx * dx + dy * dy || 1e-6;
           if ((dx || dy) && (Math.max(x, bx) + reach < cx * cell || Math.min(x, bx) - reach > (cx+1) * cell ||
               Math.max(y, by) + reach < cy * cell || Math.min(y, by) - reach > (cy+1) * cell)) continue;
-          out.push({ r, x, y, dx, dy, l2, length: Math.sqrt(l2), start: s[k-1], reach });
+          const next=p[k+1];
+          const nx=next ? next[0]-bx : 0, ny=next ? next[1]-by : 0;
+          out.push({ r, x, y, dx, dy, nx, ny, l2, length: Math.sqrt(l2), start: s[k-1], reach });
         }
       }
     }
@@ -67,7 +69,19 @@ export function kerbClearance(cells, cell, line, kerbOff) {
     for (const q of rows) {
       const ax = x - q.x, ay = y - q.y;
       const u = (ax * q.dx + ay * q.dy) / q.l2;
-      if (u < 0 || u > 1) continue;
+      if (u < 0) continue;
+      if (u > 1) {
+        // The point lies beyond this segment. If it also projects before
+        // the next, sample the missing outer sector at the shared vertex.
+        if (!(q.nx || q.ny)) continue;
+        const ex=ax-q.dx, ey=ay-q.dy;
+        if (ex*q.nx+ey*q.ny >= 0 || ex*ex+ey*ey > q.reach*q.reach) continue;
+        const side = q.dx*q.ny - q.dy*q.nx < 0 ? 1 : -1;
+        const s=q.start+q.length;
+        const e=kerbOff(q.r,s,side) ?? kerbOff(q.r,s-.001,side);
+        if(e!=null && ex*ex+ey*ey < (e+margin)*(e+margin)) return false;
+        continue;
+      }
       const c = (q.dx * ay - q.dy * ax) / q.length;
       if (Math.abs(c) > q.reach) continue;
       const e = kerbOff(q.r, q.start + u * q.length, c > 0 ? 1 : -1);

@@ -9,14 +9,17 @@ const source = await readFile('app.js', 'utf8');
 // Rebuild from the source survey even if the district files have not been refreshed yet.
 const app = source.replace('loadDistricts(dataRelease)', 'null')
   .replace('await loadPacked(k, dataRelease)', 'null')
+  .replace('lampClearance(plan,lampId)', 'null, window.lampRecord')
   .replace('loadPlan(dataRelease)', 'null').replace('await prepareCrowns();', `
   await prepareCrowns();
-  const { encodePlan } = await import('./tree-plan.mjs?v=1');
+  const { encodePlan } = await import('./tree-plan.mjs?v=141');
   const counts = [treesOnRoad, treesInBuilding, treesOffGround, treesMoved, treesInLane];
-  window.lamps = [];
+  window.lampRecord = { lamps: [] };
   window.finishPlan = () => {
     const edges = window.__city.life.traffic.net.ok;
-    const bytes = encodePlan(treeSource, steps, tiles, counts, edges, window.lamps);
+    const { lamps, trace } = window.lampRecord;
+    if (!lamps.length || trace === undefined) throw Error('Lamp preparation hook changed');
+    const bytes = encodePlan(treeSource, steps, tiles, counts, edges, lamps, lampId, trace);
     let binary = '';
     for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
     return btoa(binary);
@@ -43,17 +46,6 @@ try {
       return route.fulfill({ path: 'node_modules/three/' + path.slice(cdn.length), headers: { 'access-control-allow-origin': '*' } });
     }
     if (url.origin !== 'http://localhost') return route.abort();
-    if (path === 'furniture.js') {
-      const body = (await readFile(path, 'utf8')).replace('  const ok = (x, y) => candidate', `
-  const ok = (x, y) => {
-    const value = surveyLamp(x, y);
-    window.lamps.push(+value);
-    return value;
-  };
-  const surveyLamp = (x, y) => candidate`);
-      if (!body.includes('surveyLamp')) throw Error('Lamp preparation hook changed');
-      return route.fulfill({ body, contentType: 'text/javascript' });
-    }
     if (path === 'app.js') return route.fulfill({ body: app, contentType: 'text/javascript' });
     return route.fulfill({ path });
   });
