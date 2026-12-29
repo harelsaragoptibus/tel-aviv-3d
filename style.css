@@ -195,3 +195,15 @@ html[dir="rtl"] #ck-trip > div { direction:rtl }
 #info .row bdi > span { unicode-bidi:isolate; white-space:nowrap; }
 
 body.driver #bus-toast { display:none !important; }
+
+/* ---- phone edition (phone.js): short notices, and a screen that says what went wrong */
+html.phone .hood { left: 0; top: 0; will-change: transform; }
+html.phone #preview-tools { display: none !important; }
+#phone-error { visibility: visible !important; }
+html.phone #b-photo { display: none; }
+html.phone #notice { left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 14px; font-size: 13px; z-index: 6; width: max-content; max-width: calc(100% - 130px); text-align: center; }
+html.phone body.has-info #notice { bottom: auto; top: calc(66px + env(safe-area-inset-top, 0px)); }
+#phone-error { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 72%, transparent); }
+#phone-error > div { display: flex; flex-direction: column; gap: 12px; max-width: 320px; padding: 20px; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 0 6px 24px rgba(0,0,0,.2); font: 14px/1.45 var(--font-ui); }
+#phone-error b { font-size: 17px; } #phone-error p { margin: 0; color: var(--muted); }
+#phone-error button { min-height: 44px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 15px var(--font-ui); cursor: pointer; }

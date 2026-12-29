@@ -8,9 +8,29 @@
 <title>Tel Aviv in 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%233f7f9c'/%3E%3Cpath d='M2 14V8h3v6zM6 14V3h4v11zM11 14V6h3v8z' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+// Phones load a small program of their own (phone.js), everything else the full map, exactly one of the two. ?full=1 and ?phone=1 overrule the choice.
+(function () {
+  var q = new URLSearchParams(location.search), phone = q.get('full') === '1' ? false : q.get('phone') === '1' || matchMedia('(max-width: 760px), (pointer: coarse)').matches, cdn = 'https://cdn.jsdelivr.net/npm/', three = cdn + 'three@0.160.0/';
+  document.documentElement.classList.toggle('phone', phone);
+  var map = document.createElement('script'); map.type = 'importmap';
+  map.textContent = JSON.stringify({ "imports": {
+    'three': phone ? three + 'build/three.module.min.js' : 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+    'three/addons/': three + 'examples/jsm/',
+    'three/examples/jsm/': three + 'examples/jsm/',
+    '3d-tiles-renderer': cdn + '3d-tiles-renderer@0.3.46/src/index.js',
+    '3d-tiles-renderer/plugins': cdn + '3d-tiles-renderer@0.3.46/src/plugins/index.js'
+  } });
+  document.head.append(map);
+  function early(rel, href, as) { var l = document.createElement('link'); l.rel = rel; l.href = href; if (as) { l.as = as; l.crossOrigin = 'anonymous'; } document.head.append(l); }
+  if (!phone) return ['preview.js?v=141', 'app.js?v=141'].forEach(function (f) { early('modulepreload', f); });
+  ['phone.js?v=141', 'phone-panel.js?v=141', 'phone-words.js?v=141', 'find.js?v=141', three + 'build/three.module.min.js', three + 'examples/jsm/controls/MapControls.js', three + 'examples/jsm/controls/OrbitControls.js', 'phone-light.js?v=141', 'phone-city.js?v=141', 'phone-touch.js?v=141', 'phone-hill.js?v=141', 'daylight.mjs?v=141', 'preview-sea.js?v=141', 'sky.js?v=141'].forEach(function (f) { early('modulepreload', f); });
+  early('preload', 'preview/index.json?v=1', 'fetch'); early('preload', 'phone/hill.bin?v=1', 'fetch');
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=Quicksand:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 
 <div id="scene"></div>
 <div id="hoods" aria-hidden="true"></div>
@@ -101,16 +121,8 @@
 </div>
 <div id="hint" class="card" data-i18n="hint">Drag to pan · right-drag to rotate · scroll to zoom</div>
 
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.3.46/src/index.js",
-  "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.3.46/src/plugins/index.js"
-} }
+<script>
+document.write(document.documentElement.classList.contains('phone') ? '<script type="module" src="phone.js?v=141"><\/script>' : '<script type="module" src="preview.js?v=141"><\/script><script type="module" src="app.js?v=141"><\/script>');
 </script>
-<script type="module" src="preview.js?v=141"></script>
-<script type="module" src="app.js?v=141"></script>
 
 </html>
