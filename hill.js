@@ -1,10 +1,10 @@
-import {sectorise} from './ground-sectors.mjs?v=141';
-import {surfaceTriangles} from './terrain-surface.mjs?v=141';
-import {patches} from './terrain-faces.mjs?v=141';
-import { aboveDatum, broadAt, broadBlock, broadShader, site, maxHeight } from './city-field.mjs?v=141';
-import { values } from './spiegel-grid.mjs?v=141';
-import { inBluff, rise, bluffShader } from './spiegel-profile.mjs?v=141';
-import { vertexStage } from './shader-stage.mjs?v=141';
+import {sectorise} from './ground-sectors.mjs?v=142';
+import {surfaceTriangles} from './terrain-surface.mjs?v=142';
+import {patches} from './terrain-faces.mjs?v=142';
+import { aboveDatum, broadAt, broadBlock, broadShader, site, maxHeight } from './city-field.mjs?v=142';
+import { values } from './spiegel-grid.mjs?v=142';
+import { inBluff, rise, bluffShader } from './spiegel-profile.mjs?v=142';
+import { vertexStage } from './shader-stage.mjs?v=142';
 // Geographic relief. The simulation runs in map coordinates: streets, cars, walkers, light maps and all questions about places know nothing
 // of the hill. One smooth field of heights, hillAt(x, y), is added when things are drawn, picked or looked at:
 // - in every shader (install: the vertex chunks of three.js), so that whatever stands at a place is lifted by the height of that place;
@@ -15,7 +15,7 @@ import { vertexStage } from './shader-stage.mjs?v=141';
 // buildings (Tel Aviv-Yafo GIS, layer 513, min_height). It counts from the town's level, 6.3 m above the sea, is nought at the
 // quays and fades out with zero slope in the north, east and south. Outside this border, the broader district spline takes over.
 import * as THREE from 'three';
-import { south } from './ridge.mjs?v=141';
+import { south } from './ridge.mjs?v=142';
 const C = 24, X0 = -5208, Y0 = -6672, N = 84, NY = 140, STEP = 28 / 255;
 const old = Uint8Array.from(atob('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'), (c) => c.charCodeAt(0));
 // Keep the Old Jaffa fit unchanged in the north. Join the two surveys over 288 m.
@@ -42,7 +42,7 @@ export function hillAt(x, y, o = O) { // height above the town's level, and how 
 }
 const near = (x0, y0, x1, y1) => x1 > REACH.x0 && x0 < REACH.x1 && y1 > REACH.y0 && y0 < REACH.y1;
 // where the ground is raised at all, in squares of 6 m
-import {elevationRange} from './elevation-range.mjs?v=141';
+import {elevationRange} from './elevation-range.mjs?v=142';
 const localRaised=elevationRange(REACH,6,hillAt);
 export function raised(x0,y0,x1,y1) {
   return aboveDatum(x0,y0,x1,y1) || localRaised(x0,y0,x1,y1) || inBluff(x0,y0,x1,y1);

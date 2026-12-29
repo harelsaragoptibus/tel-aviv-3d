@@ -1,8 +1,8 @@
 // Stabilised cascades. Only static objects enter the wide map. The 64 m map
 // covers nearby moving detail. In flight the outer cascade spans 5.2 km.
 import * as THREE from 'three';
-import { shadeU } from './gfx.js?v=141';
-import { extras } from './place.js?v=141';
+import { shadeU } from './gfx.js?v=142';
+import { extras } from './place.js?v=142';
 const HALF=32, FAR=650, AIR=2600, FAR_PIXELS=3072;
 const right=new THREE.Vector3(), up=new THREE.Vector3();
 export function stabilise(center,direction,half,pixels){

@@ -5,7 +5,7 @@ import { WebGLUniforms } from 'three/src/renderers/webgl/WebGLUniforms.js';
 import { warmModels, warmRest } from '../gpu-warmup.mjs';
 import { createStreetLife } from '../streetlife.js';
 import { createLife } from '../life.js';
-import { finishU } from '../car-finish.js?v=141';
+import { finishU } from '../car-finish.js?v=142';
 
 // Stop at the normal yield immediately after the pose models have been
 // installed. No street, traffic graph, network or DOM is needed here.

@@ -1,4 +1,4 @@
-import { observations } from './osm-buildings.mjs?v=141';
+import { observations } from './osm-buildings.mjs?v=142';
 
 // Run after volumes have been chosen, before the shared skin texture is
 // sealed. A building may have left the ordinary houses path altogether.

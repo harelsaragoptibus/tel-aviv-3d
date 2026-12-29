@@ -1,5 +1,5 @@
-import {outletEdge} from './estuary.mjs?v=141';
-import {onLanding} from './boathouse.mjs?v=141';
+import {outletEdge} from './estuary.mjs?v=142';
+import {onLanding} from './boathouse.mjs?v=142';
 
 // The Yarkon is split at polygon boundaries. Follow the connected pieces
 // upstream from its outlet, omitting the Ayalon channel and nearby ponds.

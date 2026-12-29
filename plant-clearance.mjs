@@ -1,4 +1,4 @@
-import { walkwayClearance } from './walkway-clearance.mjs?v=141';
+import { walkwayClearance } from './walkway-clearance.mjs?v=142';
 
 // Share one path mask between the surveyed plants, the short grass and
 // the foreground clusters. Bridge and tunnel footways do not claim a bed

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parties,locate,tangents,Manners} from '../passers.js?v=141';
+import {parties,locate,tangents,Manners} from '../passers.js?v=142';
 
 function leg(w){
   const p=[[0,0],[17,0],[34,0],[51,0],[68,0]];

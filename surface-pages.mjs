@@ -1,6 +1,6 @@
-import {gradeRoot} from './hill.js?v=141';
-import { landArrays, landSteps } from './land-arrays.mjs?v=141';
-import { preparePartSteps, updateLayer } from './road-layer.mjs?v=141';
+import {gradeRoot} from './hill.js?v=142';
+import { landArrays, landSteps } from './land-arrays.mjs?v=142';
+import { preparePartSteps, updateLayer } from './road-layer.mjs?v=142';
 import * as THREE from 'three';
 
 // Hold only the clipped survey coordinates and connectivity. Each triangle

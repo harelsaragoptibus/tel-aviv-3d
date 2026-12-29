@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { oldModel } from '../trees.js?v=141';
-import { growTree } from '../grow.js?v=141';
+import { oldModel } from '../trees.js?v=142';
+import { growTree } from '../grow.js?v=142';
 
 // Compare the material inputs on the leaf cards, excluding bark. Phone
 // cards have extra brightness to offset the simpler leaf sheet. Keep it

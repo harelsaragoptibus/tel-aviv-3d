@@ -1,9 +1,9 @@
-import {poolDetail, poolImage, poolBed} from './pool-optics.mjs?v=141';
+import {poolDetail, poolImage, poolBed} from './pool-optics.mjs?v=142';
 // Drawing kit for Habima Square (habima.js): shapes in the square's own frame, and the materials they wear.
 // Frame: u runs along the short side of the sunken garden (about east), v along its long side (about north), h up, metres.
 // Origin and angle were read from the municipal aerial of 2022: the garden, the pool, the auditorium and the theatre share one grid.
 import * as THREE from 'three';
-import { LAYER, matU, MAT_GLSL } from './look.js?v=141';
+import { LAYER, matU, MAT_GLSL } from './look.js?v=142';
 
 export const O = [-1309.3, -1673.0], ANG = -13.3 * Math.PI / 180, CA = Math.cos(ANG), SA = Math.sin(ANG);
 export const toMap = (u, v) => [O[0] + u * CA - v * SA, O[1] + u * SA + v * CA];

@@ -2,8 +2,8 @@
 // Suzanne Dellal, Habima Square, Dizengoff Center, the Opera Tower's arcade, the Museum of Art, Ichilov, Savidor, the Dan
 // Panorama roof. Outlines from the municipal aerial of 2022, fronts from photographs (Commons, Wikipedia; years in the notes).
 // Same kit and frames as civic.js, which passes its helpers in. sign(text, x, y, z, height, bearing, colour): plain lettering.
-import { operaGate, courtSeat, courtPlanter } from './arts-court.mjs?v=141';
-import { mainMuseum } from './arts-museum.mjs?v=141';
+import { operaGate, courtSeat, courtPlanter } from './arts-court.mjs?v=142';
+import { mainMuseum } from './arts-museum.mjs?v=142';
 export function centre({ tr, vault, circle, wallAt, arched, edges, ccw, offsetRing, lerp, hs }) {
   const mix = (a, b, t) => a.map((q, i) => lerp(q, b[i], t)), pick = (a, n) => a[Math.floor(hs(n) * a.length) % a.length], dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), up = (p, z) => [p[0], p[1], z];
   const out = (a, b, d) => { const L = dist(a, b); return [(b[1] - a[1]) / L * d, -(b[0] - a[0]) / L * d]; }, wallPt = (a, b, s, d, z) => { const L = dist(a, b), o = out(a, b, d); return [a[0] + (b[0] - a[0]) * s / L + o[0], a[1] + (b[1] - a[1]) * s / L + o[1], z]; }; // s metres along a-b, d metres out of the wall (a counter-clockwise ring: outside is on the right)

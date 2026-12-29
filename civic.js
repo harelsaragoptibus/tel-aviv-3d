@@ -1,13 +1,13 @@
 // Civic and cultural buildings whose shape is not an extrusion: folded concrete, domes, shells, vaults, spires, arcades.
 // Outlines are traced on the municipal aerial of 2022 (tile centre x, y, width; pixels of a 640 px tile), heights come
 // from the municipal record. The straight walls of the same buildings are records in tw.json.
-import { amirWing } from './arts-museum.mjs?v=141';
+import { amirWing } from './arts-museum.mjs?v=142';
 import * as THREE from 'three';
-import { civicGrade, addCivic } from './civic-grade.mjs?v=141';
-import { Kit, offsetRing } from './towers.js?v=141';
-import { south } from './south.js?v=141';
-import { centre } from './centre.js?v=141';
-import { places } from './showplaces.js?v=141';
+import { civicGrade, addCivic } from './civic-grade.mjs?v=142';
+import { Kit, offsetRing } from './towers.js?v=142';
+import { south } from './south.js?v=142';
+import { centre } from './centre.js?v=142';
+import { places } from './showplaces.js?v=142';
 
 const tr = (cx, cy, w) => (p) => p.map(([a, b]) => [cx + (a - 320) * w / 640, cy - (b - 320) * w / 640]);
 const lerp = (a, b, k) => a + (b - a) * k, R2 = Math.PI * 2;

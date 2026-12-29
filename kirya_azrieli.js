@@ -2,8 +2,8 @@
 // HaShalom station, the station concourse standing over the tracks, the tube footbridge over Begin Road, the Kirya tower's
 // two faces and the ringed shaft of the Marganit tower. Outlines from the municipal layer, OpenStreetMap parts and the aerial of 2022.
 import * as THREE from 'three';
-import { Bag, COL, rnd, hedge, shrub, bench, picnic } from './kirya_kit.js?v=141';
-import { AZRIELI as D } from './kirya_data.js?v=141';
+import { Bag, COL, rnd, hedge, shrub, bench, picnic } from './kirya_kit.js?v=142';
+import { AZRIELI as D } from './kirya_data.js?v=142';
 
 export function shapeAzrieli({ B, VAR, roofC, log }) {
   const L = B.list, S = (pts, y0, y1, tint, variant = VAR.SOLID, wrap = true) => ({ pts, y0, y1, variant, tint, wrap });

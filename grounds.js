@@ -1,16 +1,16 @@
-import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=141';
-import { bladeMaterial, wildBlades } from './grass-blades.mjs?v=141';
-import { level } from './level.js?v=141';
-import { readingFences } from './coastal-bridges.mjs?v=141';
-import { mappedGroundRows, barrierLayers, barrierGrade, uncovered } from './mapped-barriers.mjs?v=141';
-import {fieldFences} from './eshkol-plan.mjs?v=141';
-import {sectorise} from './ground-sectors.mjs?v=141';
-import {replacesTent} from './luna.js?v=141';
+import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=142';
+import { bladeMaterial, wildBlades } from './grass-blades.mjs?v=142';
+import { level } from './level.js?v=142';
+import { readingFences } from './coastal-bridges.mjs?v=142';
+import { mappedGroundRows, barrierLayers, barrierGrade, uncovered } from './mapped-barriers.mjs?v=142';
+import {fieldFences} from './eshkol-plan.mjs?v=142';
+import {sectorise} from './ground-sectors.mjs?v=142';
+import {replacesTent} from './luna.js?v=142';
 // Open ground and special sites: sports courts with their lines, nets and cages, athletics tracks, cemeteries, petrol stations,
 // bus depots, container yards, switchyards, pylons and lines, masts, water towers, roundabouts, medians, shade sails, garden pools.
 // Data: grounds.json (made by scripts/grounds/pack.py from OpenStreetMap, the city register and the aerial of 2022) and groundtrees.bin.
 // Far away: one flat mesh whose shader paints the lines and the rows of graves. Near the viewer: instanced kits, built site by site when first needed.
-import { thin } from './roof-skin.js?v=141';
+import { thin } from './roof-skin.js?v=142';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -19,7 +19,7 @@ const pairs = (r) => { const p = []; for (let i = 0; i + 1 < r.length; i += 2) p
 const inR = (r, x, y) => { let c = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
 const box = (r) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return [x0, y0, x1, y1]; };
 const rectOf = (x, y, hl, hw, a) => { const c = Math.cos(a * RAD), s = Math.sin(a * RAD), o = []; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) o.push(x + c * u * hl - s * v * hw, y + s * u * hl + c * v * hw); return o; };
-import {station as rabinYard,publicShade} from './rabin-plan.mjs?v=141';
+import {station as rabinYard,publicShade} from './rabin-plan.mjs?v=142';
 class Zones { // outlines in 64 m cells, for point questions
   constructor() { this.g = new Map(); } add(r, tag) { const b = box(r), P = { r, b, tag }; for (let i = Math.floor(b[0] / 64); i <= Math.floor(b[2] / 64); i++) for (let j = Math.floor(b[1] / 64); j <= Math.floor(b[3] / 64); j++) { const k = i * 100003 + j, a = this.g.get(k); if (a) a.push(P); else this.g.set(k, [P]); } }
   at(x, y) { for (const P of this.g.get(Math.floor(x / 64) * 100003 + Math.floor(y / 64)) || []) if (x >= P.b[0] && x <= P.b[2] && y >= P.b[1] && y <= P.b[3] && inR(P.r, x, y)) return P; return null; } }

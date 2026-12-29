@@ -1,9 +1,9 @@
-import {cloreCourts} from './park-seating.mjs?v=141';
-import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=141';
+import {cloreCourts} from './park-seating.mjs?v=142';
+import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=142';
 // The things that make the parks and boulevards of Tel Aviv themselves, each set where the aerial photograph shows it: shade sails,
 // pergolas, stone circles, the lake's boats, the mill ruins on the Yarkon, the clipped gardens, and the hedges along the boulevards.
 import * as THREE from 'three';
-import { level } from './level.js?v=141';
+import { level } from './level.js?v=142';
 
 export async function createParks(k) { // { Bin, C, h, free, ctx, log, mids }
   const { Bin, C, h, free, ctx, log } = k, dry = (x, y) => !ctx.inside(x, y) && ctx.gap(x, y) > 0.4;

@@ -2,9 +2,9 @@
 // metres follow the centre channel around the bend at Rambam. Stone
 // size, fan courses and drainage are inferred from the ground photograph.
 import * as THREE from 'three';
-import {film,wetGLSL} from './damp.js?v=141';
-import {MAT_GLSL,LAYER,matU} from './look.js?v=141';
-import {craftSections,stripe} from './binyamin-row.mjs?v=141';
+import {film,wetGLSL} from './damp.js?v=142';
+import {MAT_GLSL,LAYER,matU} from './look.js?v=142';
+import {craftSections,stripe} from './binyamin-row.mjs?v=142';
 
 export function paving(){
   const pos=[],norm=[],uv=[],axis=[],indices=[];

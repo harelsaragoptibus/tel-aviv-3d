@@ -1,4 +1,4 @@
-import {surfaceWeather} from './daylight.mjs?v=141';
+import {surfaceWeather} from './daylight.mjs?v=142';
 
 // The material tag is per triangle, before the terrain offset. A seat,
 // plaster ceiling or coping at the same elevation never picks up the joints.

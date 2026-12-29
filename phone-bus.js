@@ -1,10 +1,10 @@
 // Live buses and light rail of the phone edition. phone-bus-worker.js reads the feed and lays every report onto the driving lane of its line;
 // here the vehicles move along those lanes, are drawn as models within 1.5 km and as a few number tags beyond, are picked, followed and driven along.
 //   createBuses(ctx) -> { count(), pick(sx, sy), follow(id | null), search(line), stats(), dispose() } and, for phone-find.js: sheet, stops, onLine, atStops, showLine, routes
-import { alongAt, pointAt, poseAt, inTunnel, step, noseIn, touching, FAR_OFF } from './phone-transit.js?v=141';
-import { vehicles } from './phone-bus-shapes.js?v=141';
-import { createSheet, createStops, word, esc, row, eta, paint, colour, badge } from './phone-sheet.js?v=141';
-import { articulatedDoors } from './bus-sizes.js?v=141';
+import { alongAt, pointAt, poseAt, inTunnel, step, noseIn, touching, FAR_OFF } from './phone-transit.js?v=142';
+import { vehicles } from './phone-bus-shapes.js?v=142';
+import { createSheet, createStops, word, esc, row, eta, paint, colour, badge } from './phone-sheet.js?v=142';
+import { articulatedDoors } from './bus-sizes.js?v=142';
 const $ = (id) => document.getElementById(id), clamp = (a, b, v) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const NEAR = 1500, DETAIL = [300, 200, 130], TW = 256, TH = 32, COLS = 4, ROWS = 32; // a slot of the picture with signs, plates and tags
 const COACH = 6, LONG_BACK = 11.6; // half a city bus; how far a long bus reaches behind the middle of its front part
@@ -137,7 +137,7 @@ export async function createBuses(ctx) {
   // (its material keeps depthWrite on: the cab clears the depth, and that needs the depth mask open)
   let cab = null, cabSoon = null, inCab = false; const hook = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthTest: false, transparent: true, fog: false })); Object.assign(hook, { frustumCulled: false, renderOrder: 1e6, visible: false }); group.add(hook);
   hook.onAfterRender = () => { if (!inCab || !cab || busyCab) return; busyCab = true; try { for (const m of cab.mirrors) m.last = Infinity; cab.draw(ctx.renderer, scene, camera, yawNow); } finally { busyCab = false; } }; let busyCab = false, mirrorAt = 0, mirrorNo = 0;
-  const loadCab = () => (cabSoon ||= import('./cab.js?v=141').then((m) => { cab = m.createCab(true);
+  const loadCab = () => (cabSoon ||= import('./cab.js?v=142').then((m) => { cab = m.createCab(true);
     // The mirrors are painted exactly like the screen (three.js then uses the shaders it already has; a second set for the whole street took seconds to build), so their glass turns the colours back
     for (const q of cab.mirrors) { q.rt.isXRRenderTarget = true; q.rt.texture.colorSpace = THREE.SRGBColorSpace; q.face.material.onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= pow(texture2D(map, vMapUv).rgb, vec3(2.2));'); }; }
     ctx.invalidate(); }).catch((e) => { cabSoon = null; console.warn('phone: cab', e?.message || e); }));
@@ -181,8 +181,8 @@ export async function createBuses(ctx) {
   const query = (m) => new Promise((ok, no) => { const key = ++ticket, stop = setTimeout(() => { waiting.delete(key); no(Error('timeout')); }, 25000); waiting.set(key, (a) => { clearTimeout(stop); ok(a); }); post({ ...m, key }); });
   function ask(ref, shape) { let a = asked.get(ref); if (!a) { a = query({ type: 'line', ref, shape }); a.catch(() => asked.delete(ref)); asked.set(ref, a); if (asked.size > 40) asked.delete(asked.keys().next().value); } return a; }
   const base = new URL('./phone/', import.meta.url).href; let worker = null, own = null;
-  async function here() { if (own || gone) return; worker?.terminate(); worker = null; const { serve } = await import('./phone-bus-worker.js?v=141'); own = serve((m) => hear(m), base); post = (m) => own.message(m); post({ type: 'start' }); }
-  try { worker = new Worker(new URL('./phone-bus-worker.js?v=141', import.meta.url), { type: 'module' }); worker.onmessage = (e) => hear(e.data); worker.onerror = (e) => { console.warn('phone: bus worker', e.message || ''); if (!heard) here(); }; post = (m) => worker?.postMessage(m); post({ type: 'start' }); setTimeout(() => { if (!heard) here(); }, 15000); } catch { await here(); }
+  async function here() { if (own || gone) return; worker?.terminate(); worker = null; const { serve } = await import('./phone-bus-worker.js?v=142'); own = serve((m) => hear(m), base); post = (m) => own.message(m); post({ type: 'start' }); }
+  try { worker = new Worker(new URL('./phone-bus-worker.js?v=142', import.meta.url), { type: 'module' }); worker.onmessage = (e) => hear(e.data); worker.onerror = (e) => { console.warn('phone: bus worker', e.message || ''); if (!heard) here(); }; post = (m) => worker?.postMessage(m); post({ type: 'start' }); setTimeout(() => { if (!heard) here(); }, 15000); } catch { await here(); }
 
   // ---- what the page says about the feed
   function status() {

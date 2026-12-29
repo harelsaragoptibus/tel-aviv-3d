@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {ParkKit} from './luna-kit.mjs?v=141';
-import {mark,frame,jib,stock} from './site-frame.mjs?v=141';
-import {sites,heading,fieldXY} from './eshkol-plan.mjs?v=141';
-import {crawler,tipper} from './site-plant.mjs?v=141';
+import {ParkKit} from './luna-kit.mjs?v=142';
+import {mark,frame,jib,stock} from './site-frame.mjs?v=142';
+import {sites,heading,fieldXY} from './eshkol-plan.mjs?v=142';
+import {crawler,tipper} from './site-plant.mjs?v=142';
 
 const tan=0xa1825c,concrete=0xaba497,dust=0x8b755c,sheet=0xd5d3c8;
 const blue=0x567987,rust=0x734b3a,iron=0x615d54,yellow=0xd59831;

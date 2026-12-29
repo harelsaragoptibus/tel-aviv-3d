@@ -1,7 +1,7 @@
 // More of the city's sculptures in their own form, each built after a photograph on Wikimedia Commons or, for the
 // works of 2023 and 2024, in the press (looked at only; the list is in README): shapes and colours set by eye, sizes estimated from what stands beside them in the picture.
 import * as THREE from 'three';
-import { tone, bx, cy, sp, ln, tb, tor, ext } from './furniture-kits.js?v=141';
+import { tone, bx, cy, sp, ln, tb, tor, ext } from './furniture-kits.js?v=142';
 const RUST = 0x5e3626, RUST2 = 0x6e4430, BR = 0x3c4238, GREEN = 0x5f9484, STONE = 0xcdc0a2, WHITE = 0xe6e1d4, CONC = 0xb5afa2, SS = 0xb6bdc1, PEB = 0xd9d5cb;
 const pebbles = (r) => cy(r, r + .1, .1, 0, 0, 0, PEB, 22), base = (w, d, h, c = CONC) => bx(w, h, d, 0, 0, 0, c);
 const holed = (out, holes, d, c) => { const s = new THREE.Shape(out.map((p) => new THREE.Vector2(...p))); for (const h of holes) s.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(...p)))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return tone(g, c); };

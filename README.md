@@ -67,7 +67,7 @@ The page loads the binary layers as base64 text (`*.b64.txt`).
 | What | Source | Licence |
 | --- | --- | --- |
 | Surface materials (`tex/`) | [Poly Haven](https://polyhaven.com) scans, packed as detail and relief layers | CC0 |
-| Street skin and leaves near the viewer (`tex/scan/`) | [ambientCG](https://ambientcg.com): Asphalt015, Asphalt027C, PavingStones081, PavingStones099, PaintedPlaster017, Plaster007, Concrete036, LeafSet022, LeafSet024 | CC0 |
+| Street skin and leaves near the viewer (`tex/scan/`, and small copies for phones in `phone/scan_*.jpg`) | [ambientCG](https://ambientcg.com): Asphalt015, Asphalt027C, PavingStones081, PavingStones099, PaintedPlaster017, Plaster007, Concrete036, LeafSet022, LeafSet024 | CC0 |
 | Leaves near the viewer on desktops (`tex/scan/leaf.webp`) | [ambientCG](https://ambientcg.com): LeafSet022, LeafSet024 | CC0 |
 | Cars (`mdl/cars.*`) | nine published car models from Sketchfab, see [Street fleet](#street-fleet); thinned, recoloured, given Israeli plates | CC BY 4.0 |
 | People (`mdl/people.*`, `mdl/person*.webp`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars; thinned, walk cycle stored per frame | MIT |

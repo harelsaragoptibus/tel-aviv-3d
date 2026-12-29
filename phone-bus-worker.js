@@ -1,6 +1,6 @@
 // The live feed away from the picture: a page of reports is megabytes of text, so it is fetched, read and laid onto the lines here,
 // and only small packed rows go to the page. Also used without a worker (phone-bus.js calls serve() itself) where module workers are missing.
-import { fetchPacked, readLines, shapeLine, createTrips, newSnapshots, callsOf } from './phone-transit.js?v=141';
+import { fetchPacked, readLines, shapeLine, createTrips, newSnapshots, callsOf } from './phone-transit.js?v=142';
 const API = 'https://open-bus-stride-api.hasadna.org.il', MAP = { lon: 34.7935, lat: 32.0875, kx: 94314.51572617308, ky: 110950 }, BOX = { S: 32.022, W: 34.728, N: 32.152, E: 34.86 };
 const PAGE = 5000, EVERY = 45000;
 

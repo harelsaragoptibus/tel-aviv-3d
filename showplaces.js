@@ -1,7 +1,7 @@
-import { medinaSquare } from './medina-square.mjs?v=141';
-export { medinaGround, plazaVisits } from './medina-square.mjs?v=141';
-import {parkPaths,vergePoint} from './mesila-section.mjs?v=141';
-import {bridgeHalf,shlushDeck} from './shlush-deck.mjs?v=141';
+import { medinaSquare } from './medina-square.mjs?v=142';
+export { medinaGround, plazaVisits } from './medina-square.mjs?v=142';
+import {parkPaths,vergePoint} from './mesila-section.mjs?v=142';
+import {bridgeHalf,shlushDeck} from './shlush-deck.mjs?v=142';
 // Well-known places read again from dated photographs (Wikimedia Commons) and the municipal aerial of 2022.
 // Three steps, all called by app.js or civic.js: sinkMesila lowers the old railway cutting under Shlush bridge before the streets are cut,
 // applyPlaces replaces records of tw.json before the towers are raised, places(H) hands civic.js the solids that are no extrusions.

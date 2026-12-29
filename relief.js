@@ -1,5 +1,5 @@
-import {reliefPage,reliefPages,retracted} from './relief-pages.mjs?v=141';
-import {geometryBinding} from './instance-bindings.mjs?v=141';
+import {reliefPage,reliefPages,retracted} from './relief-pages.mjs?v=142';
+import {geometryBinding} from './instance-bindings.mjs?v=142';
 // The houses as they stand out from their walls when seen from above, out to about 900 metres: balcony slabs with their parapets or
 // railings, balconies closed in with shutters or glass, air conditioners, awnings and planters, each thrown into sun and shade by the
 // real light. Nothing is invented here: facades.js says what hangs on a house and where, the same list it builds close to the viewer,
@@ -7,7 +7,7 @@ import {geometryBinding} from './instance-bindings.mjs?v=141';
 // worked out a few houses at a time, nearest first, and let go again when the view has left. Two edges are kept out of sight:
 // - inside, where facades.js has put the fully built thing, the plain one draws in to nothing (uRn);
 // - outside, trays grow out of the wall over the last hundred metres, while the wall shader takes back the parapet it had painted (uRl).
-import { shadowShape, forgetCaster } from './casters.mjs?v=141';
+import { shadowShape, forgetCaster } from './casters.mjs?v=142';
 import * as THREE from 'three';
 
 

@@ -1,8 +1,8 @@
-import {hs} from './roof-layout.mjs?v=141';
+import {hs} from './roof-layout.mjs?v=142';
 import {Float32BufferAttribute} from 'three';
-import {AZ,hotelRow,balconyPlan,podium,crown,storey,tower,count,deckRim,poolShape} from './spiegel-hotel.mjs?v=141';
-import {hotelFrame} from './kaufmann.mjs?v=141';
-import {sunbed,parasol,palm,coping} from './hotel-terrace.mjs?v=141';
+import {AZ,hotelRow,balconyPlan,podium,crown,storey,tower,count,deckRim,poolShape} from './spiegel-hotel.mjs?v=142';
+import {hotelFrame} from './kaufmann.mjs?v=142';
+import {sunbed,parasol,palm,coping} from './hotel-terrace.mjs?v=142';
 
 const cream='#f2e9d6',cast='#cabfa7',pearl='#f3eee4',rail='#dfdfd6',shadow='#746455',smoke='#576979';
 function balconies(F,low) {

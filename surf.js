@@ -2,8 +2,8 @@
 // patches, oil, gum, dust along the gutter, fallen leaves. Works on every ground and wall material, through MAT_GLSL of look.js.
 // Scans: ambientCG, CC0 (see README): 0 asphalt, 1 cracked asphalt, 2 herringbone pavers, 3 I-shaped pavers, 4 render, 5 peeling render, 6 stained concrete.
 import * as THREE from 'three';
-import { leafShader } from './soil-cover.mjs?v=141';
-import { laneU, LANE_GLSL } from './lanes.js?v=141';
+import { leafShader } from './soil-cover.mjs?v=142';
+import { laneU, LANE_GLSL } from './lanes.js?v=142';
 export const SCANS = typeof matchMedia === 'function' && !matchMedia('(max-width: 760px), (pointer: coarse)').matches && new URLSearchParams(location.search).get('gfx') !== '0'; // phones keep the drawn patterns, and their shaders stay as short as they were
 const N = 7, S = 1024;
 const blank = () => { const t = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1); t.needsUpdate = true; return t; };

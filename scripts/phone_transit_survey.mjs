@@ -9,7 +9,7 @@ const origin = `http://127.0.0.1:${port}`;
 
 const lanes = `
 window.__lane = await (async () => {
-  const { tramPath } = await import('./tram-path.mjs?v=141');
+  const { tramPath } = await import('./tram-path.mjs?v=142');
   const STEP = 2, HALF = [7000, 7800];
   const blur = (A, sig, breaks) => { // smooth a row of numbers, never across a break
     const r = Math.ceil(sig * 2.5), w = []; for (let k = -r; k <= r; k++) w.push(Math.exp(-k * k / (2 * sig * sig)));

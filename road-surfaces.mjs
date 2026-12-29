@@ -1,5 +1,5 @@
-import { paintVisibility } from './road-paint.mjs?v=141';
-import { preparePartSteps, updateLayer } from './road-layer.mjs?v=141';
+import { paintVisibility } from './road-paint.mjs?v=142';
+import { preparePartSteps, updateLayer } from './road-layer.mjs?v=142';
 import * as THREE from 'three';
 
 export const roadLayers = ['sidewalk','asphalt','motorway','walk','plazaWalk','cycle','mark','kerb','kerbFace','kerbK','kerbD'];

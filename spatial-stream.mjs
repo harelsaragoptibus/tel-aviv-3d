@@ -1,9 +1,9 @@
-import {startPages} from './start-pages.mjs?v=141';
-import {distanceQueue} from './distance-queue.mjs?v=141';
-import {chooseDetail,focalLength} from './projected-detail.mjs?v=141';
-import {includesBox} from './elevation-range.mjs?v=141';
+import {startPages} from './start-pages.mjs?v=142';
+import {distanceQueue} from './distance-queue.mjs?v=142';
+import {chooseDetail,focalLength} from './projected-detail.mjs?v=142';
+import {includesBox} from './elevation-range.mjs?v=142';
 import * as THREE from 'three';
-import { hillBox, seat } from './hill.js?v=141';
+import { hillBox, seat } from './hill.js?v=142';
 
 // Distance outside the most restrictive plane. Zero means possible overlap.
 function gap(frustum, { min, max }) {

@@ -1,11 +1,11 @@
-import { beginPreview, previewGeometry } from './preview-work.mjs?v=141';
-import { readPreview } from './preview-tile.mjs?v=141';
+import { beginPreview, previewGeometry } from './preview-work.mjs?v=142';
+import { readPreview } from './preview-tile.mjs?v=142';
 // Draw the survey around the camera while the detailed city loads.
 // The two scenes share one canvas, projection and MapControls instance.
-import { previewInput } from './preview-input.mjs?v=141';
+import { previewInput } from './preview-input.mjs?v=142';
 import * as THREE from 'three';
-import { previewSea } from './preview-sea.js?v=141';
-import { placeOf, openAtView, placeDistance, englishStreet } from './find.js?v=141';
+import { previewSea } from './preview-sea.js?v=142';
+import { placeOf, openAtView, placeDistance, englishStreet } from './find.js?v=142';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 
 // Start the manifest before WebGL context creation and clock setup.

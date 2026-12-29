@@ -1,7 +1,7 @@
 // The bus shelter: a steel frame, panes that are glass, and a lit advertisement case with pictures made up for this map (no trade marks).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { glassMat } from './balconies.js?v=141';
+import { glassMat } from './balconies.js?v=142';
 const tone = (g, c) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); const k = new THREE.Color(c), a = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
 const at = (w, h, d, x, y, z, c) => tone(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c), pipe = (r, h, x, y, z, c, n = 10) => tone(new THREE.CylinderGeometry(r, r, h, n).translate(x, y + h / 2, z), c);
 const ADS = 8;

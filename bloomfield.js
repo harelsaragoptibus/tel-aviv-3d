@@ -1,7 +1,7 @@
 // Bloomfield Stadium, read from the city's 2022 aerial photograph (outline, trusses, west roof, rim) and from photographs on Wikipedia:
 // an open bowl in a folded white shell on slim columns; two white lattice arches stand on concrete drums across the long sides,
 // and only the middle of the west stand has a roof, hung under the western arch.
-import { Kit } from './towers.js?v=141';
+import { Kit } from './towers.js?v=142';
 const M = (p) => [-3015 + (p[0] - 640) * .1875, -3960 - (p[1] - 640) * .1875], lerp = (a, b, t) => a + (b - a) * t, hs = (n) => { const s = Math.sin(n * 127.1 + 3.3) * 43758.5453; return s - Math.floor(s); };
 // the widest line of the shell and its upper edge, clockwise from the north-west corner, in pixels of a 240 m crop
 const OUT = [[300, 235], [380, 188], [480, 187], [600, 190], [720, 203], [840, 232], [960, 290], [1100, 362], [1182, 500], [1185, 570], [1160, 740], [1105, 940], [1035, 1085], [890, 1180], [760, 1178], [600, 1160], [420, 1105], [260, 1015], [150, 950], [100, 880], [75, 790], [67, 690], [85, 540], [130, 400], [200, 285]].map(M);

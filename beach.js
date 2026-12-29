@@ -2,10 +2,10 @@
 // home, the tracks of the beach tractors. The aerial of August 2022 shows the crowd in a band of some 45 m from the water; who sits
 // where is typical, not surveyed. Everything is laid out in squares of 24 m, each worked out once, and drawn only round the viewer.
 import * as THREE from 'three';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
-import { level, DROP } from './level.js?v=141';
-import * as K from './beachkit.js?v=141';
-import { beachSpace, chairSpace, footprint, onSand } from './beach-space.mjs?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { level, DROP } from './level.js?v=142';
+import * as K from './beachkit.js?v=142';
+import { beachSpace, chairSpace, footprint, onSand } from './beach-space.mjs?v=142';
 const fr = (v) => v - Math.floor(v), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453), CELL = 24;
 const inP = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
 const SKIN = [[.55, .33, .21], [.50, .29, .175], [.42, .235, .135], [.60, .39, .27], [.33, .175, .10], [.46, .26, .15]], SUIT = [[.02, .03, .07], [.015, .015, .018], [.45, .03, .03], [.03, .16, .36], [.60, .58, .52], [.02, .22, .20], [.62, .26, .03], [.30, .04, .20], [.05, .07, .05], [.55, .42, .05]], CLOTH = [[.62, .60, .55], [.10, .28, .52], [.55, .10, .08], [.60, .42, .08], [.10, .36, .32], [.55, .30, .38], [.20, .22, .26], [.68, .52, .36], [.30, .50, .62]], SHADE = [[.05, .16, .42], [.50, .05, .05], [.62, .60, .55], [.05, .30, .22], [.62, .34, .04]];

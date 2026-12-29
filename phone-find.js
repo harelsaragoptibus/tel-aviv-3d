@@ -1,8 +1,8 @@
 // Search and the info sheet of the phone edition. The index (places, streets, 46,617 addresses, lines) is one packed file of 370 KB, read when
 // the field is first used or a house is tapped; the order of the results is the full map's own (find.js).
-import { norm, searchQuery, weigh, arrange, withBare, addressHits, searchInput, PLACES, placeDistance, reach } from './find.js?v=141';
-import { fetchPacked } from './phone-transit.js?v=141';
-import { createSheet, createStops, word, esc, row, eta, badge, colour } from './phone-sheet.js?v=141';
+import { norm, searchQuery, weigh, arrange, withBare, addressHits, searchInput, PLACES, placeDistance, reach } from './find.js?v=142';
+import { fetchPacked } from './phone-transit.js?v=142';
+import { createSheet, createStops, word, esc, row, eta, badge, colour } from './phone-sheet.js?v=142';
 const POLAR = [1.13, .98, .8, .6], GROUP = { line: 'gLines', stop: 'gStops', addr: 'gAddr', street: 'gStreets', place: 'gPlaces' };
 const QUICK = ['כיכר דיזנגוף', 'שדרות רוטשילד', 'מגדלי עזריאלי', 'יפו העתיקה', 'פלורנטין', 'נמל תל אביב', 'פארק הירקון', 'רמת אביב', 'תחנת סבידור', 'חוף גורדון'];
 

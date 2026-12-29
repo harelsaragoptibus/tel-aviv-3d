@@ -2,8 +2,8 @@
 // the stone fronts to the sea, the open-air theatre on the hill and the Wishing Bridge. The hill itself is not drawn: the
 // city's ground is flat; its height, and one lift for each house, come from hill.js.
 import * as THREE from 'three';
-import { stoneWall } from './shore.js?v=141';
-import { hillAt, seatOwned } from './hill.js?v=141';
+import { stoneWall } from './shore.js?v=142';
+import { hillAt, seatOwned } from './hill.js?v=142';
 export const OWN = { 5041: ["St Peter's Church", 16], 3042: ['The Sea Mosque', 7.4], 35023: ['Old Jaffa sea front', 14], 5623: ["St Michael's Monastery", 14], 3774: ['Old Jaffa', 5], 37963: ['Old Jaffa', 5], 5137: ['Old Jaffa', 10.8], 5655: ['Old Jaffa', 11.5], 3029: ['Old Jaffa', 11], 21068: ['Old Jaffa', 11], 5038: ['Old Jaffa', 8.5], 4934: ['Old Jaffa', 4.6], 5757: ['Old Jaffa', 4.6], 5756: ['Old Jaffa', 3.2], 34548: ['Kedumim Square', 0.2] };
 export function buildOldJaffa({ world, Lit, grain, LAYER, lowq, list, open }) {
   let own = 0; const lift = (i) => (list[i] && list[i].hl) || 0; // the height of the house being drawn

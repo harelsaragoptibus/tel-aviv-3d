@@ -1,7 +1,7 @@
 // A shirt falls in narrow folds from a wire hanger. Duplicate only the
 // perimeter, both faces take light. Colours of the trim are baked in.
 import {BufferGeometry,Float32BufferAttribute} from 'three';
-import {tb,ln} from './furniture-kits.js?v=141';
+import {tb,ln} from './furniture-kits.js?v=142';
 
 export function hangerShirt(tin,own,mg,printed,low) {
   const xys=[], rgb=[], zed=[], trims=[];

@@ -1,4 +1,4 @@
-import {bx,cy,ext,ln,tor} from './furniture-kits.js?v=141';
+import {bx,cy,ext,ln,tor} from './furniture-kits.js?v=142';
 
 // Arieh Elhanani, The Hebrew Worker. The axis of the memorial and of the
 // street behind it differ from the rounded register bearing. Scaled to

@@ -1,15 +1,15 @@
 // The Carmel Market: tables under cloths, crates heaped with real shapes (round, long, leafy, bunched), sacks of spice, tubs of olives, shirts
 // on hangers, price cards, scales, bulbs on a wire, sheets that sag between ropes, and a trader behind every table.
 // Which stall sells what is typical, not recorded: no names. The heaps are seen in detail only from close by.
-import { produceModels, stockTable, cardGeometry, olivePail } from './market-produce.mjs?v=141';
-import { clothesCards,tags } from './market-tags.js?v=141';
-import { hangerShirt } from './apron-shirts.js?v=141';
-import { marketRow, browsing, canvasFrame, blockCanvas } from './market-row.mjs?v=141';
-import { garmentModels, rack, displayHats } from './millinery.js?v=141';
+import { produceModels, stockTable, cardGeometry, olivePail } from './market-produce.mjs?v=142';
+import { clothesCards,tags } from './market-tags.js?v=142';
+import { hangerShirt } from './apron-shirts.js?v=142';
+import { marketRow, browsing, canvasFrame, blockCanvas } from './market-row.mjs?v=142';
+import { garmentModels, rack, displayHats } from './millinery.js?v=142';
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tb, tor, ext } from './furniture-kits.js?v=141';
+import { bx, cy, sp, ln, tb, tor, ext } from './furniture-kits.js?v=142';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
 const W = 0xffffff, h = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + 5.3) * 43758.5453; return s - Math.floor(s); };
 const dye = (g, t) => { g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(t), 1)); return g; }, own = (l) => l.flat(9).map((g) => dye(g, 0)), tin = (l) => l.flat(9).map((g) => dye(g, 1)), mg = (...l) => mergeGeometries(l.flat(9));
 const goods = {

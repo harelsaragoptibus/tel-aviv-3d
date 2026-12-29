@@ -1,11 +1,11 @@
-import {bindShape} from './instance-bindings.mjs?v=141';
+import {bindShape} from './instance-bindings.mjs?v=142';
 // Trees beyond the near models: each is one flat card that shows a photograph of our own grown tree of that kind and form, taken from the
 // height it is looked at from (four heights, melted into each other). The card carries the way each leaf looks too, so sun, shade and soft
 // light fall on it as on the grown tree, and the change to the real model close by is not seen. Two triangles a tree, one mesh a tile.
 // The pictures: tex/fartree_*.webp and fartrees.json, made by scripts/trees/far_bake.mjs and far_pack.py from grow.js and trees.js.
 import * as THREE from 'three';
-import {notNear,forgetCaster} from './casters.mjs?v=141';
-import { formOf } from './grow.js?v=141';
+import {notNear,forgetCaster} from './casters.mjs?v=142';
+import { formOf } from './grow.js?v=142';
 const STEP = 4; // the number of the picture rides in the red of the copy's colour: number * STEP + red
 
 export async function loadFarTrees(low) {

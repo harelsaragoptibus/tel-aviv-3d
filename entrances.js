@@ -1,20 +1,20 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
-import {queuePlot,paintPlots} from './plot-grade.mjs?v=141';
-import { hillAt } from './hill.js?v=141';
-import { turns } from './turns.mjs?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import {queuePlot,paintPlots} from './plot-grade.mjs?v=142';
+import { hillAt } from './hill.js?v=142';
+import { turns } from './turns.mjs?v=142';
 // How buildings meet the street: doors, number plates, open ground floors on pillars, front yards, fences and hedges.
 // Doors stand on the wall that faces the address street (municipal address points, layer 527); yards end where the land
 // plot ends (layer 524). The wall shader draws the lobby recess itself; this file adds what stands in front of the wall.
 // Everything but the pillars exists only near the viewer.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { domesticGlass } from './domestic-glass.js?v=141';
-import { LISTED, buildListed } from './listed.js?v=141';
-import { level } from './level.js?v=141';
-import { readingFences } from './coastal-bridges.mjs?v=141';
-import { barrierLayers, barrierGrade } from './mapped-barriers.mjs?v=141';
-import { crossings, gardenSpans, gateAprons } from './yard-walls.mjs?v=141';
-import { undercroftKits, wallBody, UCAP, UNEAR, stained, furnishOpen, marks, yardMarks } from './undercroft.js?v=141';
+import { domesticGlass } from './domestic-glass.js?v=142';
+import { LISTED, buildListed } from './listed.js?v=142';
+import { level } from './level.js?v=142';
+import { readingFences } from './coastal-bridges.mjs?v=142';
+import { barrierLayers, barrierGrade } from './mapped-barriers.mjs?v=142';
+import { crossings, gardenSpans, gateAprons } from './yard-walls.mjs?v=142';
+import { undercroftKits, wallBody, UCAP, UNEAR, stained, furnishOpen, marks, yardMarks } from './undercroft.js?v=142';
 
 const fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n) * 43758.5453123), h2 = (a, b) => fr(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
 const CW = { 0: 3.4, 1: 3.0, 2: 4.4, 3: 3.4, 4: 3.4, 5: 3.9, 6: 1.6, 7: 5.0 };
@@ -47,7 +47,7 @@ export async function readEntrances(buf, js, list, streets) {
   return { plots, doors, barriers: js.barriers, ramps: js.ramps };
 }
 // what the wall builder asks for: door cells + 1 on edge i, and the kind of wall (1 with a door, 2 part of a curve)
-export { wallDoors, curvedEdges } from './geometry.mjs?v=141';
+export { wallDoors, curvedEdges } from './geometry.mjs?v=142';
 export const isOpenGround = (b, hasShop) => b.flags % 2 === 1 && !hasShop && !b.vols && !b.lm && b.floors >= 2 && b.h > 5.2 && b.style <= 5; // pillars in the record and no registered shop on the ground floor
 
 const wallAt = (b, d) => { const P = b.arc ? b.arc.ring : b.pts, a = P[d.e], c = P[(d.e + 1) % P.length]; if (!a) return null; const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, tx = (c[0] - a[0]) / L, ty = (c[1] - a[1]) / L, n = nCells(b.style, L), cu = L / n, u = Math.min(n - 1, d.c) * cu + cu / 2; return { x: a[0] + tx * u, y: a[1] + ty * u, tx, ty, nx: ty, ny: -tx, cu, L, u, a }; };

@@ -1,13 +1,13 @@
 // Light of the phone edition: time of day, sky with clouds and stars, haze, sea, ground, and one sun with one small shadow map.
-import { daylight, weatherState, smooth, cityHour } from './daylight.mjs?v=141';
-import { previewSea } from './preview-sea.js?v=141';
-import { seaSheet } from './sky.js?v=141';
-import { HILL } from './phone-hill.js?v=141';
+import { daylight, weatherState, smooth, cityHour } from './daylight.mjs?v=142';
+import { previewSea } from './preview-sea.js?v=142';
+import { seaSheet } from './sky.js?v=142';
+import { HILL } from './phone-hill.js?v=142';
 
-const DAY = daylight(Date.UTC(2026, 2, 22, 7, 10)).dir; // the fixed day of the full map: a spring morning
+const DAY = daylight(Date.UTC(2026, 2, 22, 6, 35)).dir; // the fixed day of the full map: a spring morning, the sun still low and warm
 // The same light as the full map on a phone (TOD in app.js): colour and strength of the sun, of the sky and of the light from the ground; ACES tone curve.
 const TOD = {
-  day: { top: 0x3778bf, hor: 0xb6d0e2, sun: [0xffeccb, 3.3], sky: [0xcadaf3, .84], gnd: [0xc9baa0, .84], dir: DAY, night: 0, lamps: 0 },
+  day: { top: 0x3778bf, hor: 0xb6d0e2, sun: [0xffeacc, 4.2], sky: [0xdee4ec, 1.26], gnd: [0xd9cfc0, 1.04], dir: DAY, night: 0, lamps: 0 },
   dusk: { top: 0x46619b, hor: 0xe9c6a8, sun: [0xffb27a, 1.5], sky: [0xf0d8c8, .75], gnd: [0x7a6f74, .75], dir: [-.9, .22, -.3], night: .45, lamps: .6 },
   night: { top: 0x080d1a, hor: 0x232b44, sun: [0x8fa8d8, .4], sky: [0x75799a, 1.3], gnd: [0x6a5642, 1.3], dir: [.4, .8, -.3], night: 1, lamps: 1 },
 };
@@ -17,6 +17,7 @@ export const SKY_GLSL = `
   uniform vec3 uSun, uSunC, uSky, uGnd, uHor, uTop, uGlow; uniform float uNight, uLamps, uFog, uCloud, uTime;
   vec3 skyAt(vec3 d) { float k = 1. - exp(-max(d.y, 0.) * 4.6), s = max(dot(d, uSun), 0.), s4 = s * s * s * s; return mix(uHor, uTop, k) + uGlow * (s4 * s4 * .5 + s4 * .16) * (1. - .7 * k); }
   vec3 haze(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v), f = d * uFog; return mix(c, skyAt(vec3(v.x / d, .012, v.z / d)), 1. - exp(-f * f)); }
+  vec3 leafTone(vec3 c) { float g = dot(c, vec3(.3, .59, .11)); return mix(vec3(g), c, .66) * vec3(1.04, .90, .80); }
   float h21(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
   float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
@@ -31,7 +32,7 @@ const TAPS = `
 
 export function createLight(THREE, { scene, camera, renderer, level, hill }) {
   const chunk = THREE.ShaderChunk; if (!chunk.shadowmap_pars_fragment.includes('getShadowSlow')) chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace('float getShadow(', 'float getShadowSlow(').replace(/#endif\s*$/, TAPS + '\n#endif\n');
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.16;
   const C = () => new THREE.Color(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const U = { uSun: { value: V(0, 1, 0) }, uSunC: { value: C() }, uSky: { value: C() }, uGnd: { value: C() }, uHor: { value: C() }, uTop: { value: C() }, uGlow: { value: C() }, uNight: { value: 0 }, uLamps: { value: 0 }, uFog: { value: .00016 }, uCloud: { value: .25 }, uTime: { value: 0 }, uHill: { value: null }, uHillAt: { value: new THREE.Vector4(hill.x0, hill.y0, hill.step, 0) } };
   { const t = new THREE.DataTexture(hill.data, hill.w, hill.h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; U.uHill.value = t; }
@@ -202,17 +203,18 @@ export function createLight(THREE, { scene, camera, renderer, level, hill }) {
   const blend = (p, q, k) => ({ top: mix(p.top, q.top, k), hor: mix(p.hor, q.hor, k), sun: mixS(p.sun, q.sun, k), sky: mixS(p.sky, q.sky, k), gnd: mixS(p.gnd, q.gnd, k) });
   function now() { const q = daylight(), T = blend(blend(TOD.night, TOD.dusk, q.twilight), TOD.day, q.day); T.sun = [T.sun[0], (TOD.dusk.sun[1] + (TOD.day.sun[1] - TOD.dusk.sun[1]) * q.day) * q.direct + TOD.night.sun[1] * q.moon]; T.dir = q.dir; T.night = q.night; T.lamps = q.lamps; T.glow = q.direct + .05 * q.moon; return T; }
   // Between the houses a street throws light back into its own shade; seen from above the roofs less of it (streetBounce in app.js)
-  const base = { sun: C(), sky: C(), gnd: C() }; let filled = -1, below = 0; function fill() { const f = (1 - U.uNight.value) * (1 - .88 * smooth(18, 148, camera.position.y - below)); if (Math.abs(f - filled) < .01) return; filled = f; U.uSunC.value.copy(base.sun).multiplyScalar(1 - .086 * f); U.uSky.value.copy(base.sky).multiplyScalar(1 + .54 * f); U.uGnd.value.copy(base.gnd).multiplyScalar(1 + .54 * f); sun.color.copy(U.uSunC.value); hemi.color.copy(U.uSky.value); hemi.groundColor.copy(U.uGnd.value); }
+  const base = { sun: C(), sky: C(), gnd: C() }; let filled = -1, below = 0; function fill() { const f = (1 - U.uNight.value) * (1 - .88 * smooth(18, 148, camera.position.y - below)); if (Math.abs(f - filled) < .01) return; filled = f; U.uSunC.value.copy(base.sun).multiplyScalar(1 - .086 * f); U.uSky.value.copy(base.sky).multiplyScalar(1 + .22 * f); U.uGnd.value.copy(base.gnd).multiplyScalar(1 + .30 * f); sun.color.copy(U.uSunC.value); hemi.color.copy(U.uSky.value); hemi.groundColor.copy(U.uGnd.value); }
+  const live = () => showWeather && mode === 'now'; // the chosen hours show a clear sky; 'now' shows the weather of now
   function apply() {
-    const T = mode === 'now' ? now() : TOD[mode], w = weatherState(showWeather ? weather : null), o = smooth(.15, 1, w.cloud), kc = o * (1 - T.night), grey = C().set(0x98a5b1).multiplyScalar(.86 - .25 * w.rain);
+    const T = mode === 'now' ? now() : TOD[mode], w = weatherState(live() ? weather : null), o = smooth(.15, 1, w.cloud), kc = o * (1 - T.night), grey = C().set(0x98a5b1).multiplyScalar(.86 - .25 * w.rain);
     U.uSun.value.set(...T.dir).normalize(); U.uTop.value.set(T.top).lerp(grey, kc * .93); U.uHor.value.set(T.hor).lerp(grey, kc * .81);
     base.sun.set(T.sun[0]).lerp(b.set(0xe7eef3), kc * .62).multiplyScalar(T.sun[1] / Math.PI * (1 - .91 * o)); base.sky.set(T.sky[0]).lerp(b.set(0xdce6f2), kc * .5).multiplyScalar(T.sky[1] / Math.PI * (1 + .42 * o)); base.gnd.set(T.gnd[0]).lerp(b.set(0x878888), kc * .62).multiplyScalar(T.gnd[1] / Math.PI * (1 + .42 * o)); U.uGlow.value.set(T.sun[0]).multiplyScalar((T.glow ?? (T.night === 1 ? .05 : 1)) * (1 - .97 * o) * (T.night > .2 && T.night < 1 ? .85 : .5));
-    U.uNight.value = T.night; U.uLamps.value = T.lamps; U.uCloud.value = weather && showWeather ? .28 + .72 * w.cloud : .28; fog = .0001 + .00005 * o + .00022 * w.rain + .00003 * T.night; U.uLate.value = mode === 'now' ? smooth(21.5, 25, (cityHour() + 18) % 24 + 6) : 0;
+    U.uNight.value = T.night; U.uLamps.value = T.lamps; U.uCloud.value = weather && live() ? .28 + .72 * w.cloud : .28; fog = .0001 + .00005 * o + .00022 * w.rain + .00003 * T.night; U.uLate.value = mode === 'now' ? smooth(21.5, 25, (cityHour() + 18) % 24 + 6) : 0;
     // the same light for the materials of the other parts
     sun.intensity = hemi.intensity = Math.PI; scene.fog.color.copy(U.uHor.value); filled = -1; fill();
   }
   U.uLate = { value: 0 }; apply();
-  return { SKY: SKY_GLSL, U, lit, PARS_V, PARS_F, COORD, sun, shadows, apply, HILL, hill, ground, sea, sky, uMap, shore, get mode() { return mode; }, get rain() { return showWeather ? weatherState(weather).rain : 0; },
+  return { SKY: SKY_GLSL, U, lit, PARS_V, PARS_F, COORD, sun, shadows, apply, HILL, hill, ground, sea, sky, uMap, shore, get mode() { return mode; }, get rain() { return live() ? weatherState(weather).rain : 0; },
     set(m) { mode = TOD[m] ? m : 'now'; apply(); }, setWeather(w, on) { weather = w; showWeather = on; apply(); },
     land, depths, yield: yield_, clearLand(forget) { for (const m of landMeshes) { forget?.(m); scene.remove(m); m.geometry.dispose(); m.dispose?.(); } landMeshes.length = 0; { const m = sea.children[0]; if (m.geometry !== thinSea) { m.geometry.dispose(); m.geometry = thinSea; } } shore.uOn.value = 0; shore.uShore.value = blank; uMap.value = blank; if (shore.uXc.value) shore.uXc.value.needsUpdate = true; blank.needsUpdate = true; }, wet: (x, y) => x < line(y) - 4, landMeshes, seaMat, bytes: () => landMeshes.length ? 7e6 : 0, picture(t) { uMap.value = t; }, noShadows() { if (bare) return; bare = true; if (!sun.castShadow) return; sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(1, 1); /* the lookup answers at once: no program has to be made again */ },
     frame(now, dist, up = 0) { below = up; fill(); const g = nets[dist > 3500 ? 1 : 0]; const e = camera.position, low = e.y - up < 170, away = (m) => Math.hypot(m.position.x - e.x, m.position.z - e.z); for (const m of landMeshes) m.visible = m.isInstancedMesh ? dist < 4500 : !low || away(m) < 5200 || m.renderOrder === -28; /* near the ground nobody sees lawns five kilometres off */ for (const m of net) { const w = g === nets[1] || away(m) > 2600 ? nets[1] : nets[0]; if (m.geometry !== w) m.geometry = w; } const wx = this.rain; uRain.value = Math.min(1, wx * 1.6); drops.visible = wx > .04 && level < 1 && camera.position.y < 420; U.uFog.value = scene.fog.density = Math.min(fog, Math.max(fog * .2, fog * 1500 / dist)); U.uTime.value = now / 1000 % 4000; sky.material.uniforms.uInv.value.copy(camera.matrixWorld).setPosition(0, 0, 0).multiply(camera.projectionMatrixInverse); } };

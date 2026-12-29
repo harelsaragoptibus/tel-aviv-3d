@@ -1,6 +1,6 @@
 // Well-known listed houses: their real colour and main features, drawn by eye from photographs on Wikimedia Commons
 // (no photograph is included). Everything else about them follows the municipal record. Keys are building numbers.
-import { roomCoordinates } from './domestic-glass.js?v=141';
+import { roomCoordinates } from './domestic-glass.js?v=142';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -30,7 +30,7 @@ function tools(b) { const P = b.pts, n = P.length, G = [];
   return T; }
 const DARK = 0x2a2f33, GLASS = 0x3b4a54;
 
-import { neighbourHouses } from './neighbour-houses.js?v=141';
+import { neighbourHouses } from './neighbour-houses.js?v=142';
 export const LISTED = {
   ...neighbourHouses,
   22374: { name: 'Pagoda House', paint: [233, 200, 134], style: 1, floors: 3, h: 11.4, noleaf: true, plain: [5, 6, 7, 8, 9, 10, 11], make(t, b) { const W = 0xf0dfb8, band = 0xe2c58c, P = t.P;

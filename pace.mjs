@@ -1,4 +1,4 @@
-import { governor } from './frame-pacing.mjs?v=141';
+import { governor } from './frame-pacing.mjs?v=142';
 
 // How much is drawn when the machine cannot hold 60 pictures a second.
 // Level 0 is everything. What is missed least goes first: the drawing gets

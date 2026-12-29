@@ -1,10 +1,10 @@
 // What walks along with people: bags, prams, shopping trolleys, hats, phones and cups in the hand, and the dog at the end of its lead.
 // All of it hangs on the recorded body (the hands and the head of every frame are known, passers.js) and is drawn only near the viewer.
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tb, tor, mg, tone } from './furniture-kits.js?v=141';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
-import { locate } from './passers.js?v=141';
-import { DOGS } from './fauna.js?v=141';
+import { bx, cy, sp, ln, tb, tor, mg, tone } from './furniture-kits.js?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { locate } from './passers.js?v=142';
+import { DOGS } from './fauna.js?v=142';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0) => fr(Math.sin(a * 127.1 + b * 311.7) * 43758.5453), W = 0xffffff, STEEL = 0x9da2a6, BLACK = 0x1b1c1e;
 const soft = (w, hh, d, x, y, z, c, seg = 3) => { const g = new THREE.BoxGeometry(w, hh, d, seg, seg, seg), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / w * 2, b = p.getY(i) / hh * 2, e = p.getZ(i) / d * 2, l = Math.hypot(a, b, e) || 1, m = Math.max(Math.abs(a), Math.abs(b), Math.abs(e)), k = .55 + .45 * m / l * 1.25; p.setXYZ(i, a * w / 2 * k, b * hh / 2 * k, e * d / 2 * k); } g.computeVertexNormals(); g.translate(x, y, z); return tone(g, c); }; // a box with full, round sides
 const KIT = {

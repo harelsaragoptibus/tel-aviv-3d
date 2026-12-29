@@ -1,10 +1,10 @@
-import { fitCrown } from './crown-profile.mjs?v=141';
+import { fitCrown } from './crown-profile.mjs?v=142';
 // Trees that grow: for each kind a trunk and a few main limbs set as that kind sets them, then twigs that seek the open places of its crown
 // (space colonisation), forking and bending on the way; leaves hang only on the ends of twigs, so that sky shows between the boughs.
 // Four forms of each kind; each in three weights (near, middle, far) cut from the same skeleton, so that a tree keeps its shape as one walks up.
 // Sizes are those of KIND in trees.js: crown radius R, height H, underside U. No leaf hangs below U away from the trunk.
 import * as THREE from 'three';
-import { KIND, builder, fans, pinnate, palmTrunk } from './trees.js?v=141';
+import { KIND, builder, fans, pinnate, palmTrunk } from './trees.js?v=142';
 
 const fr = (x) => x - Math.floor(x), h3 = (x, y, z) => fr(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453);
 function n3(x, y, z) { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z); let a = x - ix, b = y - iy, c = z - iz; a *= a * (3 - 2 * a); b *= b * (3 - 2 * b); c *= c * (3 - 2 * c); const L = (p, q, t) => p + (q - p) * t, g = (i, j, k) => h3(ix + i, iy + j, iz + k);

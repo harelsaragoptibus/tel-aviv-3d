@@ -1,12 +1,12 @@
-import { fitCrown } from './crown-profile.mjs?v=141';
-import { bladeMaterial } from './grass-blades.mjs?v=141';
-import {reservedBeds} from './bed-planting.mjs?v=141';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
+import { fitCrown } from './crown-profile.mjs?v=142';
+import { bladeMaterial } from './grass-blades.mjs?v=142';
+import {reservedBeds} from './bed-planting.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
 // The city's trees: one table of what is drawn for each kind, the light shapes used far away and the full models near the viewer.
 // Kinds come from the municipal tree survey (layer 628, 733 names mapped to these); see scripts/trees/.
 // Season: late December. Hackberry, tabor oak, chinaberry and plumeria stand bare or nearly so, ceiba and sissoo are thin, the rest are in leaf.
 import * as THREE from 'three';
-import { gardenFit } from './plant-clearance.mjs?v=141';
+import { gardenFit } from './plant-clearance.mjs?v=142';
 import { mergeGeometries as mergeG, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // R crown radius, H height, U underside of the crown (0 = clear of a bus roof, no rule), up: a shade tree pruned high rather than shrunk beside a road,

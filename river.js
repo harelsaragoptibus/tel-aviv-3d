@@ -1,18 +1,18 @@
-import {onLanding} from './boathouse.mjs?v=141';
-import {phoneField} from './glass-field.mjs?v=141';
-import {boatGLSL,boatReflection,boatMirror,boatImage} from './river-reflection.mjs?v=141';
-import {riverFleet} from './river-boats.mjs?v=141';
-import {mobileBanks} from './river-bank.mjs?v=141';
-import {outletEdge,estuaryGLSL} from './estuary.mjs?v=141';
-import {scatteredLight} from './water-base.mjs?v=141';
+import {onLanding} from './boathouse.mjs?v=142';
+import {phoneField} from './glass-field.mjs?v=142';
+import {boatGLSL,boatReflection,boatMirror,boatImage} from './river-reflection.mjs?v=142';
+import {riverFleet} from './river-boats.mjs?v=142';
+import {mobileBanks} from './river-bank.mjs?v=142';
+import {outletEdge,estuaryGLSL} from './estuary.mjs?v=142';
+import {scatteredLight} from './water-base.mjs?v=142';
 // On desktop, the outline on the map is the top of the bank. Inside it the ground falls to water that lies 80 cm lower, and both are
 // worked out in one shader from the distance to the bank, so that the river needs no geometry of its own; what it leaves behind is the
 // true depth, and boats and reeds stand in it as they should. The water mirrors the sky and, from a small picture of how high the
 // trees and houses round it stand, its own banks. Reeds and boats are typical, not surveyed.
-import { reflectedShore } from './gfx.js?v=141';
+import { reflectedShore } from './gfx.js?v=142';
 import * as THREE from 'three';
-import { waveTexture, waterGLSL } from './ocean.js?v=141';
-import * as K from './beachkit.js?v=141';
+import { waveTexture, waterGLSL } from './ocean.js?v=142';
+import * as K from './beachkit.js?v=142';
 const fr = (v) => v - Math.floor(v), rnd = (n) => fr(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 export const FALL = 0.8, SLOPE = 1.9;
 const X0 = -1700, Y0 = 680, W = 4860, H = 1680, C = 2, NX = W / C, NY = H / C, CC = 5, MX = Math.ceil(W / CC), MY = Math.ceil(H / CC), U = { uRv: { value: null }, uRc: { value: null }, uRvOn: { value: 0 }, uRcOn: { value: 0 } };

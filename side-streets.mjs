@@ -1,7 +1,7 @@
 // Only geometry is added. Do not change any measured kerb distances,
 // parking colours, road widths, lane matching or intersection locations.
-import {edgeRuns} from './edge-runs.mjs?v=141';
-import {WIDE} from './kerb-profile.mjs?v=141';
+import {edgeRuns} from './edge-runs.mjs?v=142';
+import {WIDE} from './kerb-profile.mjs?v=142';
 
 export function sideStreets(list,line,rows=edgeRuns){
   const extra=new Map(), cells=new Map(), cell=40;

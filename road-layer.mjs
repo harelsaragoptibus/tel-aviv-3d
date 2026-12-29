@@ -1,7 +1,7 @@
-import { splitPartSteps, onHill, gradeRoot } from './hill.js?v=141';
-import { positionBox } from './geometry-steps.mjs?v=141';
+import { splitPartSteps, onHill, gradeRoot } from './hill.js?v=142';
+import { positionBox } from './geometry-steps.mjs?v=142';
 import * as THREE from 'three';
-import { uploadSpan } from './dynamic-buffers.mjs?v=141';
+import { uploadSpan } from './dynamic-buffers.mjs?v=142';
 
 // Road vertices are already in world space. Test each triangle against the
 // same shoreline mask as twoLevels, once when its cell is prepared. Keep the

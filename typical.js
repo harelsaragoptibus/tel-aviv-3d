@@ -1,9 +1,9 @@
 // The small things that stand on every side street of Tel Aviv, by rule, not by record: scooters left on the pavement, a bicycle locked to
 // a post, wheeled bins, a planter, gas bottles, flattened cartons, a plastic chair, a bowl put out for the cats. One thing for every
 // seven metres or so of pavement, and only where a metre and a half stays free to walk.
-import { weatherFinish } from './finish-hooks.js?v=141';
+import { weatherFinish } from './finish-hooks.js?v=142';
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tb, tor, mg, ext, tone } from './furniture-kits.js?v=141';
+import { bx, cy, sp, ln, tb, tor, mg, ext, tone } from './furniture-kits.js?v=142';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7 + 9.2) * 43758.5453), STEEL = 0x9aa0a3, RUB = 0x1c1d1f;
 const blades = (n, r, hh, y0, c1, c2) => { const P = [], C = [], N = [], a = new THREE.Color(c1), b = new THREE.Color(c2), k = new THREE.Color(); for (let i = 0; i < n; i++) { const t = h(i, 1) * 6.283, q = r * Math.sqrt(h(i, 2)), y = y0 + hh * h(i, 3) * (1 - .35 * q / r), x = Math.cos(t) * q, z = Math.sin(t) * q, u = h(i, 4) * 6.283, v = (h(i, 5) - .3) * 1.4, l = .055 + .05 * h(i, 6), w = l * .42, dx = Math.cos(u) * Math.cos(v), dy = Math.sin(v), dz = Math.sin(u) * Math.cos(v), sx = -Math.sin(u), sz = Math.cos(u); k.copy(a).lerp(b, h(i, 7)).multiplyScalar(.55 + .6 * (y - y0) / hh); const A = [x, y, z], T = [x + dx * l * 2, y + dy * l * 2, z + dz * l * 2], L = [x + dx * l + sx * w, y + dy * l + .012, z + dz * l + sz * w], R = [x + dx * l - sx * w, y + dy * l + .012, z + dz * l - sz * w]; for (const p of [A, L, T, A, T, R]) { P.push(...p); C.push(k.r, k.g, k.b); N.push(x / r * .6, .8, z / r * .6); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g; };
 const round = (r0, r1, hh, y, c, n = 16) => cy(r1, r0, hh, 0, y, 0, c, n), box2 = (w, hh, d, x, y, z, c) => [bx(w, hh, d, x, y, z, c), bx(w * .96, .004, .045, x, y + hh, z, 0xb79a6c), bx(w + .002, .05, d * .5, x, y + hh * .4, z, new THREE.Color(c).multiplyScalar(.86))];

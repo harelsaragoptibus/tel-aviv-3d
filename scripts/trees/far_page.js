@@ -1,8 +1,8 @@
 // Offline renderer for the matching fartrees.js cards. Share the desktop
 // leaf sheet, species dimensions and middle-detail silhouettes with near.js.
 import * as THREE from 'three';
-import * as T from '../../trees.js?v=141';
-import * as G from '../../grow.js?v=141';
+import * as T from '../../trees.js?v=142';
+import * as G from '../../grow.js?v=142';
 
 export async function bakeFarTrees() {
   const scan = new Image();

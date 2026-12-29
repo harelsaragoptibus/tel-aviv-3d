@@ -2,8 +2,8 @@
 // light the street lamps and lit shop fronts give there and from which side; every material made from Lit reads it.
 // Ground and walls have their own lamplight and opt out with `mat.lampOff = true`.
 import * as THREE from 'three';
-import { litPatch, mirrors } from './gfx.js?v=141';
-import { floodPatch } from './floodlight.js?v=141';
+import { litPatch, mirrors } from './gfx.js?v=142';
+import { floodPatch } from './floodlight.js?v=142';
 const S = 192, CELL = 1.5, data = new Uint8Array(S * S * 4), tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
 export const lampU = { uLampT: { value: tex }, uLampR: { value: new THREE.Vector3(0, 0, 0) } }; // the map; its corner x, z in the world, and the strength (0 by day)
 function patch(sh, ground) {

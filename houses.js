@@ -2,7 +2,7 @@
 // form that goes with it. Tones are read by eye from dated photographs (Wikimedia Commons, 2009 to 2026) and from the aerial of 2022:
 // seen from above the town is off-white, pale grey and cream; strong colours are the exception, and they have their quarters
 // (Neve Tzedek, Ajami, a few houses in Florentin and the south).
-import { hs, clamp, pick } from './roof-layout.mjs?v=141';
+import { hs, clamp, pick } from './roof-layout.mjs?v=142';
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const box = (n, x0, x1, y0, y1) => ({ n, x0, x1, y0, y1 });
 const ZONES = [box('neve', -2960, -2370, -3180, -2670), box('kerem', -2720, -2330, -2270, -1740), box('jaffa', -5200, -2700, -7600, -3380), box('florentin', -2700, -1330, -3960, -3050), box('white', -2750, -880, -2700, 960), box('north', -2600, 6800, 960, 7600), box('south', -2700, 6800, -7600, -2700)];

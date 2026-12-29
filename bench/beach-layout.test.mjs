@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Matrix4, MeshStandardMaterial, Scene } from 'three';
 import { createBeach } from '../beach.js';
-import { setLevel } from '../level.js?v=141';
+import { setLevel } from '../level.js?v=142';
 import { beachFurniture, beachSpace, chairSpace, footprint, hireParasols, loungerLayout, onSand, overlaps } from '../beach-space.mjs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url));
