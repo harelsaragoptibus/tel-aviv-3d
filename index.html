@@ -7,9 +7,10 @@
 <meta name="referrer" content="no-referrer-when-downgrade">
 <title>Tel Aviv in 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%233f7f9c'/%3E%3Cpath d='M2 14V8h3v6zM6 14V3h4v11zM11 14V6h3v8z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=Quicksand:wght@700&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 
 <div id="scene"></div>
 <div id="hoods" aria-hidden="true"></div>
@@ -25,14 +26,14 @@
   </div>
 </div>
 
-<section id="panel" class="card" aria-label="Map controls">
+<section id="panel" class="card min" aria-label="Map controls">
   <div class="head">
     <h1 data-i18n="title">Tel Aviv in 3D</h1>
-    <p class="sub" data-i18n="sub">Every municipal building with its measured height and year built, and live buses. Click a building, street, bus stop or bus; click a bus to follow it.</p>
+    <p class="sub" data-i18n="sub">Select a building to see its height, year and sources where available. Select a street or stop for details, or a bus to follow it.</p>
     <button id="lang" title="עברית / English">עב</button>
     <button id="collapse" aria-label="Collapse panel" title="Collapse">–</button>
   </div>
-  <div>
+  <div class="tod">
     <div class="label" data-i18n="tod">Time of day</div>
     <div class="seg" id="tod" role="group" aria-label="Time of day">
       <button id="tod-now" aria-pressed="true" data-v="now" data-i18n="now">Now</button>
@@ -51,7 +52,7 @@
   <div class="toggles">
     <div class="label" data-i18n="layers">Layers</div>
     <label><input type="checkbox" id="t-buses" checked> <span data-i18n="lBuses">Buses</span></label>
-    <label><input type="checkbox" id="t-labels" checked> <span data-i18n="lLabels">Line numbers above vehicles</span></label>
+    <label><input type="checkbox" id="t-labels"> <span data-i18n="lLabels">Line numbers above vehicles</span></label>
     <label><input type="checkbox" id="t-speed"> <span data-i18n="lSpeed">Bus speed by street</span></label>
     <div class="speed-legend" id="speed-legend" hidden></div>
     <label><input type="checkbox" id="t-age"> <span data-i18n="lAge">Color buildings by era</span></label>
@@ -67,7 +68,8 @@
     <div class="label" style="margin-bottom:6px" data-i18n="data">Data</div>
     <dl class="stats" id="stats"></dl>
   </div>
-  <p class="foot" data-i18n="foot">Buildings: Tel Aviv-Yafo municipality open GIS (layer 513), outside the city from OpenStreetMap. Trees: municipal tree survey (layer 628) and OSM, the rest placed by rule along streets and in parks. Streets, rail and land cover © OpenStreetMap contributors. Buses: Ministry of Transport SIRI via Open Bus. Routes and stops: MOT GTFS. Weather: Open-Meteo. Materials: Poly Haven (CC0). Cars: “Generic passenger car pack” by comrade1280 (CC BY 4.0), modified. People: Microsoft Rocketbox (MIT).</p>
+  <p class="foot" data-i18n="foot">Buildings: Tel Aviv-Yafo municipality open GIS (layer 513), outside the city from OpenStreetMap. Trees: municipal tree survey (layer 628) and OSM, the rest placed by rule along streets and in parks. Streets, rail and land cover © OpenStreetMap contributors. Buses: Ministry of Transport SIRI via Open Bus. Routes and stops: MOT GTFS. Weather: Open-Meteo. Materials: Poly Haven (CC0). Cars: models by razor24, tnnv, farhad.Guli, Nissan France, D3NK, vershinin.nvkz, 3DDomino, Savelliy 07 (Sketchfab, CC BY 4.0), modified. People: Microsoft Rocketbox (MIT).</p>
+  <button id="panel-more" type="button" aria-controls="panel" aria-expanded="false"><span data-i18n="more">Buses, layers, data and sources</span> <i aria-hidden="true"></i></button>
 </section>
 
 <div id="search" class="card" role="search">
@@ -93,13 +95,6 @@
 <div id="ph-note" class="card" role="status" aria-live="polite" hidden></div>
 <div id="ph-attr" hidden><img id="ph-logo" alt="Google" src="https://www.gstatic.com/images/branding/googlelogo/1x/googlelogo_light_color_68x28dp.png"><span id="ph-text"></span><span>· <a href="https://cesium.com/platform/cesium-ion/" target="_blank" rel="noopener">Cesium ion</a></span></div>
 <div id="cockpit" hidden>
-  <svg id="ck-frame" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 0 L46 0 L20 600 L0 600 Z" fill="#14171b"/><path d="M1000 0 L954 0 L980 600 L1000 600 Z" fill="#14171b"/>
-    <path d="M0 0 H1000 V26 Q500 44 0 26 Z" fill="#14171b"/>
-    <path d="M0 600 V470 Q250 432 500 438 Q750 432 1000 470 V600 Z" fill="#1b1f24"/>
-    <path d="M0 470 Q250 432 500 438 Q750 432 1000 470" fill="none" stroke="#343a42" stroke-width="3"/>
-  </svg>
-  <svg id="ck-wheel" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="84" fill="none" stroke="#0e1013" stroke-width="18"/><circle cx="100" cy="100" r="84" fill="none" stroke="#2c3138" stroke-width="3"/><circle cx="100" cy="100" r="24" fill="#22262c"/><path d="M100 124 V184 M78 96 L20 78 M122 96 L180 78" stroke="#16191d" stroke-width="15" stroke-linecap="round"/></svg>
   <div id="ck-hud"><div id="ck-speed"><b>0</b><span></span></div><div id="ck-trip"><span id="ck-line"></span><div><small id="ck-nextl"></small><div id="ck-next" dir="auto"></div></div></div></div>
   <button id="ck-exit" type="button"></button>
   <div id="ck-hint"></div>
@@ -115,7 +110,7 @@
   "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.3.46/src/plugins/index.js"
 } }
 </script>
-<script type="module" src="preview.js?v=6"></script>
-<script type="module" src="app.js?v=108"></script>
+<script type="module" src="preview.js?v=141"></script>
+<script type="module" src="app.js?v=141"></script>
 
 </html>

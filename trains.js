@@ -1,11 +1,11 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=1';
+import { uploadInstances } from './dynamic-buffers.mjs?v=141';
 // The trains of Israel Railways, from their own reports in the live feed. Every ride of operator 2 whose points lie along the railway is
 // a train (the feed's vehicle is the train number); one whose points do not is a replacement bus and stays with the buses. A train is
 // laid onto the mapped tracks: the likeliest chain of tracks through all its reports, on the left as Israel Railways runs, and between
 // two reports it moves along that chain by the times and speeds reported. Where the feed says nothing, nothing is drawn.
 import * as THREE from 'three';
-import { rideLevel } from './level.js?v=6';
-import { trainKit, LEN } from './trains-kit.js?v=2';
+import { rideLevel } from './level.js?v=141';
+import { trainKit, LEN } from './trains-kit.js?v=141';
 
 const CELL = 40, REACH = 26, GAP = 270, EXT = 340, V_MAX = 48; // metres; seconds without a report after which the train is not drawn; metres of track known beyond both ends; m/s
 const NEAR = 45, BOGIE = { hcEnd: 9.3, hcMid: 9.3, dd: 9.6, ddCab: 9.6, traxx: 5.2, jt42: 5.6 };
@@ -91,7 +91,7 @@ export function createTrains(ctx) { // { J, rails, stops, world, Lit, lowq, glow
   let kit = null; const out = [];
   function carPose(T, s, h) { const a = along(T, s + h), b = along(T, s - h); if (!a || !b) return null; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, yaw: Math.atan2(a[1] - b[1], a[0] - b[0]), tun: a[2] || b[2] }; }
   const lies = (a, b) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = a.x - b.x, dy = a.y - b.y; return Math.abs(dx * c + dy * s) < a.hl + b.hl - 0.4 && Math.abs(dy * c - dx * s) < 2.95 + Math.abs(Math.sin(a.yaw - b.yaw)) * 6; }, touch = (a, b) => lies(a, b) || lies(b, a);
-  function cars(r, t, corr = 0) { const T = r.tr, q = sAt(T, t); if (!q) return null; const nose = q.s + corr + T.nose - T.hold, list = SETS[r.set], L = []; let s = nose; for (let i = 0; i < list.length; i++) { const flip = T.nose > 0, id = flip ? list[list.length - 1 - i] : list[i], k = id.replace('-', ''), l = LEN[k], c = carPose(T, s - l / 2, BOGIE[k]); s -= l; if (!c || c.tun) continue; L.push({ ...c, k, hl: l / 2, back: (id[0] === '-') !== flip, i, first: i === 0, lastC: i === list.length - 1, z: 0 }); } return { q, L }; } // the engine is at the end whose report the feed carries
+  function cars(r, t, corr = 0) { const T = r.tr, q = sAt(T, t); if (!q) return null; const nose = q.s + corr + T.nose - T.hold, list = SETS[r.set], L = []; if (!list) return null; let s = nose; for (let i = 0; i < list.length; i++) { const flip = T.nose > 0, id = flip ? list[list.length - 1 - i] : list[i], k = id.replace('-', ''), l = LEN[k], c = carPose(T, s - l / 2, BOGIE[k]); s -= l; if (!c || c.tun) continue; L.push({ ...c, k, hl: l / 2, back: (id[0] === '-') !== flip, i, first: i === 0, lastC: i === list.length - 1, z: 0 }); } return { q, L }; } // the engine is at the end whose report the feed carries
   // the driver: the nose of the train has a place on its track that only grows. The reports are the target: ahead, it runs faster; behind, it brakes and waits
   function drive(r, T, q, t, dt) { let d = r.tdr; const want = q.s + T.want; if (d && (t - d.t > 5 || t < d.t - 1)) d = null; // nobody was looking for a while
     if (d && d.T !== T) { const n = moved(d, T); if (n == null) { stats.jumped = (stats.jumped || 0) + 1; r.back = t + 1.2; d = null; } else { d.n = n; d.T = T; } } // the chain of tracks was laid again: the same place on it, or, if it now runs elsewhere, the train goes and comes back at its place

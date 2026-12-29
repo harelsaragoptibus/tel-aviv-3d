@@ -1,6 +1,12 @@
+import {fieldLevel} from './eshkol-plan.mjs?v=141';
+import {digLevel} from './site-plan.mjs?v=141';
+import {bedOffset} from './channel-section.mjs?v=141';
 // Two levels: the town at 0 and, west of one line, the sand, the harbours and the sea 2.4 m lower. The line was read from the
 // municipal aerial; for each stretch it says what stands there: a quay, a retaining wall, terraces, a cafe front, stones or a bank.
 import * as THREE from 'three';
+import { harbourLevels, breakwaterLevels, quayFinish } from './harbour.mjs?v=141';
+import { outletLevels } from './estuary.mjs?v=141';
+import { mouth } from './coastal-bridges.mjs?v=141';
 export const DROP = 2.4;
 const TREAD = 0.88, WIDTH = { 0: 0, 1: 0, 2: TREAD * 4, 3: 0, 4: 4.2, 5: 7 };
 let at = () => 0, MAT = null, touches = () => false;
@@ -15,8 +21,12 @@ let DK = null;
 const bankH = (t) => { t = Math.max(0, Math.min(1, t)); return -DROP * (t * t * (3 - 2 * t) * 0.55 + t * 0.45); };
 
 export function setLevel(L) { // L: { p: ring in decimetres, low side on the left, t: kind of each stretch, xc: the strip's centre every 100 m, w: its half width }
-  if (!L) return null; const n = L.p.length / 2, P = []; for (let i = 0; i < n; i++) P.push([L.p[i * 2] / 10, L.p[i * 2 + 1] / 10]); const T = [...L.t].map(Number);
+  if (!L) return null; let n = L.p.length / 2; const P = []; for (let i = 0; i < n; i++) P.push([L.p[i * 2] / 10, L.p[i * 2 + 1] / 10]); const T = [...L.t].map(Number);
   { const soft = (k, a) => { const o = P.map((q) => q.slice()); for (let i = 0; i < n; i++) { const t = T[i]; if (!a.includes(t)) continue; const p = o[(i + n - 1) % n], q = o[(i + 1) % n]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 14) continue; P[i][0] = (p[0] + 2 * o[i][0] + q[0]) / 4; P[i][1] = (p[1] + 2 * o[i][1] + q[1]) / 4; } }; for (let k = 0; k < 5; k++) soft(k, [1, 2, 3, 4, 5]); for (let k = 0; k < 8; k++) soft(k, [2]); } // the line was cut from a 1 m raster
+  harbourLevels(P,T);
+  outletLevels(P,T);
+  // Insert the additional stations last so survey indices remain stable.
+  if(breakwaterLevels(P,T))n=P.length;
   const xc = (y) => { const q = Math.max(0, Math.min(L.xc.length - 1.001, (y + 7700) / 100)), i = Math.floor(q); return L.xc[i] + (L.xc[i + 1] - L.xc[i]) * (q - i); };
   // signed distance to the line in a strip of 2 m cells that follows it: positive on the low side
   const C = 2, rows = 7800, cols = Math.ceil(L.w * 2 / C), X = new Float32Array(rows); for (let j = 0; j < rows; j++) X[j] = xc(-7700 + (j + .5) * C) - L.w;
@@ -40,6 +50,11 @@ export function setLevel(L) { // L: { p: ring in decimetres, low side on the lef
     float lvAt(vec2 p){ if (p.x > 700.0) return -7.0; float q = clamp((p.y + 7700.0) / 100.0, 0.0, ${f(L.xc.length - 1.001)}); int i = int(q), j = i + 1; float a = uLx[i / 4][i % 4], c = (p.x - mix(a, uLx[j / 4][j % 4], fract(q)) + ${f(L.w)}) / ${f(C)}; if (c < 0.5) return 7.0; if (c > ${f(cols - .5)}) return -7.0;
       float k = clamp((p.y + 7700.0) / ${f(C)}, 0.5, ${f(rows - .5)}), t = step(${f(h)}, k); return (textureLod(uLv, vec2((c + 1.0 + t * ${f(cols + 2)}) / ${f(W)}, (k - t * ${f(h - 1)}) / ${f(H)}), 0.0).r * 255.0 - 128.0) / 18.0; }` };
   const g = new Set(); for (let j = 0; j < rows; j += 4) for (let k = 0; k < cols; k += 4) if (D[j * cols + k] > -3) g.add(Math.floor((X[j] + (k + .5) * C) / 16) * 100003 + Math.floor((-7700 + (j + .5) * C) / 16)); const G2 = new Set(); for (const k of g) for (const d of [0, 1, -1, 100003, -100003]) G2.add(k + d);
+  // The low copy of the Yarkon continues under the river's first bend.
+  // A seaward sightline can enter below the bridge without ever crossing
+  // the town plane above the inland river. Only the river uses this overlap.
+  for (let u = Math.floor(mouth.west / 16); u <= Math.floor(mouth.east / 16); u++)
+    for (let v = Math.floor(mouth.south / 16); v <= Math.floor(mouth.north / 16); v++) G2.add(u * 100003 + v);
   touches = (x0, y0, x1, y1) => { if (x0 > 700 || y1 < -7700 || y0 > 7900) return false; if ((x1 - x0) * (y1 - y0) > 4e5) return true; for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) { const j = Math.max(0, Math.min(rows - 1, Math.floor((v * 16 + 7708) / C))); if (x0 < X[j] + 8) return true; for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) if (G2.has(u * 100003 + v)) return true; } return false; };
   hook();
   return { P, T, cells, inside, touches, cut };
@@ -50,15 +65,30 @@ function cut(mat) { // a ground material draws the town copy only on the high si
   if (done.has(mat)) return; done.add(mat); const was = mat.onBeforeCompile, own = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey') ? mat.customProgramCacheKey : null, key = () => (own ? own.call(mat) : was.toString()) + '|two levels';
   mat.onBeforeCompile = function (sh, r) { was.call(this, sh, r); if (!sh.vertexShader.includes('#include <project_vertex>')) return; Object.assign(sh.uniforms, MAT.U);
     sh.vertexShader = 'varying vec3 vLv;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLv = vec3((modelMatrix * vec4(transformed, 1.0)).xz, step(modelMatrix[3][1], -1.0));');
-    sh.fragmentShader = 'varying vec3 vLv;\n' + MAT.GLSL + '\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n { float d = lvAt(vec2(vLv.x, -vLv.y)); if (vLv.z > 0.5 ? d < -1.2 : d > 0.0) discard; }'); };
+    const overlap = mat.userData.riverMouth ?
+      ` && !(vLv.x > ${mouth.west}.0 && vLv.x < ${mouth.east}.0 && -vLv.y > ${mouth.south}.0 && -vLv.y < ${mouth.north}.0)` : '';
+    sh.fragmentShader = 'varying vec3 vLv;\n' + MAT.GLSL + '\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n { float d = lvAt(vec2(vLv.x, -vLv.y)); if (vLv.z > 0.5 ? d < -1.2' + overlap + ' : d > 0.0) discard; }'); };
   mat.customProgramCacheKey = key; mat.needsUpdate = true;
 }
 // called for every flat layer: the parts near the shore get a second copy 2.4 m down, painted before the town's layers
-export function twoLevels(m) {
+export function twoLevels(m, raised = null) {
   if (!MAT || m.userData.levels || !m.geometry) return; m.userData.levels = true; const g = m.geometry, p = g.attributes.position; if (!p || !p.count) return; m.updateMatrix(); const e = m.matrix.elements;
   if (m.userData.low) { m.position.y -= DROP; m.renderOrder -= 3000; return; } // sea: all of it is low
   const X = new Float32Array(p.count), Y = new Float32Array(p.count); let x0 = 1e9; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i); X[i] = e[0] * a + e[4] * b + e[8] * c + e[12]; Y[i] = -(e[2] * a + e[6] * b + e[10] * c + e[14]); if (X[i] < x0) x0 = X[i]; }
-  if (x0 > 700) return; const I = g.index, n = I ? I.count : p.count, keep = []; for (let i = 0; i + 2 < n; i += 3) { const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2; if (touches(Math.min(X[a], X[b], X[c]), Math.min(Y[a], Y[b], Y[c]), Math.max(X[a], X[b], X[c]), Math.max(Y[a], Y[b], Y[c]))) keep.push(a, b, c); }
+  if (x0 > 700) return;
+  // splitFlat shares the attribute buffers of the two index sets. They
+  // have the same local frame, including rotated tiles and off-centre UV.
+  const keep=[];
+  function include(I) {
+    const n=I?I.count:p.count;
+    for(let i=0;i+2<n;i+=3) {
+      const a=I?I.getX(i):i,b=I?I.getX(i+1):i+1,c=I?I.getX(i+2):i+2;
+      if(touches(Math.min(X[a],X[b],X[c]),Math.min(Y[a],Y[b],Y[c]),
+        Math.max(X[a],X[b],X[c]),Math.max(Y[a],Y[b],Y[c])))keep.push(a,b,c);
+    }
+  }
+  include(g.index);
+  if(raised)include(raised);
   if (!keep.length) return; cut(m.material); if (m.userData.high) return;
   const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(keep); { const s = new THREE.Box3(), v = new THREE.Vector3(); for (const i of keep) s.expandByPoint(v.fromBufferAttribute(p, i)); q.boundingBox = s; q.boundingSphere = s.getBoundingSphere(new THREE.Sphere()); }
   const o = new THREE.Mesh(q, m.material); o.renderOrder = m.renderOrder - 3000; o.receiveShadow = m.receiveShadow; o.raycast = () => {}; o.userData.kind = 'low'; // a child, so it is shown and hidden with the layer
@@ -76,17 +106,19 @@ export function buildEdges({ E, world, Lit, grain, LAYER, lowq, glow, gate }) { 
   const side = (l, i, w, prof) => { const f = (d, h) => v(i, d, h); for (const s of [0, 1]) for (let k = 0; k + 1 < prof.length; k++) { const t = [f(prof[k][0], prof[k][1]), f(prof[k + 1][0], prof[k + 1][1]), f(prof[k + 1][0], -DROP - .1), f(prof[k][0], -DROP - .1)]; if (s) l.push(t[0], t[1], t[2], t[0], t[2], t[3]); else l.push(t[0], t[2], t[1], t[0], t[3], t[2]); } };
   const R = DROP / 5, stepProf = []; for (let k = 0; k < 5; k++) stepProf.push([k * TREAD, -(k + 1) * R], [(k + 1) * TREAD - (k === 4 ? TREAD : 0), -(k + 1) * R]);
   for (let i = 0; i < n; i++) { const t = T[i], L = Math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][1] - P[i][1]); if (t > 5 || L > 60) continue; count[t] += L;
-    if (t !== 5) { quad(S.conc, i, -0.42, 0.06, 0.1, 0.06); quad(S.conc, i, 0.1, 0.06, 0.1, -0.16); } // coping
+    if (t !== 5) { quad(S.conc, i, -0.42, -0.327, -0.42, 0.06); quad(S.conc, i, -0.42, 0.06, 0.1, 0.06); quad(S.conc, i, 0.1, 0.06, 0.1, -0.16); } // coping
     if (t === 0 || t === 1 || t === 3) quad(S.conc, i, 0, 0.0, 0, -DROP - 0.7);
     if (t === 2) { for (let k = 0; k < 5; k++) { quad(S.conc, i, k * TREAD, -k * R, k * TREAD, -(k + 1) * R); if (k < 4) { quad(S.conc, i, k * TREAD, -(k + 1) * R, k * TREAD + 0.4, -(k + 1) * R); quad(S.wood, i, k * TREAD + 0.4, -(k + 1) * R, (k + 1) * TREAD, -(k + 1) * R); } } if (T[(i + n - 1) % n] !== 2) side(S.conc, i, 0, stepProf); if (T[(i + 1) % n] !== 2) side(S.conc, i + 1, 0, stepProf); }
     if (t === 3) { quad(S.dark, i, 0.06, -0.55, 0.06, -DROP + 0.05); S.post.push(i); }
     if (t === 4 || t === 5) { const w = t === 4 && P[i][1] < -4150 ? 8 : WIDTH[t], K = t === 4 ? 3 : 5, l = S[t === 4 ? 'rock' : 'bank'], c = col[t === 4 ? 'rock' : 'bank']; for (let k = 0; k < K; k++) { const hh = (j, s) => { const u = s / K, z = t === 4 ? -DROP * u : bankH(u); return s === 0 ? 0 : s === K ? -DROP - 0.12 : z + (rnd(((j + n) % n) * 3.1 + s * 7.7) - .5) * (t === 4 ? 0.5 : 0.18); }; const a = v(i, w * k / K, hh(i, k)), b = v(i + 1, w * k / K, hh(i + 1, k)), d = v(i + 1, w * (k + 1) / K, hh(i + 1, k + 1)), e = v(i, w * (k + 1) / K, hh(i, k + 1)); l.push(a, d, e, a, b, d); const g = 0.8 + rnd(i * 1.7 + k) * 0.35, m = t === 4 ? [0.27 * g, 0.235 * g, 0.17 * g] : k < 3 && rnd(Math.floor(i / 5) + k * 9.1) > 0.45 ? [0.20 * g, 0.20 * g, 0.105 * g] : [0.50 * g, 0.41 * g, 0.265 * g]; if (t === 5) { for (const [j, s] of [[i, k], [i + 1, k + 1], [i, k + 1], [i, k], [i + 1, k], [i + 1, k + 1]]) c.push(...tone(j, s, w * s / K, K)); } else for (let q = 0; q < 6; q++) c.push(...m); } }
     if (t === 0 || t === 1) { const [x, y] = P[i]; if (t === 1 && !gate(x, y) && !gate(...P[(i + 1) % n])) S.rail.push(i); } }
-  const seen = (mat) => { const was = mat.onBeforeCompile, key = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey') ? mat.customProgramCacheKey() : was.toString(); // the town's ground, which has no depth of its own, hides what lies behind its edge
+  const seen = (mat,quay=false) => { const was = mat.onBeforeCompile, key = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey') ? mat.customProgramCacheKey() : was.toString(); // the town's ground, which has no depth of its own, hides what lies behind its edge
     mat.onBeforeCompile = (sh, r) => { was.call(mat, sh, r); Object.assign(sh.uniforms, MAT.U); sh.vertexShader = 'varying vec3 vEw;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vEw;\n' + MAT.GLSL + '\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vEw.y < -0.02 && cameraPosition.y > 0.0) { vec3 q = mix(cameraPosition, vEw, cameraPosition.y / (cameraPosition.y - vEw.y)); if (lvAt(vec2(q.x, -q.z)) < -0.35) discard; }'); }; mat.customProgramCacheKey = () => key + '|edge'; return mat; };
+      sh.fragmentShader = 'varying vec3 vEw;\n' + MAT.GLSL + '\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vEw.y < -0.286 && cameraPosition.y > 0.0) { vec3 q = mix(cameraPosition, vEw, cameraPosition.y / (cameraPosition.y - vEw.y)); if (lvAt(vec2(q.x, -q.z)) < -0.35) discard; }');
+      if(quay)sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'+quayFinish);
+    }; mat.customProgramCacheKey = () => key + (quay?'|quay':'|edge'); return mat; };
   const put = (A, mat, c, name) => { if (!A.length) return; for (let s = 0; s < A.length; s += 24000) { const part = A.slice(s, s + 24000), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(part.flat(), 3)); if (c) g.setAttribute('color', new THREE.Float32BufferAttribute(c.slice(s * 3, (s + part.length) * 3), 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = !lowq; m.receiveShadow = true; m.userData.noPhoto = true; m.userData.coast = name; world.add(m); } };
-  put(S.conc, seen(grain(new Lit({ color: 0xcfcabd }), LAYER.concrete, 2.0, 0.9)), null, 'edge walls'); put(S.wood, seen(new Lit({ color: 0x8d7660 })), null, 'edge timber');
+  put(S.conc, seen(grain(new Lit({ color: 0xcfcabd }), LAYER.concrete, 2.0, 0.9),true), null, 'edge walls'); put(S.wood, seen(new Lit({ color: 0x8d7660 })), null, 'edge timber');
   put(S.rock, seen(grain(new Lit({ vertexColors: true, flatShading: true }), LAYER.concrete, 2.4, 0.9)), col.rock, 'edge stones'); put(S.bank, seen(new Lit({ vertexColors: true })), col.bank, 'edge banks');
   const glass = seen(new Lit({ color: 0x2c3a41, emissive: 0xffc98a, emissiveIntensity: 0, ...(lowq ? {} : { roughness: 0.25 }) })); put(S.dark, glass, null, 'cafe fronts');
   // the rail on top of the walls: slim posts and wires
@@ -122,14 +154,14 @@ export function setDecks(J, roads, rails, street) { hook(); const C = 16, key = 
   for (const [k, kind, br, dz, wide] of J.ways) { const id = +k.slice(1), rail = k[0] === 't', src = rail ? rails[id] : roads[id]; let p; if (rail) { p = []; for (let i = 0; i < src.p.length; i += 2) p.push([src.p[i], src.p[i + 1]]); } else p = src.pts; p = dens(p, J.step); if (p.length !== dz.length) { miss++; continue; } let c = 0; const z = dz.map((v) => (c += v) / 100);
     if (rail) src.p = p.flat(); else src.pts = p; const w = add({ id, rail, kind, br, pts: p, z, w: rail ? 2.6 : src.w, hw: rail ? 2.6 : src.w / 2 + (kind === 3 ? 0.4 : 1.3), over: false, str: false }); if (kind === 4) w.hw = (w.w = wide) / 2; if (kind === 3) { w.str = street(src); w.foot = !w.str; if (w.str) w.hw = src.w / 2 + 2.8; } (rail ? byRail : byRoad).set(id, w); }
   // the floor
-  const F = [], FG = new Map(); for (const s of J.strips) { const n = s.f.length, q = { name: s.n, n, x: [], y: [], nx: [], ny: [], f: s.f.map((v) => v / 100), b: [], ch: [...s.c].map(Number) }; for (let i = 0; i < n; i++) { q.x.push(s.p[i * 2] / 10); q.y.push(s.p[i * 2 + 1] / 10); q.nx.push(s.o[i * 2] / 1000); q.ny.push(s.o[i * 2 + 1] / 1000); q.b.push(s.b.slice(i * 8, i * 8 + 8).map((v) => v / 10)); } const si = F.length; F.push(q);
+  const F = [], FG = new Map(); for (const s of J.strips) { const n = s.f.length, q = { name: s.n, verge:s.verge, n, x: [], y: [], nx: [], ny: [], f: s.f.map((v) => v / 100), b: [], ch: [...s.c].map(Number), bank: s.bank }; for (let i = 0; i < n; i++) { q.x.push(s.p[i * 2] / 10); q.y.push(s.p[i * 2 + 1] / 10); q.nx.push(s.o[i * 2] / 1000); q.ny.push(s.o[i * 2 + 1] / 1000); q.b.push(s.b.slice(i * 8, i * 8 + 8).map((v) => v / 10)); } const si = F.length; F.push(q);
     for (let i = 0; i + 1 < n; i++) { const X = [], Y = []; for (const j of [i, i + 1]) for (const g of [0, 7]) { X.push(q.x[j] + q.nx[j] * q.b[j][g]); Y.push(q.y[j] + q.ny[j] * q.b[j][g]); } for (let u = Math.floor((Math.min(...X) - 1) / C); u <= Math.floor((Math.max(...X) + 1) / C); u++) for (let v = Math.floor((Math.min(...Y) - 1) / C); v <= Math.floor((Math.max(...Y) + 1) / C); v++) cell(FG, u, v, si * 4096 + i); } }
   const fl = { z: 0, o: 0, band: 0, i: 0, t: 0, s: null }; // band: 0 lanes west, 1 railway, 2 between, 3 stream, 4 lanes east
   function floorAt(x, y, m = 0) { for (const id of FG.get(key(Math.floor(x / C), Math.floor(y / C))) || []) { const q = F[id >> 12], i = id & 4095, ax = q.x[i], ay = q.y[i], bx = q.x[i + 1], by = q.y[i + 1], da = (x - ax) * -q.ny[i] + (y - ay) * q.nx[i], db = (x - bx) * -q.ny[i + 1] + (y - by) * q.nx[i + 1]; if (da * db > 0 && Math.abs(da) > 1e-6) continue; const t = Math.abs(da) / (Math.abs(da) + Math.abs(db) + 1e-9), nx = q.nx[i] + (q.nx[i + 1] - q.nx[i]) * t, ny = q.ny[i] + (q.ny[i + 1] - q.ny[i]) * t, o = (x - ax - (bx - ax) * t) * nx + (y - ay - (by - ay) * t) * ny, B = (g) => q.b[i][g] + (q.b[i + 1][g] - q.b[i][g]) * t;
-      if (o > B(0) + m || o < B(7) - m) continue; fl.z = q.f[i] + (q.f[i + 1] - q.f[i]) * t; fl.o = o; fl.i = i; fl.t = t; fl.s = q; fl.band = o > B(1) ? 0 : o > B(3) ? 1 : o < B(6) ? 4 : q.ch[i] && o < B(4) && o > B(5) ? 3 : 2; return fl; } return null; }
+      if (o > B(0) + m || o < B(7) - m) continue; fl.z = q.f[i] + (q.f[i + 1] - q.f[i]) * t; if (q.bank) { const e = o > 0 ? 0 : 1, a = Math.abs(o), w = Math.abs(B(e ? 7 : 0)), f = q.bank[i][e] + (q.bank[i + 1][e] - q.bank[i][e]) * t; if (a > f) fl.z *= Math.max(0, (w - a) / Math.max(.1, w - f)); } fl.o = o; fl.i = i; fl.t = t; fl.s = q; fl.band = o > B(1) ? 0 : o > B(3) ? 1 : o < B(6) ? 4 : q.ch[i] && o < B(4) && o > B(5) ? 3 : 2; return fl; } return null; }
   const h = { w: null, i: 0, t: 0, z: 0, l: 0, s: 0 }; function hit(id, x, y, m) { const w = W[id >> 12], i = id & 4095, [ux, uy, L] = w.d[i], p = w.pts[i], dx = x - p[0], dy = y - p[1], a = dx * ux + dy * uy, l = dy * ux - dx * uy; if (Math.abs(l) > w.hw + m || a < -1.5 || a > L + 1.5) return false; const t = Math.max(0, Math.min(1, a / L)); h.w = w; h.i = i; h.t = t; h.l = l; h.s = (w.z[i + 1] - w.z[i]) / L; h.z = w.z[i] + (w.z[i + 1] - w.z[i]) * t; h.e = Math.max(0, -a, a - L); return true; }
   const near = (x, y) => { const k = key(Math.floor(x / C), Math.floor(y / C)); return G.has(k) || FG.has(k); }, segs = (x, y) => G.get(key(Math.floor(x / C), Math.floor(y / C))) || [];
-  function groundAt(x, y, me = null) { let z = null; for (const id of segs(x, y)) if (W[id >> 12] !== me && !W[id >> 12].over && hit(id, x, y, -0.35) && h.z < -0.04 && (z === null || h.z < z)) z = h.z; const f = floorAt(x, y); if (f) return z === null || f.z < z ? f.z : z; return z ?? at(x, y); } // the lowest thing one could stand on: the floor, a slip road in its cutting, or the town
+  function groundAt(x, y, me = null) { let z = digLevel(x,y)||fieldLevel(x,y)||null; for (const id of segs(x, y)) if (W[id >> 12] !== me && !W[id >> 12].over && hit(id, x, y, -0.35) && h.z < -0.04 && (z === null || h.z < z)) z = h.z; const f = floorAt(x, y); if (f) { const cut=f.z+bedOffset(f); return z == null || cut < z ? cut : z; } return z ?? at(x, y); } // the lowest thing one could stand on: the floor, a slip road in its cutting, or the town
   const L0 = new Map(); function addFlat(p, w, aside = false) { for (let i = 0; i + 1 < p.length; i++) { const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy); if (l < 0.05) continue; const m = w / 2 + 0.6; let s = null; for (let u = Math.floor((Math.min(ax, bx) - m) / C); u <= Math.floor((Math.max(ax, bx) + m) / C); u++) for (let v = Math.floor((Math.min(ay, by) - m) / C); v <= Math.floor((Math.max(ay, by) + m) / C); v++) { const k = key(u, v); if (!G.has(k)) continue; s = s || [ax, ay, dx / l, dy / l, l, w / 2, aside]; const a = L0.get(k); if (a) a.push(s); else L0.set(k, [s]); } } }
   function stand(x, y, o) { let b = null, bs = 0, bu = 0, bv = 0; for (const id of segs(x, y)) if (hit(id, x, y, 0) && h.w.str && h.e < 0.6 && (b === null || h.z > b)) { b = h.z; bs = h.s; bu = h.w.d[h.i][0]; bv = h.w.d[h.i][1]; } if (b === null) { o[0] = groundAt(x, y); o[1] = o[2] = 0; } else { o[0] = b; o[1] = bs * bu; o[2] = bs * bv; } return o; }
   let inside = false; // below ground between two mouths of a tunnel: such a bus is not drawn

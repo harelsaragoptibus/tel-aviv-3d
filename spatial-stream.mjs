@@ -1,4 +1,9 @@
+import {startPages} from './start-pages.mjs?v=141';
+import {distanceQueue} from './distance-queue.mjs?v=141';
+import {chooseDetail,focalLength} from './projected-detail.mjs?v=141';
+import {includesBox} from './elevation-range.mjs?v=141';
 import * as THREE from 'three';
+import { hillBox, seat } from './hill.js?v=141';
 
 // Distance outside the most restrictive plane. Zero means possible overlap.
 function gap(frustum, { min, max }) {
@@ -19,16 +24,55 @@ function size(data) {
   if (data.isBufferAttribute) return size(data.array);
   if (ArrayBuffer.isView(data)) return data.byteLength;
   if (typeof data !== 'object') return 0;
-  if (data.pos) return size(data.pos)+size(data.idx)+size(data.rid)+size(data.ka)+size(data.low);
+  if (data.pos) return size(data.pos)+size(data.idx)+size(data.rid)+size(data.ka)+size(data.low)+size(data.hill);
   let n = 0;
   for (const k in data) n += size(data[k]);
   return n;
 }
 
-export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) {
+// At eye height the final kilometre of level asphalt is a single row of
+// pixels. At altitude its visible reach increases sharply. Retain district
+// polygons, structures, casters and transit independently of road detail.
+export function roadHorizon(camera, low = false) {
+  const zoom = Math.max(1,Math.min(2.2,55/(camera.fov || 55)));
+  return (low ? .75 : 1)*zoom*Math.min(3210,1050 + Math.max(0,camera.position.y)*14);
+}
+
+export function spatialStream(camera, sun, scene, { diagnostics = false, low = false, progressive = false } = {}) {
+  const queue = progressive ? distanceQueue(low,camera.position) : null;
   const pages = [], resident = new Set(), staged = new Map();
+  const blocks=new Map();
+  // Index in the existing survey coordinate system. A block can only
+  // reject pages if the union of every expanded box misses both views.
+  function indexPage(page){
+    const {min,max}=page.bounds;
+    const x=Math.floor((min.x+max.x)/1024),z=Math.floor((min.z+max.z)/1024);
+    const large=Math.max(max.x-min.x,max.z-min.z)>670;
+    const key=large?'p'+pages.length:[x,z,page.roadScale,page.mesh?1:0].join(',');
+    let block=blocks.get(key);
+    if(!block){
+      block={bounds:new THREE.Box3(),roadScale:page.roadScale,pages:[],
+        mesh:page.mesh?{castShadow:true}:null};
+      blocks.set(key,block);
+    }
+    block.bounds.union(page.bounds);
+    page.order=pages.length;
+    page.live=false;
+    block.pages.push(page);
+    pages.push(page);
+  }
+  function incoming(){
+    const out=[];
+    for(const block of blocks.values()){
+      if(!needed(block,block.bounds))continue;
+      for(const p of block.pages)
+        if(!p.live && (!p.enabled||p.enabled()) && needed(p,p.bounds))out.push(p);
+    }
+    if(out.length>1)out.sort((a,b)=>a.order-b.order);
+    return out;
+  }
   const view = new THREE.Frustum(), projection = new THREE.Matrix4();
-  let readyBytes = 0;
+  let readyBytes = 0, version = 0; // version: how often something was added to the town
   const stats = diagnostics ? {
     get readyBytes() { return readyBytes; },
     get resident() { return resident.size; },
@@ -56,7 +100,10 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
     scene.remove(upload);
     upload.geometry = null;
   }
+  let groundReach=Infinity,focal=Infinity;
   function sync() {
+    groundReach=roadHorizon(camera,low);
+    focal=focalLength(camera,globalThis.innerHeight);
     camera.updateMatrixWorld();
     sun.updateMatrixWorld();
     sun.target.updateMatrixWorld();
@@ -64,43 +111,97 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
     shadow = sun.shadow.getFrustum();
     view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   }
+  function groundGap(page,box){
+    if(!page.roadScale) return -Infinity;
+    const p=camera.position;
+    const dx=Math.max(0,box.min.x-p.x,p.x-box.max.x);
+    const dz=Math.max(0,box.min.z-p.z,p.z-box.max.z);
+    return Math.sqrt(dx*dx+dz*dz)-groundReach*page.roadScale;
+  }
   function needed(page, box) {
-    return view.intersectsBox(box) || (page.mesh?.castShadow && shadow.intersectsBox(box));
+    // Thin features disappear at grazing incidence. Still keep a
+    // caster whenever it can put a shadow inside the detailed cascade.
+    return (groundGap(page,box)<=0 && includesBox(view,box)) ||
+      (page.mesh?.castShadow && includesBox(shadow,box));
   }
   // Builders must leave the visible scene and picking lists untouched.
   // A builder may return a generator for incremental CPU work, or a
   // promise during worker warm-up. Only activation publishes the result.
-  function add(mesh, box, build, release, enabled, activate, remote) {
-    const bounds = box.clone().expandByScalar(.1);
-    pages.push({ mesh, bounds, hold:bounds.clone().expandByScalar(160), build, release, enabled, activate, remote });
+  function add(mesh, box, build, release, enabled, activate, remote, roadScale=0, fallback=null) {
+    const bounds = hillBox(box.clone().expandByScalar(.1), true);
+    indexPage({ mesh, bounds, roadScale, fallback, hold:bounds.clone().expandByScalar(160), build, release, enabled, activate, remote });
     if (mesh) mesh.visible = false;
   }
-  function watch(box, build, activate, release, remote) {
-    add(null, box, build, release, null, activate, remote);
+  function watch(box, build, activate, release, remote, roadScale) {
+    add(null, box, build, release, null, activate, remote, roadScale);
   }
   function install(page, value) {
     if (page.mesh) {
       page.mesh.geometry = value;
+      chooseDetail(value,page.bounds,camera.position,focal);
+      seat(page.mesh);
       page.mesh.visible = true;
+      if(page.fallback)page.fallback.visible=false;
     }
     page.activate?.(value);
+    page.live=true;
     resident.add(page);
+    version++;
   }
-  function pending() {
+  // A jump can expose many new buildings in the same draw that drops
+  // hundreds of old road cells. Compacting a shared index list then sends
+  // several megabytes alongside the new walls. Let the current draw and
+  // the following update pass first. A second jump cancels the delay.
+  const lastEye = new THREE.Vector3();
+  let hasView = false, grace = 0, cooldown = 0;
+  function delayCompaction() {
+    if (!queue) return false;
+    if (hasView && lastEye.distanceToSquared(camera.position) > 180*180) {
+      grace = cooldown ? 0 : 2;
+      cooldown = 12;
+    }
+    lastEye.copy(camera.position);
+    hasView = true;
+    if (cooldown) cooldown--;
+    if (!grace) return false;
+    grace--;
+    return true;
+  }
+  function evict(page) {
+    page.live=false;
+    resident.delete(page);
+    if (stats) stats.evicted++;
+    if (page.mesh) {
+      if(page.fallback)page.fallback.visible=true;
+      page.mesh.geometry.dispose();
+      page.mesh.geometry = null;
+    }
+    page.release?.();
+  }
+  function pending(runtime=false) {
     sync();
+    const retiring = runtime && delayCompaction() ? [] : null;
     for (const page of resident) {
       const enabled = !page.enabled || page.enabled();
-      if (page.mesh) page.mesh.visible = enabled && needed(page, page.bounds);
-      if (needed(page, page.hold)) continue;
-      resident.delete(page);
-      if (stats) stats.evicted++;
       if (page.mesh) {
-        page.mesh.geometry.dispose();
-        page.mesh.geometry = null;
+        page.mesh.visible=enabled&&needed(page,page.bounds);
+        if(page.fallback)page.fallback.visible=!page.mesh.visible;
+        if(page.mesh.visible)chooseDetail(page.mesh.geometry,page.bounds,camera.position,focal);
       }
-      page.release?.();
+      if (needed(page, page.hold)) continue;
+      if (retiring && !page.mesh) retiring.push(page);
+      else evict(page);
     }
-    return pages.filter(p => !resident.has(p) && (!p.enabled || p.enabled()) && needed(p, p.bounds));
+    const entering=incoming();
+    // Only watch() pages share index lists. Keep a whole batch or none:
+    // a new cell or a visible horizon change would force two uploads.
+    // The expanded frustum and the 300 m band also protect nearby mirrors.
+    if (retiring?.length && (entering.some(p => !p.mesh) ||
+        retiring.some(p => includesBox(view,p.hold) || p.bounds.distanceToPoint(camera.position) <= 300))) {
+      grace = 0;
+      for (const page of retiring) evict(page);
+    }
+    return entering;
   }
   function take(page, cancel = false) {
     const work = staged.get(page);
@@ -120,10 +221,10 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
   }
   async function warm(workers, tick) {
     const todo = pending();
-    let cursor = 0;
-    await Promise.all(workers.map(async worker => {
-      while (cursor < todo.length) {
-        const page = todo[cursor++];
+    const jobs = startPages(todo, workers);
+    await Promise.all(jobs.map(async ({ worker, queue }) => {
+      while (queue.next < queue.pages.length) {
+        const page = queue.pages[queue.next++];
         const work = take(page);
         let result = work ? work.result : await page.build(worker);
         if (result?.next) {
@@ -136,10 +237,24 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
       }
     }));
   }
+  function delegate(page) {
+    const lane=lanes.find(l=>l.available&&!busy.has(l));
+    if (lane) dispatch(lane,page);
+    // Let a busy worker finish its batch before sending another one.
+    return !!lane || lanes.some(l=>busy.has(l));
+  }
+  function publish(page,result) {
+    const work=take(page);
+    if (stats) stats[work?.ready?'hits':'misses']++;
+    install(page,result);
+    return work?.bytes || size(result);
+  }
   function update() {
-    // A sudden camera or light jump may cross the entire staging band.
-    // Finish those pages before drawing, including all shadow casters.
-    const todo = pending();
+    // After a sudden change, finish the street around the viewer first.
+    // Distant roads and walls have continuous coverage while the detailed
+    // pages replace the terrain mask and compressed district shells.
+    const pages = pending(true);
+    const todo = queue ? queue.order(pages) : pages;
     for (const page of todo) {
       const work = take(page);
       let result = work ? work.result : page.build();
@@ -151,14 +266,15 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
       }
       install(page, result);
     }
+    if (queue && pages.length>todo.length) queue.fill(staged,delegate,publish);
     if (todo.length) refresh = 0;
     // Merge one approaching road or terrain cell per frame ahead of
     // visibility. Keep the normal survey order and the existing flush.
     // Never pre-activate across a reversal or beyond the retention band.
-    if (!zoomOut || todo.length || range() <= previousRange) return;
+    if (!zoomOut || pages.length || range() <= previousRange) return;
     for (const page of wanted) {
       if (page.mesh || !page.approaching || !staged.get(page)?.ready) continue;
-      const d = gap(view, page.bounds);
+      const d = Math.max(gap(view,page.bounds),groundGap(page,page.bounds));
       if (d > 12 || d >= page.distance || d > 180*page.speed) continue;
       install(page, take(page).result);
       if (stats) stats.early++;
@@ -176,8 +292,8 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
     const workerPages = [];
     const parallel = lanes.some(lane => lane.available);
     for (const p of pages) {
-      if (resident.has(p) || (p.enabled && !p.enabled())) continue;
-      let d = gap(view, p.bounds);
+      if (resident.has(p) || queue?.queued.has(p) || (p.enabled && !p.enabled())) continue;
+      let d = Math.max(gap(view,p.bounds),groundGap(p,p.bounds));
       if (p.mesh?.castShadow) d = Math.min(d, gap(shadow, p.bounds));
       const speed = (zoomOut || parallel) && dt > 0 && dt < 400 && p.measured === previousTime ? (p.distance-d)/dt : 0;
       p.distance = d;
@@ -210,7 +326,7 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
       wanted.push(...workerPages.sort(rank).slice(0, zoomOut ? 12 : 5));
       wanted.sort(rank);
     }
-    for (const page of staged.keys()) if (!wanted.includes(page)) {
+    for (const page of staged.keys()) if (!wanted.includes(page) && !queue?.queued.has(page)) {
       const work = take(page, true);
       if (work.ready && page.mesh) work.result.dispose();
       if (stats) stats.cancelled++;
@@ -256,6 +372,7 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
       prioritize(start);
       refresh = zoomOut ? 3 : 6;
     }
+    if (queue?.queued.size) return;
     const parallel = lanes.some(lane => lane.available);
     const limit = (parallel ? (zoomOut ? 16 : 8) : (zoomOut ? 8 : 6))*1048576;
     if (parallel && readyBytes < limit) {
@@ -310,5 +427,12 @@ export function spatialStream(camera, sun, scene, { diagnostics = false } = {}) 
       }
     }
   }
-  return { add, useWorkers, warm, update, watch, prepareNearby, endFrame, stats };
+  // For one picture whose maps look beyond the view. The next update() hides the rest again.
+  function showAll() {
+    for (const page of resident) if (page.mesh && (!page.enabled || page.enabled())) {
+      page.mesh.visible = true;
+      if(page.fallback)page.fallback.visible=false;
+    }
+  }
+  return { get version() { return version; }, showAll, add, useWorkers, warm, update, watch, prepareNearby, endFrame, stats, get backlog(){return queue?.queued.size||0;} };
 }

@@ -1,6 +1,7 @@
-import { bridgeArrays } from './mesh-arrays.mjs?v=1';
+import {bridgeFinish} from './projected-detail.mjs?v=141';
+import { bridgeArrays } from './mesh-arrays.mjs?v=141';
 import * as THREE from 'three';
-import { Column } from './packed-columns.mjs?v=2';
+import { Column } from './packed-columns.mjs?v=141';
 
 // Store each corner once and each colour once per quad. Recreate the original
 // six vertices so non-planar quads keep both of their flat face normals.
@@ -38,6 +39,6 @@ export class BridgeTile {
     if (rgb) g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
     g.boundingSphere = this.sphere;
-    return g;
+    return this.m==='solid'&&!this.near?bridgeFinish(g):g;
   }
 }

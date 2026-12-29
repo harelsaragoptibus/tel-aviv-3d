@@ -1,12 +1,21 @@
-import { positionBox } from './geometry-steps.mjs?v=2';
-import { Column } from './packed-columns.mjs?v=2';
-import { BridgeTile } from './bridge-tile.mjs?v=5';
+import {marinaApproach} from './boathouse.mjs?v=141';
+import {excavations} from './eshkol-plan.mjs?v=141';
+import {riverSilt,laidStone} from './site-finish.mjs?v=141';
+import {siteCut} from './site-plan.mjs?v=141';
+import {siteWorks} from './vertical-city.mjs?v=141';
+import {channelDepth,sideRun} from './channel-section.mjs?v=141';
+import {channelWater} from './channel-water.mjs?v=141';
+import {parkMast} from './mesila-section.mjs?v=141';
+import { positionBox } from './geometry-steps.mjs?v=141';
+import { Column } from './packed-columns.mjs?v=141';
+import { BridgeTile } from './bridge-tile.mjs?v=141';
 // Roads, tracks and paths above each other: the walled channel of the Ayalon with its lanes, railway and stream, the slip roads in and out
 // of it, the viaduct over the Yarkon and Rokach, the streets that pass over, and every bridge of the city that is raised. The heights
 // live in level.js (setDecks); this file takes the affected pieces out of the flat street layers, draws them at their height, and builds
 // what holds them: walls, slabs, piers, parapets, barriers, sign gantries, overhead line, lamp masts.
 import * as THREE from 'three';
-import { setDecks, bodyLevel } from './level.js?v=6';
+import { shoulder } from './ramp-crossings.mjs?v=141';
+import { setDecks, bodyLevel } from './level.js?v=141';
 
 const LAY = { sidewalk: 0, walk: 1, plazaWalk: 1, tramBed: 1, ballast: 1, cycle: 2, asphalt: 3, motorway: 4, kerb: 2.5, kerbK: 2.5, kerbD: 2.5, kerbFace: 2.6, /* under the asphalt, as in town: where a link road runs into the street, the street lies over its kerbs */ tact: 6, bike: 6, rail: 7, mark: 8, zebra: 8, arrow: 8, yell: 8 };
 const TUNNEL = new Set([14330, 753]); // Shtrit and Wallenberg Streets, which pass below Pinhas Rosen in a tunnel that the road data leave out
@@ -16,6 +25,7 @@ const NODRAW = new Set([4611, 13724, 21967, 3260, 13406, 12775, 1832, 30226, 147
 export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(c), walk(c), drive(c) }
   for (const r of ctx.roads) if (r.i === 18821 && r.pts) { const p = r.pts, a = p[0], b = p[p.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); r.pts = p.map(([x, y]) => [x - (b[1] - a[1]) / l * 2.2, y + (b[0] - a[0]) / l * 2.2]); } // the footway of the Begin Road bridge is mapped on its kerb; the pavement of the aerial (2022) and the measured kerb lie 2 m further out
   const H = setDecks(ctx.J, ctx.roads, ctx.rails, (r) => ctx.street(ctx.cls(r)) || ctx.cls(r) === 'service'), { ways, byRoad, byRail, floor, floorAt, groundAt, segs, hit, h } = H, hidden = new Set(), hole = (x, y) => H.near(x, y) && groundAt(x, y) < -0.05;
+  marinaApproach(byRoad.get(546));
   // ---- whatever else reaches over the channel stays at street level as a deck
   const step4 = (p) => H.dens(p, 4);
   for (const r of ctx.roads) {
@@ -56,6 +66,9 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
         const cx = (P[a*3] + P[b*3] + P[c*3]) / 3;
         const cy = (-P[a*3+2] - P[b*3+2] - P[c*3+2]) / 3;
         if (!w && !H.near(cx, cy)) { keep(a, b, c); continue; }
+        // HaMesila has its own bicycle surface on the floor of the cutting.
+        // Projecting an unowned paint strip would put it on Shlush bridge.
+        if(k==='bike' && floorAt(cx,cy,.25)?.s.name==='mesila')continue;
         const v = [a, b, c], X = [P[a*3], P[b*3], P[c*3]], Y = [-P[a*3+2], -P[b*3+2], -P[c*3+2]];
         let z = null;
         if (w && !w.over) {
@@ -102,7 +115,7 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
   // ================= what is built
   async function build(B) { // { world, Lit, grain, LAYER, surface, SURF, lowq, roadGap, inside, streets, rcls }
     const { Lit, grain, LAYER, surface, SURF, world } = B, bags = new Map(), CELL = 900, st = { walls: 0, parapet: 0, piers: 0, gantries: 0, portals: 0, masts: 0, decks: 0 };
-    const M = { asphalt: surface(new Lit({ color: 0x55555a }), SURF.asphalt), ballast: surface(new Lit({ color: 0x857c70 }), SURF.yard), soil: surface(new Lit({ color: 0x77603f }), SURF.yard), verge: surface(new Lit({ color: 0x9c9686 }), SURF.gravel), pavers: surface(new Lit({ color: 0x9f998e }), SURF.pavers),
+    const M = { asphalt: surface(new Lit({ color: 0x55555a }), SURF.asphalt), ballast: surface(new Lit({ color: 0x8c867b }), SURF.gravel, laidStone), soil: surface(new Lit({ color: 0xa6906d }), SURF.yard, riverSilt), verge: surface(new Lit({ color: 0x9c9686 }), SURF.gravel), pavers: surface(new Lit({ color: 0x9f998e }), SURF.pavers),
       solid: grain(new Lit({ vertexColors: true }), LAYER.concrete, 2.2, 0.9), metal: new Lit({ vertexColors: true, roughness: 0.5, metalness: 0.25 }), steel: new Lit({ color: 0x858c90, roughness: 0.5, metalness: 0.4 }), black: new THREE.MeshBasicMaterial({ color: 0x07080a }) };
     for (const k in M) M[k].side = THREE.DoubleSide;
     const TINT = { conc: ['solid', 0xb9b4a8], dark: ['solid', 0x8b877d], noise: ['solid', 0xa8a394], white: ['metal', 0xe4e4df], steel: ['metal', 0x858c90] }; for (const k in TINT) { const c = new THREE.Color(TINT[k][1]); TINT[k][1] = [c.r, c.g, c.b]; } // one material for all concrete, one for all metal: the shade is in the vertices
@@ -124,10 +137,11 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
     // ---- both sides of every way, by what lies just outside: nothing at a neighbour of the same height, a wall up in a cutting, a wall down on a ramp, a slab on a bridge
     const isOpen = (w, x, y, z) => (w.br || w.over) && z - groundAt(x, y, w) > 2.2;
     let steps = 0;
-    for (const w of ways) { if (w.own || w.tube) continue; const P = w.pts, n = P.length, N = P.map((_, k) => nrm(w, k)), kind = w.rail ? 'rail' : w.str ? 'street' : w.foot ? 'foot' : 'road', T = w.foot ? 0.55 : 1.05, E = (k, s, m = 0) => [P[k][0] + N[k][0] * s * (w.hw + m), P[k][1] + N[k][1] * s * (w.hw + m), w.z[k]];
+    for (const w of ways) { if (w.own || w.tube) continue; const bare = ctx.J.bare?.has(w.id) && !w.rail; const P = w.pts, n = P.length, N = P.map((_, k) => nrm(w, k)), kind = w.rail ? 'rail' : w.str ? 'street' : w.foot ? 'foot' : 'road', T = w.foot ? 0.55 : 1.05, E = (k, s, m = 0) => [P[k][0] + N[k][0] * s * (shoulder(w,k) + m), P[k][1] + N[k][1] * s * (shoulder(w,k) + m), w.z[k]];
       for (let k = 0; k + 1 < n; k++) {
         if (++steps % 400 === 0) await B.yieldBatch();
         const mz = (w.z[k] + w.z[k + 1]) / 2, cx = (P[k][0] + P[k + 1][0]) / 2, cy = (P[k][1] + P[k + 1][1]) / 2, open = isOpen(w, cx, cy, mz), over = w.over && hole(cx, cy); if (!open && !over && Math.max(Math.abs(w.z[k]), Math.abs(w.z[k + 1])) < 0.02 && !floorAt(cx, cy) && ![1, -1].some((s) => floorAt(P[k][0] + N[k][0] * s * w.hw, P[k][1] + N[k][1] * s * w.hw) || floorAt(P[k + 1][0] + N[k + 1][0] * s * w.hw, P[k + 1][1] + N[k + 1][1] * s * w.hw))) continue; const A = E(k, 1), B2 = E(k + 1, 1), C = E(k, -1), D = E(k + 1, -1);
+        if (bare && (!w.over || hole(cx, cy))) continue;
         if (w.str && (over || !w.over)) quad('pavers', A, C, D, B2); else if (!w.over && !w.rail && !w.foot && !(floorAt(A[0], A[1]) && floorAt(C[0], C[1]) && floorAt(B2[0], B2[1]) && floorAt(D[0], D[1]))) quad('asphalt', ...[A, C, D, B2].map((q) => [q[0], q[1], q[2] - 0.03])); else if (w.rail && !floorAt(cx, cy)) quad('ballast', ...[A, C, D, B2].map((q) => [q[0], q[1], q[2] - 0.05])); else if (w.foot) { const dz = w.z[k + 1] - w.z[k], n = Math.abs(dz) / w.d[k][2] > 0.15 ? Math.max(1, Math.round(Math.abs(dz) / 0.17)) : 0, mix = (a, b, t, z) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z]; // stairs where it is steep
           if (!n) quad('pavers', ...[A, C, D, B2].map((q) => [q[0], q[1], q[2] - 0.02])); else for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, z = w.z[k] + dz * (dz > 0 ? t1 : t0), z0 = w.z[k] + dz * (dz > 0 ? t0 : t1), r0 = dz > 0 ? t0 : t1; quad('conc', mix(A, B2, t0, z), mix(C, D, t0, z), mix(C, D, t1, z), mix(A, B2, t1, z)); quad('dark', mix(A, B2, r0, z0), mix(C, D, r0, z0), mix(C, D, r0, z), mix(A, B2, r0, z)); } }
         if (open || over) { st.decks += w.d[k][2]; quad('dark', ...[A, B2, D, C].map((q) => [q[0], q[1], q[2] - T])); if (!w.foot && w.hw > 3) for (let g = -w.hw + 1.4; g < w.hw - 1; g += 2.6) { const f = g / w.hw, a = [P[k][0] + N[k][0] * g, P[k][1] + N[k][1] * g, w.z[k] - T], b = [P[k + 1][0] + N[k + 1][0] * g, P[k + 1][1] + N[k + 1][1] * g, w.z[k + 1] - T]; box('dark', a, b, 0.55, 0.02, -0.55, true); void f; } }
@@ -154,7 +168,7 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
     let checked = 0;
     for (const w of ways) {
       if (++checked % 100 === 0) await B.yieldBatch();
-      if (w.own) continue; let s = 0, last = -8; const gap = w.foot ? 16 : 19; for (let k = 0; k < w.d.length; k++) { const [ux, uy, L] = w.d[k]; for (let u = 0; u < L; u += 1.5, s += 1.5) { if (s - last < gap) continue; const x = w.pts[k][0] + ux * u, y = w.pts[k][1] + uy * u, z = w.z[k] + (w.z[k + 1] - w.z[k]) * u / L; if (!isOpen(w, x, y, z)) continue; const cols = w.hw > 6 ? [-0.62, 0, 0.62] : w.hw > 3.2 ? [-0.5, 0.5] : [0], r = w.foot ? 0.3 : w.rail ? 0.65 : 0.55, Q = cols.map((c) => [x - uy * c * w.hw, y + ux * c * w.hw]);
+      if (w.own || ctx.J.bare?.has(w.id) && !w.rail) continue; let s = 0, last = -8; const gap = w.foot ? 16 : 19; for (let k = 0; k < w.d.length; k++) { const [ux, uy, L] = w.d[k]; for (let u = 0; u < L; u += 1.5, s += 1.5) { if (s - last < gap) continue; const x = w.pts[k][0] + ux * u, y = w.pts[k][1] + uy * u, z = w.z[k] + (w.z[k + 1] - w.z[k]) * u / L; if (!isOpen(w, x, y, z)) continue; const cols = w.hw > 6 ? [-0.62, 0, 0.62] : w.hw > 3.2 ? [-0.5, 0.5] : [0], r = w.foot ? 0.3 : w.rail ? 0.65 : 0.55, Q = cols.map((c) => [x - uy * c * w.hw, y + ux * c * w.hw]);
           if (Q.some((q) => lanes(q[0], q[1], r + 0.7, z) || (groundAt(q[0], q[1], w) > -0.1 && onFlat(q[0], q[1], r + 0.5)) || B.inside(q[0], q[1]) || piers.some((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6))) continue; const T = w.foot ? 0.55 : 1.05; let ok = true; for (const q of Q) { const g = groundAt(q[0], q[1], w); if (z - g < 2) ok = false; } if (!ok) continue; last = s; for (const q of Q) { const f = floorAt(q[0], q[1]), g = groundAt(q[0], q[1], w) - (f && f.band === 3 ? 1.7 : 0.2); post('conc', q[0], q[1], g, z - T, r, false, 10); piers.push([q[0], q[1], g]); st.piers++; } if (cols.length > 1 || w.foot) box('conc', [x - uy * w.hw * 0.86, y + ux * w.hw * 0.86, z], [x + uy * w.hw * 0.86, y - ux * w.hw * 0.86, z], r * 2.2, -T + 0.02, -T - 0.75); } } }
     // ---- Yehudit Bridge, off the aerial of 2022: a white spine that springs from both corners at either end, meets over the middle and carries the
     // two walkways, which swell out south of it in the west and north of it in the east, on curved ribs. Heights and rib spacing by eye from published pictures
@@ -164,8 +178,8 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
       for (const [x, y] of [[-46, -1967.4], [-86, -1968.4]]) if (!lanes(x, y, 1.2, 0)) post('conc', x, y, groundAt(x, y) - 0.2, -0.9, 1, false, 14); }
     await B.yieldBatch();
     // ---- the floor of the corridor and its walls
-    const b7 = (q, i) => q.b[i][7], LOW = 0.06; for (const q of floor) { await B.yieldBatch(); const V = (i, o, z = 0) => [q.x[i] + q.nx[i] * o, q.y[i] + q.ny[i] * o, q.f[i] - LOW + z], b = q.b; for (let i = 0; i + 1 < q.n; i++) { const j = i + 1, band = (m, g, e, zg = 0, ze = 0) => { if (b[i][g] - b[i][e] > 0.02 || b[j][g] - b[j][e] > 0.02) quad(m, V(i, b[i][g], zg), V(j, b[j][g], zg), V(j, b[j][e], ze), V(i, b[i][e], ze)); };
-        band('asphalt', 0, 1); band('ballast', 1, 3); band('asphalt', 6, 7); if (q.ch[i]) { band('verge', 3, 4); band('dark', 5, 6); const D = -1.5, a4 = b[i][4], b4 = b[j][4], a5 = b[i][5], b5 = b[j][5], S = 1.1; quad('dark', V(i, a4), V(j, b4), V(j, b4 - S, D), V(i, a4 - S, D)); quad('soil', V(i, a4 - S, D), V(j, b4 - S, D), V(j, b5 + S, D), V(i, a5 + S, D)); quad('dark', V(i, a5 + S, D), V(j, b5 + S, D), V(j, b5), V(i, a5)); if (!q.ch[i - 1]) quad('dark', V(i, a4), V(i, a5), V(i, a5 + S, D), V(i, a4 - S, D)); if (!q.ch[j]) quad('dark', V(j, b4), V(j, b5), V(j, b5 + S, D), V(j, b4 - S, D)); } else band('verge', 3, 6);
+    const b7 = (q, i) => q.b[i][7], LOW = 0.06; for (const q of floor) if (!q.bank) { await B.yieldBatch(); const V = (i, o, z = 0) => [q.x[i] + q.nx[i] * o, q.y[i] + q.ny[i] * o, q.f[i] - LOW + z], b = q.b; for (let i = 0; i + 1 < q.n; i++) { const j = i + 1, band = (m, g, e, zg = 0, ze = 0) => { if (b[i][g] - b[i][e] > 0.02 || b[j][g] - b[j][e] > 0.02) quad(m, V(i, b[i][g], zg), V(j, b[j][g], zg), V(j, b[j][e], ze), V(i, b[i][e], ze)); };
+        band('asphalt', 0, 1); band('ballast', 1, 3); band('asphalt', 6, 7); if (q.ch[i]) { band('verge', 3, 4); band('dark', 5, 6); const D = -channelDepth, a4 = b[i][4], b4 = b[j][4], a5 = b[i][5], b5 = b[j][5], S = sideRun; quad('dark', V(i, a4), V(j, b4), V(j, b4 - S, D), V(i, a4 - S, D)); quad('soil', V(i, a4 - S, D), V(j, b4 - S, D), V(j, b5 + S, D), V(i, a5 + S, D)); quad('dark', V(i, a5 + S, D), V(j, b5 + S, D), V(j, b5), V(i, a5)); if (!q.ch[i - 1]) quad('dark', V(i, a4), V(i, a5), V(i, a5 + S, D), V(i, a4 - S, D)); if (!q.ch[j]) quad('dark', V(j, b4), V(j, b5), V(j, b5 + S, D), V(j, b4 - S, D)); } else band('verge', 3, 6);
         const f = (q.f[i] + q.f[j]) / 2; for (const [g, s] of [[0, 1], [7, -1]]) { const x = (V(i, b[i][g] + 0.6 * s)[0] + V(j, b[j][g] + 0.6 * s)[0]) / 2, y = (V(i, b[i][g] + 0.6 * s)[1] + V(j, b[j][g] + 0.6 * s)[1]) / 2, w = (() => { for (const id of segs(x, y)) if (!ways[id >> 12].over && hit(id, x, y, -0.3) && h.z < 0.3 && h.z > f - 0.4) return ways[id >> 12]; return null; })(); const a = V(i, b[i][g]), c = V(j, b[j][g]); if (w) continue; if (Math.abs(f) < 0.12) continue; const A0 = f < 0 ? a : [a[0], a[1], -0.1], C0 = f < 0 ? c : [c[0], c[1], -0.1], A1 = f < 0 ? [a[0], a[1], 0] : a, C1 = f < 0 ? [c[0], c[1], 0] : c; quad('conc', A0, C0, C1, A1); st.walls += 10;
           const under = ways.length && covered(x, y, 0, null, 0.2); if (!under) { const N = (q.name === 'north' && i < 95) || (q.name === 'main' && g === 0 && i < 92) || (q.name === 'main' && g === 0 && i > 335 && i < 395); if (N && f < 4) { box('noise', A1, C1, 0.18, 3.4, -0.1); box('conc', A1, [A1[0] + (C1[0] - A1[0]) * 0.04, A1[1] + (C1[1] - A1[1]) * 0.04, A1[2]], 0.34, 3.55, 0); } else lineTo(f < 0 ? 'street' : 'road', A1, C1); } }
         // the low concrete barriers between the lanes and the railway, and between the stream and the lanes
@@ -221,16 +235,21 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
       if (tile.near) group.userData.reach = B.lowq ? 250 : 600;
       else if (tile.m === 'metal' || tile.m === 'steel') group.userData.reach = 2600;
       if (group.userData.reach) nearM.push(group);
+      group.matrixAutoUpdate=group.matrixWorldAutoUpdate=false;
+      m.matrixAutoUpdate=m.matrixWorldAutoUpdate=false;
       group.add(m);
       world.add(group);
       B.stream.add(m, tile.bounds, () => tile.expand(), null, null, null, {
         task:'bridge', input:() => ({ points:tile.points, colors:tile.colors, flat:tile.flat }),
         finish:data => tile.finish(data)
-      });
+      }, 1.85);
     }
+    st.excavation=siteWorks(B);
+    st.channelTriangles=channelWater(B,floor);
     // ---- the hole in the flat town: everything drawn flat skips it (see flatLayer in app.js)
     { const p = [], tri = (a, b, c) => { for (const q of [a, b, c]) p.push(q[0], 0, -q[1]); }; for (const q of floor) for (let i = 0; i + 1 < q.n; i++) { if (Math.min(q.f[i], q.f[i + 1]) > -0.02) continue; const V = (k, g) => [q.x[k] + q.nx[k] * q.b[k][g], q.y[k] + q.ny[k] * q.b[k][g]]; tri(V(i, 0), V(i, 7), V(i + 1, 7)); tri(V(i, 0), V(i + 1, 7), V(i + 1, 0)); }
       for (const w of ways) if (!w.over) { const N = w.pts.map((_, k) => nrm(w, k)); for (let k = 0; k + 1 < w.pts.length; k++) { if (Math.min(w.z[k], w.z[k + 1]) > -0.02) continue; const V = (i, s) => [w.pts[i][0] + N[i][0] * s * w.hw, w.pts[i][1] + N[i][1] * s * w.hw]; tri(V(k, 1), V(k, -1), V(k + 1, -1)); tri(V(k, 1), V(k + 1, -1), V(k + 1, 1)); } }
+      siteCut(tri); excavations(tri);
       // a lid over each tunnel, depth only: the flat town hides nothing by itself, and a bus down there would show through the junction
       for (const w of ways) if (w.tube) { const N = w.pts.map((_, k) => nrm(w, k)), q = []; for (let k = 0; k + 1 < w.pts.length; k++) { const V = (i, s) => [w.pts[i][0] + N[i][0] * s * 14, -0.06, -(w.pts[i][1] + N[i][1] * s * 14)]; q.push(...V(k, 1), ...V(k, -1), ...V(k + 1, -1), ...V(k, 1), ...V(k + 1, -1), ...V(k + 1, 1)); } const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); const lid = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); lid.renderOrder = -4800; lid.raycast = () => {}; lid.userData.noPhoto = true; lid.userData.bridge = 'lid'; world.add(lid); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp })); m.renderOrder = -4900; m.frustumCulled = false; m.raycast = () => {}; m.userData.noPhoto = true; holeM = m; world.add(m); }
@@ -265,7 +284,27 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
       return true;
     }
     for (const w of ways) if (w.str && w.hw > 5) { let s = 0, last = -14; for (let k = 0; k < w.d.length; k++) { const [ux, uy, l] = w.d[k]; s += l; if (s - last < 27 || !(w.over ? hole(w.pts[k][0], w.pts[k][1]) : w.z[k] > 1)) continue; for (const sd of [1, -1]) { const o = (w.hw - 0.55) * sd, x = w.pts[k][0] - uy * o, y = w.pts[k][1] + ux * o; if (segs(x, y).some((id) => ways[id >> 12] !== w && ways[id >> 12].str && hit(id, x, y, 0.5)) || !far(x, y, 12) || !ok(x, y, true)) continue; const rot = Math.atan2(-ux * sd, uy * sd); index(x, y); L.list.push([x, y, rot, cone, 1, 9, '', -1]); L.pos.push(x + Math.cos(rot) * 1.6, 8.95, -(y + Math.sin(rot) * 1.6)); L.size.push(11); n++; last = s; } } } // on the bridges that carry a street
-    for (const q of floor) for (let i = 1; i < q.n - 1; i += 4) for (const [g, s] of [[1, 1], [6, -1]]) { const o = q.b[i][g] - 0.35 * s, x = q.x[i] + q.nx[i] * o, y = q.y[i] + q.ny[i] * o; let bad = false; for (const id of segs(x, y)) if (hit(id, x, y, 2)) { if (Math.abs(h.l) < ways[id >> 12].w / 2 + 0.3 || h.z > q.f[i] + 2) bad = true; } if (bad || !ok(x, y)) continue; const rot = Math.atan2(q.ny[i] * s, q.nx[i] * s), H1 = 10; L.list.push([x, y, rot, cone, 1, H1, '', -1]); L.pos.push(x + Math.cos(rot) * 1.6, H1 - 0.05, -(y + Math.sin(rot) * 1.6)); L.size.push(12.5); n++; }
+    for (const q of floor) {
+      const park=q.name==='mesila';
+      for (let i=1; i<q.n-1; i+=4) for(const [g,s] of park ? [[1,1]] : [[1,1],[6,-1]]) {
+        const o=q.b[i][g]-.35*s;
+        const at=park ? parkMast(q,i) : [q.x[i]+q.nx[i]*o,q.y[i]+q.ny[i]*o];
+        if(!at)continue;
+        const [x,y]=at;
+        if(park && !far(x,y,10))continue;
+        let bad=false;
+        for (const id of segs(x,y)) if(hit(id,x,y,2)) {
+          if(Math.abs(h.l)<ways[id>>12].w/2+.3 || h.z>q.f[i]+2)bad=true;
+        }
+        if(bad || !ok(x,y))continue;
+        const rot=Math.atan2(q.ny[i]*s,q.nx[i]*s),height=park?5.45:10;
+        L.list.push([x,y,rot,cone,1,height,'',-1]);
+        L.pos.push(x+Math.cos(rot)*1.6,height-.05,-(y+Math.sin(rot)*1.6));
+        L.size.push(park?8:12.5);
+        if(park)index(x,y);
+        n++;
+      }
+    }
     for (let k = 0; k < L.size.length; k++) { const x = L.pos[k * 3], y = -L.pos[k * 3 + 2]; if (H.near(x, y)) L.pos[k * 3 + 1] += H.stand(x, y, O)[0]; } for (const [x, y, z, ax, ay] of deckLamps()) { (L.deck = L.deck || new Map()).set(L.size.length, [x + ax * 5.6, z + 0.12, -(y + ay * 5.6), 6]); /* its pool lies on the deck and ends at the parapet */ L.pos.push(x + ax * 1.7, z + 9.9, -(y + ay * 1.7)); L.size.push(12.5); n++; } return n; }
   // stations drawn by other modules as if the tracks lay at street level: their parts move with the floor
   async function sink(world, tick) {
@@ -275,7 +314,7 @@ export async function createBridges(ctx) { // { J, roads, rails, cls(r), street(
         await tick();
         start = performance.now();
       }
-      if (!m.isMesh || m.isInstancedMesh || m.material.depthTest === false || m.userData.bridge || m.userData.kind === 'building' || m.userData.kind === 'deco' || m.userData.kind === 'area') continue;
+      if (!m.isMesh || m.isInstancedMesh || m.material.depthTest === false || m.userData.flatLayer || m.userData.bridge || m.userData.kind === 'building' || m.userData.kind === 'deco' || m.userData.kind === 'area') continue;
       if (m.position.lengthSq() <= 0.01) n += sinkGeometry(m.geometry);
     }
     return n;

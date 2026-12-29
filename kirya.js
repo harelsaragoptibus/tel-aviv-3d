@@ -2,14 +2,14 @@
 // from photographs and the municipal aerial. Three steps, called by app.js: shapeKirya changes the volumes of the
 // buildings here before the city is raised, plantKirya replaces survey trees where the ground has been rebuilt since,
 // createKirya adds everything that is not an extrusion. Sources and measurements: README.md, "Landmark and Sarona".
-import { lampHalo } from './night.js?v=6';
+import { lampHalo } from './night.js?v=141';
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=12';
-import { A as LA, TREES, CLEAR, SARONA, HOUSES } from './kirya_data.js?v=8';
-import { shapeSarona, buildSarona } from './kirya_sarona.js?v=13';
-import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=13';
-import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=13';
-import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=12';
+import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=141';
+import { A as LA, TREES, CLEAR, SARONA, HOUSES } from './kirya_data.js?v=141';
+import { shapeSarona, buildSarona } from './kirya_sarona.js?v=141';
+import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=141';
+import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=141';
+import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=141';
 
 // ---- Landmark tower A in its own frame: s runs north to south along the long side, t west to east, z up
 const FA = (() => { const [NE, NW, SW, SE] = LA.corners, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = m(NE, NW), s = m(SE, SW), c = m(n, s), hl = Math.hypot(s[0] - n[0], s[1] - n[1]) / 2, ux = (s[0] - n[0]) / hl / 2, uy = (s[1] - n[1]) / hl / 2, wx = -uy, wy = ux, hw = Math.hypot(NE[0] - NW[0], NE[1] - NW[1]) / 2;
@@ -63,6 +63,13 @@ export async function createKirya(ctx) { // { world, Lit, grain, LAYER, surface,
   const patt = (hex, body) => { const m = new Lit({ color: hex, side: D }); m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vKW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKW = (modelMatrix * vec4(transformed, 1.0)).xyz;'); sh.fragmentShader = `varying vec3 vKW; float kH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } vec2 kP(vec2 i){ return vec2(kH(i), kH(i + 17.3)) * .72 + .14; } float kN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(kH(i), kH(i + vec2(1., 0.)), f.x), mix(kH(i + vec2(0., 1.)), kH(i + 1.), f.x), f.y); }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n { vec2 p = vKW.xz; float fwp = max(fwidth(p.x), fwidth(p.y)); ${body} diffuseColor.rgb *= .93 + .1 * kN(p * .4) + .05 * kN(p * 7.0); }`); }; m.customProgramCacheKey = () => 'kir' + body.length + body.slice(0, 40); return m; };
   const G = {
     crazy: patt(0xcbbfab, `vec2 g = p / .95, i = floor(g), f = fract(g), mb = vec2(0.), mr = vec2(0.); float md = 9.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 o = vec2(float(a), float(b)), r = o + kP(i + o) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mb = i + o; } } float e = 9.0; for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) { vec2 o = vec2(float(a), float(b)), r = o + kP(i + o) - f; if (dot(mr - r, mr - r) > 1e-4) e = min(e, dot(.5 * (mr + r), normalize(r - mr))); } float j = 1.0 - smoothstep(.012, .03 + fwp, e); diffuseColor.rgb *= .88 + .2 * kH(mb) - j * .42 * (1.0 - smoothstep(.15, .5, fwp));`),
+    film: patt(0xd6cbb6, `vec2 g = vec2(p.y/.33,p.x/1.22);
+      g.y+=.5*mod(floor(g.x),2.);
+      vec2 i=floor(g), f=fract(g);
+      float stone=kH(i), j=min(min(f.x,1.-f.x)*.33,min(f.y,1.-f.y)*1.22);
+      float seam=1.-smoothstep(.002,.009+fwp*.32,j);
+      float tone=stone<.21?.41:stone<.5?.67:.97;
+      diffuseColor.rgb*=mix(vec3(.74),mix(vec3(1.,1.,1.),vec3(.94,.98,1.1),1.-tone)*(tone-.21*seam),1.-smoothstep(.09,.27,fwp));`),
     granite: patt(0x8b8d90, `vec2 g = vec2(p.y / .3, p.x / .9); g.y += .5 * mod(floor(g.x), 2.0); vec2 f = fract(g), i = floor(g); float j = 1.0 - smoothstep(.0, .03, min(f.x, 1.0 - f.x) * .3) * smoothstep(.0, .03, min(f.y, 1.0 - f.y) * .9); diffuseColor.rgb *= .87 + .24 * kH(i) - j * .3 * (1.0 - smoothstep(.08, .3, fwp));`),
     deck: patt(0x9a7660, `float g = p.y / .14, j = smoothstep(.9, .97, fract(g)); float b = floor(p.x / 2.4 + .5 * mod(floor(g), 2.0)); diffuseColor.rgb *= .8 + .32 * kH(vec2(floor(g), b)) + .08 * kN(vec2(p.x * 1.5, p.y * 40.0)) - j * .5 * (1.0 - smoothstep(.04, .14, fwp));`),
     cyc: patt(0x2f8a55, 'diffuseColor.rgb *= .86 + .22 * kN(p * 1.3);'), paint: patt(0xe9ebe6, 'diffuseColor.rgb *= .9 + .12 * kN(p * 9.0);'), band: patt(0x3c3f42, ''), lawn: ctx.surface(new Lit({ color: lowq ? 0x86ad5c : lin(.13, .22, .05), side: D }), 4), soil: patt(0x5a4634, 'diffuseColor.rgb *= .8 + .4 * kN(p * 5.0);'), pale: patt(0xcfc8ba, `vec2 f = fract(p / .8); float j = 1.0 - smoothstep(.0, .02, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y))); diffuseColor.rgb *= .95 + .1 * kH(floor(p / .8)) - j * .25 * (1.0 - smoothstep(.1, .4, fwp));`), gravel: ctx.surface(new Lit({ color: 0xc2ae90, side: D }), 10),

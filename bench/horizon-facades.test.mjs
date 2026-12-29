@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { districtShadows } from '../district-shadows.mjs';
+import { horizonFacades } from '../horizon-facades.mjs';
+import { horizonTint } from '../horizon-skin.mjs';
+import { shadowShell } from '../shadow-shell.mjs';
+import { spatialStream } from '../spatial-stream.mjs';
+
+const tile = { cx:500, cy:500 };
+const pts = [[500,500],[510,500],[510,510],[500,510]];
+const house = { lift:23, style:2, seed:77, volumes:[{pts,y0:0,y1:10}] };
+test('window and finish codes follow the survey and preserve variant priority', () => {
+  const plain=horizonTint(house,{tint:[210,150,130]});
+  assert.ok(plain[0]>plain[1] && plain[1]>plain[2]);
+  assert.equal(plain[3],77);
+  assert.equal(horizonTint({...house,style:6},{})[3],205);
+  assert.equal(horizonTint({...house,style:6},{variant:9})[3],77);
+  assert.equal(horizonTint(house,{variant:1})[3],205);
+});
+test('geometry is shared without tying far visibility to the caster, and picks use the original records',()=>{
+  const data = shadowShell([{...house,hidden:true},house,{...house,volumes:[]}],tile,T);
+  assert.deepEqual([...data.skylineStarts],[0,0,8,8]);
+  const world = new T.Group(), sky=horizonFacades(world,T.MeshStandardMaterial,{},true);
+  const depth = districtShadows().houses(tile,data.shadowPositions,data.shadowIndices);
+  const far = sky.add(tile,data,depth);
+  assert.equal(far.geometry.index,depth.geometry.index);
+  assert.equal(far.geometry.attributes.position,depth.geometry.attributes.position);
+  assert.equal(far.geometry.attributes.aDistrict.count,8);
+  const ray=new T.Raycaster(new T.Vector3(505,50,-505),new T.Vector3(0,-1,0));
+  const hit=sky.pick(ray);
+  assert.equal(hit.distance,17);
+  assert.ok(hit.object.userData.starts[1] <= hit.face.a && hit.object.userData.starts[2] > hit.face.a);
+  const nearer={distance:11};
+  assert.equal(sky.pick(ray,nearer),nearer);
+  assert.equal(ray.far,Infinity);
+  far.visible=false;
+  assert.equal(sky.pick(ray),undefined);
+  assert.ok(depth.visible);
+});
+test('detail and silhouette never draw together, even inside the eviction margin',()=>{
+  const camera=new T.PerspectiveCamera(55,1,.2,8000), sun=new T.DirectionalLight();
+  const stream=spatialStream(camera,sun);
+  const m=new T.Mesh(), far=new T.Mesh();
+  const box=new T.Box3(new T.Vector3(-12,-1,-20),new T.Vector3(12,16,0));
+  let builds=0;
+  stream.add(m,box,()=>{builds++;return new T.BoxGeometry();},null,null,null,null,1.58,far);
+  const view=(distance,rich)=>{
+    camera.position.z=distance;
+    stream.update();
+    assert.equal(Boolean(m.visible),rich);
+    assert.equal(far.visible,!rich);
+  };
+  view(3000,false);view(500,true);view(1700,false);
+  stream.showAll();
+  assert.ok(m.visible&&!far.visible);
+  view(1700,false);view(1500,true);
+  assert.equal(builds,1);
+  view(2400,false);view(650,true);
+  assert.equal(builds,2);
+});

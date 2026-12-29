@@ -45,7 +45,7 @@ function columns(key, src, meta) {
       const frames = Object.values(poses), v = people[i].v;
       return [frames[0].o, v*frames.length,8,v];
     });
-    case 'cars': return meta.flatMap(car => car.lod.flatMap(({o,v,i}) => {
+    case 'cars': return meta.flatMap(car => [...car.lod, car.cabin, car.pane].filter(Boolean).flatMap(({o,v,i}) => {
       const norm = o + Math.ceil(v*6/4)*4;
       return [[o,v,6,1], [norm,v,4], [norm+4*v,v,4], [norm+8*v,i,2,1]];
     }));

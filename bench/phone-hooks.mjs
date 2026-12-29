@@ -21,7 +21,7 @@ const phases = {
     'street-objects': "setLoad('Placing street furniture",
     graph: 'const GV = new DataView(D.graph);',
     stops: 'const stopMeshes = [',
-    signals: 'const signalPoles = [];',
+    signals: "const sourceSignals=byK(['traffic_signals']);",
     lamps: 'const LAMPS = furnCtx.lamps',
     'lamp-models': 'addLamps(LAMPS,',
     'lamp-light': 'const [result, prepared] = await Promise.all([',
@@ -98,7 +98,7 @@ export function instrument(name, source) {
     replace(painted, painted + " if (active) phoneProbe.emit('navigable');");
   }
   if (name === 'app.js') {
-    replace('spatialStream(camera, sun, scene)', 'spatialStream(camera, sun, scene, { diagnostics: true })');
+    replace('spatialStream(camera, sun, scene, { low:LOWQ, progressive:true })', 'spatialStream(camera, sun, scene, { low:LOWQ, progressive:true, diagnostics: true })');
     replace('const frameLoop = (now) => {', 'const frameLoop = (now) => { phoneProbe.frame(camera, controls, now, (frame + 1) % 6);');
     replace('  stream.update();', '  const t0 = performance.now(); stream.update(); const t1 = performance.now();');
     replace('roadPages?.flush(); surfaces.flush();', 'roadPages?.flush(); const t2 = performance.now(); surfaces.flush();');
@@ -107,7 +107,7 @@ export function instrument(name, source) {
     replace('scene.add(world);', 'scene.add(world); phoneProbe.track(world);');
     replace('const fraction = installed / occupied.length;', 'const fraction = installed / occupied.length; phoneProbe.progress(Math.floor(fraction * 10) * 10);');
     replace('return createLife({ grids,', "phoneProbe.emit('life-start'); return createLife({ grids,");
-    replace('life = l; stopPrefetch', "life = l; phoneProbe.emit('life-ready'); stopPrefetch");
+    replace('life = l;', "life = l; phoneProbe.emit('life-ready');");
     replace("console.warn('street life', e)", "(phoneProbe.emit('life-error'), console.warn('street life', e))");
     replace("console.warn('Graphics warm-up skipped', e)", "(phoneProbe.emit('warm-error'), console.warn('Graphics warm-up skipped', e))");
   }

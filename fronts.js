@@ -1,4 +1,5 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=1';
+import { uploadInstances } from './dynamic-buffers.mjs?v=141';
+import { seatCopies } from './hill.js?v=141';
 // What stands on the ground floor of the shopping streets: which bay of which wall is a shop and of what trade, the rooms
 // seen through the shop windows, the covered walks of Ibn Gabirol, and the main entrances of towers, hospitals and malls.
 // Trades: municipal register of businesses by use, licence register, OpenStreetMap (fronts.json, shops.json). One byte a
@@ -12,12 +13,12 @@ export const TRADE = { R: 2, C: 3, G: 4, W: 5, H: 6, P: 7, B: 8, K: 9, L: 10, F:
 const LEFT = 16, RIGHT = 32; // the shop goes on into the bay before, the bay after
 let DATA = new Uint8Array(0);
 export const bayOf = (b, e, k) => (b.fr && b.fr[e] !== undefined ? DATA[b.fr[e] + k] : 0);
-export { frontAttr } from './geometry.mjs?v=2';
+export { frontAttr } from './geometry.mjs?v=141';
 
 // ---- the covered walks: post-war blocks whose upper floors stand on piers over the pavement
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };
 export function planArcades(list, isArcade, line, inside) { // line: points of the street's centre
-  let n = 0; for (const b of list) { if (!b.pts || b.onRoad || b.hidden || b.listed || b.top || !isArcade(b)) continue; const V = b.vols; if (V && !(b.kind && V.length > 1 && V[0].pts === b.pts && V[0].sk == null && V[1].pts === b.pts)) continue; const P = b.pts, A = area(P), E = [], d = Math.sqrt(A) < 13 ? 3 : 4; let Q = P;
+  let n = 0; for (const b of list) { if (!b.pts || b.onRoad || b.hidden || b.listed || b.top && !b.roofRoom || !isArcade(b)) continue; if (b.roofRoom) { b.h = b.fullH; b.floors = b.fullF; b.top = undefined; } /* no rooms on the roof over an arcade */ const V = b.vols; if (V && !(b.kind && V.length > 1 && V[0].pts === b.pts && V[0].sk == null && V[1].pts === b.pts)) continue; const P = b.pts, A = area(P), E = [], d = Math.sqrt(A) < 13 ? 3 : 4; let Q = P;
     for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 3) continue; const nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L, mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; let g = 1e9, q = null; for (const p of line) { const k = Math.hypot(p[0] - mx, p[1] - my); if (k < g) { g = k; q = p; } }
       if (g > 24 || ((q[0] - mx) * nx + (q[1] - my) * ny) / g < .8 || inside(mx + nx, my + ny) || inside(mx + nx * 4, my + ny * 4)) continue;
       const cut = (p) => -((p[0] - a[0]) * nx + (p[1] - a[1]) * ny) - d, O = []; for (let k = 0; k < Q.length; k++) { const p = Q[k], r = Q[(k + 1) % Q.length], u = cut(p), v = cut(r); if (u >= 0) O.push(p); if (u * v < 0) { const t = u / (u - v); O.push([p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t]); } }
@@ -164,7 +165,7 @@ export const FRONT_MAIN = `
             float dw = .95, dx = jl ? -99.0 : (h1(sk * 5.0) < .5 ? el + .12 : er - .12 - dw), inD = step(dx, qm.x) * step(qm.x, dx + dw), sill = h1(sk * 17.0) < .45 ? .12 : .42, tr = min(2.18, top - .3);
             float fr = max(1.0 - frBox(qm, vec4(jl ? -9.0 : el + .06, jr ? 9.0 : er - .06, yb + .04, top - .07), a), 0.0); fr = max(fr, 1.0 - smoothstep(.025 - a, .025 + a, abs(qm.y - tr))); fr = max(fr, max(1.0 - smoothstep(.03 - a, .03 + a, abs(qm.x - dx)), 1.0 - smoothstep(.03 - a, .03 + a, abs(qm.x - dx - dw)))); if (cu > 3.6) fr = max(fr, (1.0 - inD) * (1.0 - smoothstep(.022 - a, .022 + a, abs(qm.x - (jl ? 0.0 : dx < 0.0 ? .55 : -.55))))); fr = max(fr, frBox(qm, vec4(dx + .06, dx + .10, .85, 1.45), a));
             float base0 = (1.0 - inD) * step(qm.y, sill); float fk = h1(sk * 31.0); vec3 fc = fk < .45 ? vec3(.20, .21, .22) : fk < .75 ? vec3(.74, .75, .75) : fk < .88 ? vec3(.42, .29, .20) : vec3(.90, .89, .86); vec3 bc = fk < .5 ? fc * .9 : base * .74;
-            float fres = pow(1.0 - clamp(1.0 / sqrt(1.0 + dot(po, po)), 0.0, 1.0), 3.0); refl = (.16 + .50 * fres) * (1.0 - .85 * uNight); vec3 mir = mix(vec3(.46, .44, .40), uSky * .8, smoothstep(-.10, .25, po.y)); shopCol = mix(room * mix(.86, 1.0, uNight), mir, refl); shopCol = mix(shopCol, fc, clamp(fr, 0.0, 1.0)); shopCol = mix(shopCol, bc, base0); glassAmt = in1 * (1.0 - clamp(fr, 0.0, 1.0)) * (1.0 - base0) * .8; } }
+            float fres = pow(1.0 - clamp(1.0 / sqrt(1.0 + dot(po, po)), 0.0, 1.0), 3.0); refl = (.16 + .50 * fres) * (1.0 - .85 * uNight) * SKMIR; vec3 mir = mix(vec3(.46, .44, .40), uSky * .8, smoothstep(-.10, .25, po.y)); shopCol = mix(room * mix(.86, 1.0, uNight), mir, refl); shopCol = mix(shopCol, fc, clamp(fr, 0.0, 1.0)); shopCol = mix(shopCol, bc, base0); glassAmt = in1 * (1.0 - clamp(fr, 0.0, 1.0)) * (1.0 - base0) * .8; } }
         float open = code == 12 ? 0.0 : step(h1(sk * 13.0), mix(.90, code == 2 || code == 3 || code == 4 ? .55 : .12, uLate)), litW = code == 13 ? open : max(open, step(.62, h1(sk * 17.0)) * .30); // many windows stay lit after closing
         if (code != 12) shopEm = shopCol * shopCol * mix(vec3(1., .86, .66), vec3(.94, .98, 1.), code == 4 || code == 7 || code == 8 || code == 14 ? .8 : code == 2 || code == 3 ? 0.0 : .4) * in1 * litW * (code == 13 ? .62 : mix(.10, .60, step(.05, glassAmt)));
         vec3 rv = qm.y > op.w ? base * .42 : qm.x < el || qm.x > er ? base * .66 : vec3(.50, .49, .46); col = base; col = mix(col, rv, sOpen - in1); col = mix(col, shopCol, in1);
@@ -209,4 +210,4 @@ export function createGates(ctx) { // ctx: world, Lit, grain, lowq, glow(mat), l
     tick(x, y, show) { if (show === was && Math.hypot(x - lx, y - ly) < 14) return; lx = x; ly = y; was = show; cubes.count = panes.count = names.count = 0; if (show) { const near = []; for (const b of ctx.list) { const d = Math.hypot(b.gate.x - x, b.gate.y - y); if (d < R) near.push([d, b]); } near.sort((p, q) => p[0] - q[0]); const want = [];
       for (const [, b] of near) { let it = cache.get(b); if (!it) cache.set(b, (it = build(b))); for (const [m, c] of it.C) if (cubes.count < CAP) { cubes.instanceMatrix.array.set(m, cubes.count * 16); cubes.setColorAt(cubes.count++, col.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace)); } for (const m of it.Q) if (panes.count < panes.instanceMatrix.count) panes.instanceMatrix.array.set(m, panes.count++ * 16); if (it.nm && want.length < ROWS && !lowq) want.push(it.nm); }
       const keep = new Set(want); for (const [n, i] of slots) if (!keep.has(n)) { slots.delete(n); free.push(i); } let dirty = false; want.forEach((n, k) => { let i = slots.get(n); if (i == null) { i = free.pop(); slots.set(n, i); draw(i, n); dirty = true; } at.setX(k, i); names.instanceMatrix.array.set(M(n.x[0], n.x[1], n.y, n.yaw, n.w, .5, 1), k * 16); }); names.count = want.length; if (dirty) tex.needsUpdate = true; if (cache.size > 300) cache.clear(); }
-      uploadInstances(cubes); uploadInstances(panes); uploadInstances(names, at); } }; }
+      for (const m of [cubes, panes, names]) seatCopies(m); uploadInstances(cubes); uploadInstances(panes); uploadInstances(names, at); } }; }

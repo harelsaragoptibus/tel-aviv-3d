@@ -1,5 +1,5 @@
-import { landmarkArrays } from './mesh-arrays.mjs?v=1';
-import { finishBounds } from './geometry-steps.mjs?v=2';
+import { landmarkArrays } from './mesh-arrays.mjs?v=141';
+import { finishBounds } from './geometry-steps.mjs?v=141';
 // Small parts kit for kirya.js: a triangle collector that works in map metres (x east, y north, z up) and the street
 // furniture photographed in the Landmark and Sarona squares, each piece drawn from simple solids.
 import * as THREE from 'three';
@@ -28,6 +28,9 @@ export class Bag { // triangles with a colour each
     shape.computeBoundingSphere();
     shape.computeBoundingBox();
     const m = new THREE.Mesh(undefined, mat);
+    // Freestanding fences, stalls, lamps and plants stand on their own
+    // plot. They must not inherit the nearest adjoining house elevation.
+    m.userData.kind='grounds';
     m.castShadow = cast;
     m.receiveShadow = true;
     m.raycast = () => {};

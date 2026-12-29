@@ -16,6 +16,18 @@ test('partitioning keeps whole solids and their vertex data across cell boundari
   assert.deepEqual(fixtureTiles([],true),[]);
 });
 
+test('large city-wide batches get locally cullable bounds on desktop too', () => {
+  const a = new THREE.PlaneGeometry(12, 8, 120, 100);
+  const b = a.clone().translate(2500, 0, 0);
+  const tiles = fixtureTiles([a, b], false);
+  assert.equal(tiles.length, 2);
+  for (const tile of tiles) {
+    tile.computeBoundingSphere();
+    assert.ok(tile.boundingSphere.radius < 8);
+    assert.equal(tile.index.count, a.index.count);
+  }
+});
+
 test('uncoloured fixtures keep shadow-only rows out of the camera pass and restore picking IDs', () => {
   const camera = new THREE.OrthographicCamera(-2,2,2,-2,1,20);
   camera.position.z = 10;

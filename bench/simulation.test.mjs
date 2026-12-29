@@ -15,7 +15,7 @@ test('all mobile parking meshes exactly match their original LOD', () => {
   let offset = 0;
   for (const [i, entry] of parkingLayout(models).entries()) {
     const start = models[i].lod[1].o;
-    const end = models[i+1]?.lod[0].o ?? original.length;
+    const end = models[i].lod[2].o;
     assert.equal(offset, entry.o);
     assert.ok(original.subarray(start,end).equals(small.subarray(offset,offset+entry.length)));
     offset += entry.length;

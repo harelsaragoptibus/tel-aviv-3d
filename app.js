@@ -1,62 +1,161 @@
-import { articulatedDoors } from './bus-sizes.js?v=1';
-import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=3';
-import { trimRoadMarks } from './street-paint.mjs?v=1';
-import { followDisplay } from './frame-pacing.mjs?v=1';
-import { finishBounds } from './geometry-steps.mjs?v=2';
-import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=1';
-import { simulationAssets } from './simulation-assets.mjs?v=1';
-import { roofPages } from './roof-pages.mjs?v=4';
-import { neighborhood, fetchLayer } from './neighborhood.mjs?v=1';
-import { surveys, loadPacked } from './packed-assets.mjs?v=1';
-import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=7';
-import { loadDistricts } from './road-districts.mjs?v=1';
-import { spatialStream } from './spatial-stream.mjs?v=6';
-import { Strip } from './packed-columns.mjs?v=2';
-import { streetGrids, routeCell } from './street-grids.mjs?v=1';
-import { loadPlan, decodePlan, surveyId, offsetTree } from './tree-plan.mjs?v=1';
-import { roadClearance } from './clearance.mjs?v=1';
-import { warmGPU } from './gpu-warmup.mjs?v=3';
-import { skipEmptyBatches } from './instance-updates.mjs?v=1';
-import { closeVisibility } from './close-visibility.mjs?v=4';
-import { surfacePages } from './surface-pages.mjs?v=4';
+import { streetNear } from './viewer-space.mjs?v=141';
+import {shelterInLane} from './cycle-siting.mjs?v=141';
+import {fleetView} from './fleet-view.mjs?v=141';
+import {createLabelLayout,vehicleAnchor} from './route-labels.mjs?v=141';
+import {bindShape} from './instance-bindings.mjs?v=141';
+import {buildPark,lunaOutline,parkRoutes,trackTreeScale} from './luna.js?v=141';
+import {waterBody} from './water-base.mjs?v=141';
+import {distantChassis} from './fleet-distance.mjs?v=141';
+import {loadMatches} from './route-matches.mjs?v=141';
+import {isRefuge} from './traffic-refuge.mjs?v=141';
+import {edgeSearch} from './edge-search.mjs?v=141';
+import { skyProbe } from './sky-probe.js?v=141';
+import {stopRange} from './stop-range.mjs?v=141';
+import { wetGLSL, film } from './damp.js?v=141';
+import { fairPaint } from './street-section.mjs?v=141';
+import { createCab } from './cab.js?v=141';
+import { distantRoads, roadGround } from './road-distance.mjs?v=141';
+import { horizonPalette, horizonVolume } from './horizon-skin.mjs?v=141';
+import { phoneField, WINDOW_FIELD } from './glass-field.mjs?v=141';
+import { reflectedCity } from './reflected-city.mjs?v=141';
+import { horizonFacades } from './horizon-facades.mjs?v=141';
+import { districtShadows } from './district-shadows.mjs?v=141';
+import { createPace } from './pace.mjs?v=141';
+import { notNear, shadowShape } from './casters.mjs?v=141';
+import { attachedCoach } from './driver-field.mjs?v=141';
+import { articulatedDoors } from './bus-sizes.js?v=141';
+import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=141';
+import { trimRoadMarks } from './street-paint.mjs?v=141';
+import { followDisplay as followRaw, evenly, forgiving } from './frame-pacing.mjs?v=141';
+import { finishBounds } from './geometry-steps.mjs?v=141';
+import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=141';
+import { simulationAssets } from './simulation-assets.mjs?v=141';
+import { readCollectors } from './collector-plan.mjs?v=141';
+import { ordinaryRoofs } from './beyond.mjs?v=141';
+import {roofLightU,roofLighting,roofLightingPass} from './roof-light.mjs?v=141';
+import { createRooftops } from './rooftops.js?v=141'; // heaters, stair houses, pipes, aerials and the rest
+import { ROOF_GLSL, tiled, haze, thin } from './roof-skin.js?v=141';
+import { roofPages } from './roof-pages.mjs?v=141';
+import { neighborhood, fetchLayer } from './neighborhood.mjs?v=141';
+import { surveys, loadPacked } from './packed-assets.mjs?v=141';
+import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=141';
+import { loadDistricts } from './road-districts.mjs?v=141';
+import { spatialStream } from './spatial-stream.mjs?v=141';
+import { Strip } from './packed-columns.mjs?v=141';
+import { streetGrids, routeCell } from './street-grids.mjs?v=141';
+import { loadArteries } from './arterial-plan.mjs?v=141';
+import { loadLanes } from './lane-plan.mjs?v=141';
+import { loadPlan, decodePlan, surveyId, offsetTree, lampLayoutId, lampClearance } from './tree-plan.mjs?v=141';
+import { roadClearance } from './clearance.mjs?v=141';
+import { warmGPU, warmRest } from './gpu-warmup.mjs?v=141';
+import { skipEmptyBatches } from './instance-updates.mjs?v=141';
+import { closeVisibility } from './close-visibility.mjs?v=141';
+import { surfacePages } from './surface-pages.mjs?v=141';
 import * as THREE from 'three';
-import { buildTileSteps, signedArea, packFootprints } from './geometry.mjs?v=2';
-import { geometryPool } from './geometry-pool.js?v=5';
-import { renderer, camera, controls, LOWQ, PR_MAX, previewReady, finishPreview, groundU, tick, initialLanguage, PLACE_HE } from './preview.js?v=6';
+import { buildTileSteps, signedArea, packFootprints } from './geometry.mjs?v=141';
+import { geometryPool } from './geometry-pool.js?v=141';
+import { renderer, camera, controls, LOWQ, PR_MAX, previewRequested, previewReady, finishPreview, groundU, tick, initialLanguage, PLACE_HE } from './preview.js?v=141';
+import { softCrown } from './softcrown.js?v=141';
+import { loadFarTrees, createFarTrees } from './fartrees.js?v=141'; // trees beyond the near models
+import { CLOUD_GLSL, seaSheet } from './sky.js?v=141';
+import { PLACES, withBare, weigh, arrange, goodView, placeOf, placeDistance, openAtView, viewDistance, norm, searchQuery, searchInput, addressBook, addressHits, englishStreet } from './find.js?v=141';
+import { passengerCalls, currentCall, remainingToStop, signOffset, SIGN_PERIOD } from './route-calls.mjs?v=141';
+import { stopEnglish, stopAliases, destination, lineDestinations, lineSubtitle } from './transit-english.mjs?v=141';
+import { stopGroups, linkShelters } from './passenger-stops.mjs?v=141';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createNear } from './near.js?v=16';
-import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=6';
-import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=4';
-import { createFacades, wallColour } from './facades.js?v=17';
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=18';
-import { createLife, loadLifeModels } from './life.js?v=17';
-import { litByLamps, createLight } from './light.js?v=5';
-import { createMarketNight } from './markets_night.js?v=1';
-import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=6';
-import { createShops } from './shops.js?v=6';
-import { nCells, FRONT_GLSL, FRONT_MAIN, planArcades, arcadePiers, planFronts, planGates, createGates } from './fronts.js?v=6';
-import { applyFixes, buildFixes } from './fixes.js?v=4';
-import { createWater } from './water.js?v=3';
-import { shapeKirya, plantKirya, createKirya } from './kirya.js?v=18';
-import { parseFurniture, placeLamps, createFurniture } from './furniture.js?v=21';
-import { prepareHuts } from './huts.js?v=1';
-import { prepareCoast, shoreLookup, seaMaterial, calmWater, openWater, buildCoast } from './coast.js?v=21';
-import { addLamps } from './shore.js?v=5';
-import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=6'; // the beach lies lower than the town
-import { standingCoaches } from './trains-kit.js?v=2';
-import { createTrains } from './trains.js?v=8'; // the trains of the live feed, on their tracks
-import { createBridges } from './bridges.js?v=17'; // the Ayalon in its channel, viaducts, ramps, footbridges
+import { fleetMirror, mirU, MIRROR_GLSL, createMirror } from './mirror.js?v=141'; // the real street in glass and lacquer
+import { createGfx, install as gfxInstall, wanted as gfxWanted, moves as gfxMoves, lively, street as glassStreet, SW as gfxSW } from './gfx.js?v=141'; // pictures gathered over time, light by place, metered exposure
+import * as HILL from './hill.js?v=141'; // Old Jaffa stands on its hill
+import * as SINKS from './sink.js?v=141'; // the road lies a kerb lower than the pavement
+import { buildStairs, plantLate } from './jaffa.js?v=141'; // its stairs, terraces, lights and the trees of the port
+import { createShade, stabilise } from './shade.js?v=141';
+import { createPlace } from './place.js?v=141';
+import { SCANS, loadScans } from './surf.js?v=141'; // scans of the street's skin
+import { createNear } from './near.js?v=141';
+import { observePalms } from './avenue-palms.mjs?v=141';
+import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=141';
+import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=141';
+import { createFacades, wallColour } from './facades.js?v=141';
+import { createRelief, reliefU, RELIEF_GLSL, RELIEF_SHADE } from './relief.js?v=141'; // the same balconies as plain solids, out to 900 m
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=141';
+import { createLife, loadLifeModels } from './life.js?v=141';
+import { lampU, litByLamps, createLight } from './light.js?v=141';
+import { createCompany } from './company.js?v=141';
+import { createFauna } from './fauna.js?v=141';
+import { createWild, phoneMarket } from './wild.js?v=141';
+import { createMarketNight } from './markets_night.js?v=141';
+import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=141';
+import { createShops } from './shops.js?v=141';
+import { nCells, FRONT_GLSL, FRONT_MAIN, planArcades, arcadePiers, planFronts, planGates, createGates } from './fronts.js?v=141';
+import { railInterference } from './rail-shelters.mjs?v=141';
+import { applyFixes, buildFixes } from './fixes.js?v=141';
+import { spoilBanks } from './spoil-banks.mjs?v=141';
+import { buildEshkol } from './eshkol.mjs?v=141';
+import { siteAt } from './eshkol-plan.mjs?v=141';
+import { controlBlocks,controlDetail,controlId } from './sde-tower.mjs?v=141';
+import { airportPlots,airfield,airfieldMask } from './sde-ground.mjs?v=141';
+import { rabinSquare } from './rabin-square.mjs?v=141';
+import { createWater } from './water.js?v=141';
+import { shapeKirya, plantKirya, createKirya } from './kirya.js?v=141';
+import {lampSources} from './lamp-optics.mjs?v=141';
+import { parseFurniture, placeLamps, createFurniture, headsOf } from './furniture.js?v=141';
+import { prepareHuts } from './huts.js?v=141';
+import { sandU, SAND_GLSL, troddenSand } from './ocean.js?v=141';
+import { riverWater } from './river.js?v=141';
+import { createFloodlights } from './floodlight.js?v=141';
+import { prepareCoast, shoreLookup, seaMaterial, openWater, buildCoast } from './coast.js?v=141';
+import {renewPort} from './port-square.mjs?v=141';
+import {shelterGround} from './shelter-ground.mjs?v=141';
+import { addLamps } from './shore.js?v=141';
+import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=141'; // the beach lies lower than the town
+import { standingCoaches } from './trains-kit.js?v=141';
+import { createTrains } from './trains.js?v=141'; // the trains of the live feed, on their tracks
+import { nordauFinish } from './nordau-walk.mjs?v=141';
+import { crossingBars, rampCrossings } from './ramp-crossings.mjs?v=141';
+import { createBridges } from './bridges.js?v=141'; // the Ayalon in its channel, viaducts, ramps, footbridges
 let BR = null;
-import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=12';
-import { SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=3';
-import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=2';
-import { applyCivic, createCivic } from './civic.js?v=10';
-import { createStreets } from './streets.js?v=15';
-import { createStreets3d } from './streets3d.js?v=13';
-import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL } from './kinds.js?v=12';
-import { tileRoof } from './quarters.js?v=9';
-import { prepareGrounds, createGrounds } from './grounds.js?v=7';
-import { createDrivers, fading } from './drivers.js?v=5'; // a driver for every live bus and tram
+import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=141';
+import { gardenPaths } from './plant-clearance.mjs?v=141';
+import { layBeds, plantBeds } from './road-gardens.mjs?v=141';
+import {craftFloor,craftAisle} from './binyamin-row.mjs?v=141';
+import {buildCraftWalk} from './binyamin.js?v=141';
+import {streetPlan,streetLevels,marmorekFronts} from './street-frontage.mjs?v=141';
+import {housePlan,clubBuilding,shellHouse,boathouseApron,onApron} from './boathouse.mjs?v=141';
+import { portBlocks, portDetails, portFinish } from './port-halls.mjs?v=141';
+import { mole } from './harbour.mjs?v=141';
+import { oldCrane, quayHardware } from './quay-crane.mjs?v=141';
+import { makeRoundabout, byRide } from './roundabout.mjs?v=141';
+import { timberDeck,portRim,deckLights } from './deck.mjs?v=141';
+import { plazaEdges } from './plaza-edges.mjs?v=141';
+import { terraceFinish } from './terrace-finish.js?v=141';
+import { spiegelBlocks,spiegelSeat,pool as spiegelPool } from './spiegel-hotel.mjs?v=141';
+import {stationRefuges} from './rokach.mjs?v=141';
+import {parkBluffs} from './park-bluffs.mjs?v=141';
+import { spiegelDetails } from './spiegel-details.mjs?v=141';
+import { kauDeck, kaufmannBlocks, hotelDetails, hotelLevels } from './kaufmann.mjs?v=141';
+import { ramatBlocks, ramatDetails, atFountain } from './ramat-aviv.mjs?v=141';
+import { coastalBlocks, buildCourt, frameOf, seaCourt } from './coastal-blocks.mjs?v=141';
+import { Kit as TowerKit, SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=141';
+import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=141';
+import { applyCivic, createCivic } from './civic.js?v=141';
+import { sinkMesila, applyPlaces, clearBridgeLamps, PALMS, plazaVisits, medinaGround } from './showplaces.js?v=141'; // Shlush bridge, and records of well-known buildings read again from photographs
+import { CLAD, CLAD_GLSL } from './cladding.js?v=141'; // blank walls: panels, sheet, stone
+import { raiseHouses, prepareHouses } from './houses.js?v=141';
+import { dressKnown, dressHangars, buildKnown } from './known.js?v=141'; // openings, lettering and paving of known places
+import * as HABIMA from './habima.js?v=141'; // Habima Square, whole
+import { createStreets } from './streets.js?v=141';
+import { createStreets3d, allenbySite } from './streets3d.js?v=141';
+import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL, quarterOf, boxOf } from './kinds.js?v=141';
+import { scannedDetail, limestone } from './material-detail.js?v=141';
+import { finishSurvey } from './survey-skins.mjs?v=141';
+import { roofSampleMask, buildingEvidence } from './building-evidence.mjs?v=141';
+import { readSurvey } from './survey-fields.mjs?v=141';
+import { tileRoof } from './quarters.js?v=141';
+import { prepareGrounds, createGrounds } from './grounds.js?v=141';
+import { coachAlpha } from './lens-clearance.mjs?v=141';
+import { createDrivers, fading } from './drivers.js?v=141'; // a driver for every live bus and tram
+import { shelterKit } from './stopkit.js?v=141'; // bus shelters: frame, glass, posters
+import { skinU, SKIN_LAYOUT, SKIN_WIN, SKIN_OPEN, SKIN_NORMAL, siteSeed } from './skin.js?v=141'; // windows with depth
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -67,14 +166,15 @@ const rand = rng(1909);
 // ------------------------------------------------------------------ load
 // live-feed loading state, shown in a non-blocking pill over the map
 let liveStage = 'stConnect', liveT0 = performance.now(), liveErr = '', placeT0 = 0, placeN = 0, placeNt = 0, toastDone = false, toastDoneAt = 0;
+import {snapshotTime} from './live-snapshot.mjs?v=141';
 // start fetching live bus positions right away, in parallel with the city data (the feed can take 10-30 s to answer)
 let earlyLiveP = (async () => {
   try {
     liveStage = 'stFind';
     const API0 = 'https://open-bus-stride-api.hasadna.org.il';
     const snaps = await fetch(`${API0}/siri_snapshots/list?limit=6&order_by=id%20desc`).then((r) => r.json());
-    const sn = snaps.find((x) => x.etl_status === 'loaded') || snaps[0];
-    const [Y, Mo, Dd, h, mi] = sn.snapshot_id.split('/').map(Number), st = Date.UTC(Y, Mo - 1, Dd, h, mi);
+    const st = snapshotTime(snaps);
+    if (st === null) return null;
     let rows = [];
     liveStage = 'stDownload';
     for (let off = 0; off < 60000; off += 5000) {
@@ -85,17 +185,22 @@ let earlyLiveP = (async () => {
     return rows;
   } catch { return null; }
 })();
-const FILES = { meta: 'meta.json', areas: 'areas.json', buildings: 'buildings.b64.txt', roads: 'roads.b64.txt', graph: 'graph.b64.txt', trees: 'trees.b64.txt', planting: 'planting.json', points: 'points.b64.txt', addr: 'addr.b64.txt', transit: 'transit.json', parts: 'parts.json', roofs: 'roofs.json', pools: 'pools.json', fixes: 'fixes.json', shops: 'shops.json', fronts: 'fronts.json', towers: 'towers.json', tw: 'tw.json', roofc: 'roofs.bin', furn: 'furniture.bin', furnInfo: 'furniture.json', coast: 'coast.json', coastb: 'coast.bin', entb: 'entrances.bin', entj: 'entrances.json', kgap: 'kgap.bin', roadfix: 'roadfix.json', kerbs: 'kerbs.bin', gnd: 'gnd/index.json', ways: 'ways.json', zebra: 'zebra.json', places: 'places.json', bridges: 'bridges.json', trains: 'trains.json', kinds: 'kinds.json', grounds: 'grounds.json', groundTrees: 'groundtrees.bin', treeFix: 'treefix.bin' };
+const FILES = { meta: 'meta.json', areas: 'areas.json', buildings: 'buildings.b64.txt', roads: 'roads.b64.txt', graph: 'graph.b64.txt', trees: 'trees.b64.txt', planting: 'planting.json', points: 'points.b64.txt', addr: 'addr.b64.txt', transit: 'transit.json', parts: 'parts.json', roofs: 'roofs.json', pools: 'pools.json', fixes: 'fixes.json', shops: 'shops.json', fronts: 'fronts.json', towers: 'towers.json', tw: 'tw.json', roofc: 'roofs.bin', collectors: 'roof-observations.bin', furn: 'furniture.bin', furnInfo: 'furniture.json', coast: 'coast.json', coastb: 'coast.bin', entb: 'entrances.bin', entj: 'entrances.json', kgap: 'kgap.bin', roadfix: 'roadfix.json', kerbs: 'kerbs.bin', gnd: 'gnd/index.json', ways: 'ways.json', zebra: 'zebra.json', places: 'places.json', bridges: 'bridges.json', trains: 'trains.json', kinds: 'kinds.json', grounds: 'grounds.json', groundTrees: 'groundtrees.bin', treeFix: 'treefix.bin' };
 const fromB64 = (txt) => { const s = atob(txt.replace(/\s+/g, '')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 let loaded = 0;
-const setLoad = (msg, v) => { $('load-msg').textContent = msg; if (v != null) $('load-bar').value = v; };
-await previewReady;
-const dataRelease = '20261223zz';
+const LOAD_HE = { 'Loading data': 'טוען נתונים', 'Laying out streets…': 'סולל רחובות…', 'Raising buildings…': 'מקים בניינים…', 'Raising buildings': 'מקים בניינים', 'Planting trees…': 'נוטע עצים…', 'Placing street furniture…': 'מציב עמודים וספסלים…', 'Preparing graphics…': 'מכין את התמונה…' };
+const setLoad = (msg, v) => { $('load-msg').textContent = initialLanguage !== 'he' ? msg : LOAD_HE[msg] || msg.replace(/^\D+(?= )/, (k) => LOAD_HE[k] || k); if (v != null) $('load-bar').value = v; };
+// Let the primary map tile enter the network queue first. Start all
+// survey downloads without waiting for the preview to draw.
+await previewRequested;
+const dataRelease = '20261229fair';
+const lanesReady = loadLanes(dataRelease);
+const throughRoads = loadArteries(dataRelease);
 const treePlanReady = loadPlan(dataRelease);
 const districtData = loadDistricts(dataRelease);
 // Download the next layer while building the current one. Request street
 // inputs first so large building and vegetation files cannot delay them.
-const walls = new Set(['buildings', 'addr', 'parts', 'roofs', 'fronts', 'towers', 'tw', 'roofc', 'entb', 'entj', 'kinds']);
+const walls = new Set(['buildings', 'addr', 'parts', 'roofs', 'fronts', 'towers', 'tw', 'roofc', 'collectors', 'entb', 'entj', 'kinds']);
 const late = new Set(['trees', 'groundTrees', 'treeFix', 'graph', 'transit', 'furn', 'coastb', 'planting', 'trains']);
 const files = Object.entries(FILES);
 const streets = files.filter(([key]) => !walls.has(key) && !late.has(key));
@@ -130,6 +235,7 @@ const wallsReady = Promise.all([loadSurvey(files.filter(([key]) => walls.has(key
   key !== 'entb' && key !== 'entj')), entranceCore()]).then(([main, entry]) => Object.assign(main, entry));
 const detailsReady = wallsReady.then(() => loadSurvey(files.filter(([key]) => late.has(key))));
 detailsReady.catch(() => {}); // propagate at the join below
+await previewReady;
 await tick();
 const prepareTrees = prepareGrounds(D);
 await tick();
@@ -139,56 +245,58 @@ const URLH = Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean
 let LANG = initialLanguage;
 const DICT = {
   en: {
-    title: 'Tel Aviv in 3D', sub: 'Every municipal building with its measured height and year built, and live buses. Click a building, street, bus stop or bus; click a bus to follow it.',
-    tod: 'Time of day', now: 'Now', day: 'Day', dusk: 'Dusk', night: 'Night', buses: 'Buses', retry: 'Try again', layers: 'Layers',
+    title: 'Tel Aviv in 3D', sub: 'Select a building to see its height, year and sources where available. Select a street or stop for details, or a bus to follow it.',
+    tod: 'Time of day', now: 'Now', day: 'Day', dusk: 'Dusk', night: 'Night', buses: 'Buses', retry: 'Try again', layers: 'Layers', more: 'Buses, layers, data and sources',
     lBuses: 'Buses', lLabels: 'Line numbers above vehicles', lSpeed: 'Bus speed by street', lAge: 'Color buildings by era', lEst: 'Highlight buildings without a measured height',
     lTrees: 'Trees', lGen: 'Include generated street trees', lHoods: 'Neighbourhood names', lWeather: 'Live weather effects', lPois: 'Cafés, restaurants, bars', data: 'Data',
-    foot: 'Buildings: Tel Aviv-Yafo municipality open GIS (layer 513), outside the city from OpenStreetMap. Trees: municipal tree survey (layer 628) and OSM, the rest placed by rule along streets and in parks. Streets, rail and land cover © OpenStreetMap contributors. Buses: Ministry of Transport SIRI via Open Bus. Routes and stops: MOT GTFS. Weather: Open-Meteo. Materials: Poly Haven (CC0). Cars: “Generic passenger car pack” by comrade1280 (CC BY 4.0), modified. People: Microsoft Rocketbox (MIT).',
+    foot: 'Buildings: Tel Aviv-Yafo municipality open GIS (layer 513), outside the city from OpenStreetMap. Trees: municipal tree survey (layer 628) and OSM, the rest placed by rule along streets and in parks. Streets, rail and land cover © OpenStreetMap contributors. Buses: Ministry of Transport SIRI via Open Bus. Routes and stops: MOT GTFS. Weather: Open-Meteo. Materials: Poly Haven (CC0). Cars: models by razor24, tnnv, farhad.Guli, Nissan France, D3NK, vershinin.nvkz, 3DDomino, Savelliy 07 (Sketchfab, CC BY 4.0), modified. People: Microsoft Rocketbox (MIT).',
     hint: 'Drag to pan · right-drag to rotate · scroll to zoom', searchPh: 'Search lines, stops, addresses, places  ( / )',
     live: 'LIVE', offline: 'OFFLINE', loading: 'LOADING', onMap: '{n} on the map',
     noteOk: 'Real positions from the Ministry of Transport SIRI feed via Open Bus. The feed itself runs about {m} min behind; between GPS reports each bus moves along its route. Click a bus to follow it.',
+    noSnapshot: 'No recent bus locations are available. You can keep exploring the map.',
     noteErr: "Can't reach the live bus feed ({e}).", stConnect: 'Connecting to the live bus feed…', stFind: 'Finding the newest bus data…', stDownload: 'Downloading live bus positions…', stPlace: 'Placing buses on the streets…',
     soFar: '{n} so far', wait: '{s} s · usually 10–30 s · you can keep exploring', liveBuses: '{n} live buses', clickFollow: 'Click a bus to follow it', loadFail: "Live buses couldn't load",
     sBuildings: 'Buildings', sMun: 'From the municipality', sMeasured: 'Municipal, measured height', sYear: 'Municipal, year built', sPil: 'On pilotis', sRoads: 'Street segments', sCross: 'Crosswalks', sStops: 'Bus stops', sLines: 'Lines through the city', sTrees: 'Trees surveyed / mapped', sTreesGen: 'Trees generated',
     eras: ['Before 1931', '1931–48', '1949–71', '1972–99', '2000+', 'Unknown'], spd: ['under 10 km/h', '10–20', '20–30', '30+ km/h'], speedNote: '{n} street segments measured so far in this visit',
     line: 'Line', train: 'Train', from: 'From', noTrains: 'No trains on the way right now', stTrain: 'Railway station', towards: 'Towards', speed: 'Speed', kmh: 'km/h', vehicle: 'Vehicle', lastGps: 'Last GPS report', sAgo: '{s} s before shown time', stopFollow: 'Stop following', nextStops: 'Next stops (estimate)', mins: '~{m} min', nowS: 'now', underground: 'Underground section', lightRail: 'Red Line light rail',
     busStop: 'Bus stop', stopCode: 'Stop code', address: 'Address', linesHere: 'Lines', arriving: 'On the way (estimate)', noneNow: 'No buses on the way right now', offline2: 'live feed offline',
-    street: 'Street', type: 'Type', year: 'Year built', floors: 'Floors', height: 'Height', m: 'm', hsrc: 'Height source', srcManual: 'Manual correction', srcOsmEst: 'Estimated (OSM, no height)', srcOsm: 'OpenStreetMap', srcEst: 'Estimated (no survey height)', srcSurvey: 'Municipal survey 2019', ground: 'Ground floor', pilotis: 'Pilotis (open columns)', publicB: 'Public building', buildingOn: 'Building on {s}',
+    street: 'Street', type: 'Type', year: 'Year built', floors: 'Floors', height: 'Height', m: 'm', hsrc: 'Height source', srcMapped:'OSM height, checked against municipal survey', srcDsm:'Municipal surface maximum (estimate)', srcManual: 'Manual correction', srcOsmEst: 'Estimated (OSM, no height)', srcOsm: 'OpenStreetMap', srcEst: 'Estimated (no survey height)', srcSurvey: 'Municipal survey 2019', ground: 'Ground floor', pilotis: 'Pilotis (open columns)', publicB: 'Public building', buildingOn: 'Building on {s}',
     styles: ['Outside Tel Aviv (OSM)', 'Early Tel Aviv / eclectic', 'International style (White City era)', 'Early statehood', '1970s–90s', 'Contemporary', 'High-rise', 'Public building', 'Temporary structure', 'Under construction', 'Bus shelter', 'Utility structure'],
-    lanes: 'Lanes', direction: 'Direction', oneway: 'One-way', twoway: 'Two-way', width: 'Width', unnamed: 'Unnamed street', source: 'Source', treeSurvey: 'Municipal tree survey', treeRule: 'Placed by street rule',
-    species: ['Broadleaf street tree', 'Washingtonia fan palm', 'Date palm', 'Olive', 'Italian cypress', 'Eucalyptus', 'Ficus', 'Jacaranda', 'Acacia / tamarisk', 'Stone pine', 'Royal poinciana'],
+    lanes: 'Lanes', direction: 'Direction', oneway: 'One-way', twoway: 'Two-way', width: 'Width', unnamed: 'Unnamed street', source: 'Source', treeSurvey: 'Municipal tree survey', treeRule: 'Placed by street rule', treeCrown:'Aerial observation · species estimated', treeAerial:'Municipal canopy · species estimated',
+    species: SPECIES_LABEL,
     gLines: 'Lines', gStops: 'Stops', gAddr: 'Addresses', gStreets: 'Streets', gPlaces: 'Places', quick: 'Jump to', noRes: 'No results',
-    dirTo: 'to {d}', liveOnLine: 'Buses on the line now', noneOnLine: 'No buses of this line on the map right now', bunched: 'bunched', follow: 'Follow', close: 'Close', stopsCount: '{n} stops in the city', routeNote: 'Route from the MOT timetable (GTFS).',
+    dirTo: 'to {d}', liveOnLine: 'Buses on the line now', noneOnLine: 'No buses of this line on the map right now', bunched: 'bunched', follow: 'Follow', close: 'Close', stopCountOne: '1 stop in the city', stopsCount: '{n} stops in the city', routeNote: 'Route from the MOT timetable (GTFS).',
     photo: 'Photographic view (P)', photoLoad: 'Loading aerial imagery…', photoFail: 'Aerial imagery is not available right now', photoNear: 'Zoom out to see the aerial imagery', north: 'Face north (N)', locate: 'My location', share: 'Copy link to this view', shot: 'Save image', tour: 'Guided tour', helpT: 'Keyboard shortcuts (?)', copied: 'Link copied', outside: 'Your location is outside the map', geoFail: "Couldn't get your location", nearest: 'Nearest stops', walk: '{m} min walk', youHere: 'Your location',
     touchTitle: 'Gestures', touchKeys: [['One finger', 'Move the map'], ['Pinch', 'Zoom'], ['Twist', 'Turn the map'], ['Two fingers up or down', 'Tilt'], ['Double tap', 'Zoom in'], ['Two-finger tap', 'Zoom out'], ['Tap a bus', 'Follow it']],
     helpTitle: 'Keyboard shortcuts', keys: [['/', 'Search'], ['Esc', 'Close / stop following'], ['F', 'Follow the bus nearest the centre'], ['V', "Driver's view while following"], ['P', 'Photographic view: real aerial imagery'], ['[  ]', 'Previous / next bus on the same line'], ['N', 'Face north'], ['1 2 3 4', 'Now · day · dusk · night'], ['L', 'עברית / English'], ['?', 'This help']],
-    viewDriver: "Driver's view (V)", viewOut: 'Back to outside view (V)', nextStop: 'Next stop', ckHint: 'Drag to look around', lineView: 'Show the whole line', tourOn: 'Tour running · press any key or drag to stop', wx: { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 51: 'Drizzle', 61: 'Rain', 71: 'Snow', 80: 'Showers', 95: 'Thunderstorm' }, wind: 'wind {v} km/h',
+    viewDriver: "Driver's view (V)", viewOut: 'Back to outside view (V)', nextStop: 'Next stop', atStop: 'At stop', ckHint: 'Drag to look around', lineView: 'Show the whole line', tourOn: 'Tour running · press any key or drag to stop', wx: { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 51: 'Drizzle', 61: 'Rain', 71: 'Snow', 80: 'Showers', 95: 'Thunderstorm' }, wind: 'wind {v} km/h',
   },
   he: {
-    title: 'תל אביב בתלת־ממד', sub: 'כל בניין עירוני עם הגובה המדוד ושנת הבנייה, ואוטובוסים בזמן אמת. לחצו על בניין, רחוב, תחנה או אוטובוס; לחיצה על אוטובוס מתחילה מעקב.',
-    tod: 'שעה ביום', now: 'עכשיו', day: 'יום', dusk: 'דמדומים', night: 'לילה', buses: 'אוטובוסים', retry: 'נסו שוב', layers: 'שכבות',
+    title: 'תל אביב בתלת־ממד', sub: 'בחרו בניין כדי לראות את גובהו, שנת הבנייה ומקורות המידע הזמינים. אפשר גם לבחור רחוב או תחנה לפרטים נוספים, או אוטובוס כדי לעקוב אחריו.',
+    tod: 'שעה ביום', now: 'עכשיו', day: 'יום', dusk: 'דמדומים', night: 'לילה', buses: 'אוטובוסים', retry: 'נסו שוב', layers: 'שכבות', more: 'אוטובוסים, שכבות, נתונים ומקורות',
     lBuses: 'אוטובוסים', lLabels: 'מספרי קווים מעל הכלים', lSpeed: 'מהירות אוטובוסים לפי רחוב', lAge: 'צביעת בניינים לפי תקופה', lEst: 'הדגשת בניינים בלי גובה מדוד',
     lTrees: 'עצים', lGen: 'כולל עצים שנשתלו לפי כלל', lHoods: 'שמות שכונות', lWeather: 'מזג אוויר חי', lPois: 'בתי קפה, מסעדות וברים', data: 'נתונים',
-    foot: 'בניינים: GIS פתוח של עיריית תל אביב-יפו (שכבה 513), ומחוץ לעיר מ-OpenStreetMap. עצים: סקר העצים העירוני (שכבה 628) ו-OSM, והשאר נשתלו לפי כלל לאורך רחובות ובפארקים. רחובות, מסילות ושטחים © OpenStreetMap. אוטובוסים: SIRI של משרד התחבורה דרך Open Bus. קווים ותחנות: GTFS של משרד התחבורה. מזג אוויר: Open-Meteo. חומרים: Poly Haven (CC0). מכוניות: ‏“Generic passenger car pack” מאת comrade1280 ‏(CC BY 4.0), בשינויים. אנשים: Microsoft Rocketbox ‏(MIT).',
+    foot: 'בניינים: GIS פתוח של עיריית תל אביב-יפו (שכבה 513), ומחוץ לעיר מ-OpenStreetMap. עצים: סקר העצים העירוני (שכבה 628) ו-OSM, והשאר נשתלו לפי כלל לאורך רחובות ובפארקים. רחובות, מסילות ושטחים © OpenStreetMap. אוטובוסים: SIRI של משרד התחבורה דרך Open Bus. קווים ותחנות: GTFS של משרד התחבורה. מזג אוויר: Open-Meteo. חומרים: Poly Haven (CC0). מכוניות: דגמים מאת ‎razor24, tnnv, farhad.Guli, Nissan France, D3NK, vershinin.nvkz, 3DDomino, Savelliy 07‎ ‏(Sketchfab, ‏CC BY 4.0), בשינויים. אנשים: Microsoft Rocketbox ‏(MIT).',
     hint: 'גרירה להזזה · גרירה בלחצן ימני לסיבוב · גלגלת לזום', searchPh: 'חיפוש קווים, תחנות, כתובות ומקומות  ( / )',
     live: 'חי', offline: 'לא מחובר', loading: 'נטען', onMap: '{n} על המפה',
     noteOk: 'מיקומים אמיתיים מ-SIRI של משרד התחבורה דרך Open Bus. הפיד עצמו מתעכב בכ-{m} דק\'; בין דיווחי GPS כל אוטובוס נע לאורך המסלול שלו. לחיצה על אוטובוס מתחילה מעקב.',
+    noSnapshot: 'כרגע אין נתוני מיקום עדכניים לאוטובוסים. אפשר להמשיך לסייר במפה.',
     noteErr: 'אין חיבור לפיד האוטובוסים ({e}).', stConnect: 'מתחבר לפיד האוטובוסים…', stFind: 'מחפש את הנתונים העדכניים…', stDownload: 'מוריד מיקומי אוטובוסים…', stPlace: 'ממקם אוטובוסים ברחובות…',
     soFar: '{n} עד עכשיו', wait: '{s} שנ\' · בדרך כלל 10–30 שנ\' · אפשר להמשיך לגלוש', liveBuses: '{n} אוטובוסים חיים', clickFollow: 'לחיצה על אוטובוס מתחילה מעקב', loadFail: 'האוטובוסים החיים לא נטענו',
     sBuildings: 'בניינים', sMun: 'מהעירייה', sMeasured: 'עירוני, גובה מדוד', sYear: 'עירוני, שנת בנייה', sPil: 'על עמודים', sRoads: 'קטעי רחוב', sCross: 'מעברי חצייה', sStops: 'תחנות אוטובוס', sLines: 'קווים שעוברים בעיר', sTrees: 'עצים מסקר ומיפוי', sTreesGen: 'עצים שנשתלו לפי כלל',
     eras: ['לפני 1931', '1931–48', '1949–71', '1972–99', '2000+', 'לא ידוע'], spd: ['פחות מ-10 קמ"ש', '10–20', '20–30', '30+ קמ"ש'], speedNote: '{n} קטעי רחוב נמדדו עד עכשיו בביקור הזה',
     line: 'קו', train: 'רכבת', from: 'מתחנת', noTrains: 'אין כרגע רכבות בדרך', stTrain: 'תחנת רכבת', towards: 'לכיוון', speed: 'מהירות', kmh: 'קמ"ש', vehicle: 'מספר רכב', lastGps: 'דיווח GPS אחרון', sAgo: '{s} שנ\' לפני הזמן המוצג', stopFollow: 'הפסקת מעקב', nextStops: 'התחנות הבאות (הערכה)', mins: '~{m} דק\'', nowS: 'עכשיו', underground: 'קטע תת־קרקעי', lightRail: 'הקו האדום, רכבת קלה',
     busStop: 'תחנת אוטובוס', stopCode: 'מספר תחנה', address: 'כתובת', linesHere: 'קווים', arriving: 'בדרך לתחנה (הערכה)', noneNow: 'אין כרגע אוטובוסים בדרך', offline2: 'הפיד לא מחובר',
-    street: 'רחוב', type: 'סוג', year: 'שנת בנייה', floors: 'קומות', height: 'גובה', m: 'מ\'', hsrc: 'מקור הגובה', srcManual: 'תיקון ידני', srcOsmEst: 'משוער (OSM, בלי גובה)', srcOsm: 'OpenStreetMap', srcEst: 'משוער (אין גובה בסקר)', srcSurvey: 'סקר העירייה 2019', ground: 'קומת קרקע', pilotis: 'קומת עמודים', publicB: 'מבנה ציבור', buildingOn: 'בניין ברחוב {s}',
+    street: 'רחוב', type: 'סוג', year: 'שנת בנייה', floors: 'קומות', height: 'גובה', m: 'מ\'', hsrc: 'מקור הגובה', srcMapped:'גובה מ־OSM בהצלבה עם הסקר העירוני', srcDsm:'גובה מרבי בסקר העירוני (אומדן)', srcManual: 'תיקון ידני', srcOsmEst: 'משוער (OSM, בלי גובה)', srcOsm: 'OpenStreetMap', srcEst: 'משוער (אין גובה בסקר)', srcSurvey: 'סקר העירייה 2019', ground: 'קומת קרקע', pilotis: 'קומת עמודים', publicB: 'מבנה ציבור', buildingOn: 'בניין ברחוב {s}',
     styles: ['מחוץ לתל אביב (OSM)', 'תל אביב המוקדמת / אקלקטי', 'הסגנון הבינלאומי (העיר הלבנה)', 'ראשית המדינה', 'שנות ה-70 עד ה-90', 'בנייה עכשווית', 'מגדל', 'מבנה ציבור', 'מבנה ארעי', 'בבנייה', 'סככת תחנה', 'מתקן'],
-    lanes: 'נתיבים', direction: 'כיוון', oneway: 'חד־סטרי', twoway: 'דו־סטרי', width: 'רוחב', unnamed: 'רחוב ללא שם', source: 'מקור', treeSurvey: 'סקר העצים העירוני', treeRule: 'נשתל לפי כלל',
-    species: ['עץ רחוב רחב עלים', 'וושינגטוניה', 'תמר', 'זית', 'ברוש', 'אקליפטוס', 'פיקוס', 'סיגלון', 'שיטה / אשל', 'אורן הגלעין', 'צאלון'],
+    lanes: 'נתיבים', direction: 'כיוון', oneway: 'חד־סטרי', twoway: 'דו־סטרי', width: 'רוחב', unnamed: 'רחוב ללא שם', source: 'מקור', treeSurvey: 'סקר העצים העירוני', treeRule: 'נשתל לפי כלל', treeCrown:'זיהוי בתצלום אוויר · מין משוער', treeAerial:'סקר חופות עצים · מין משוער',
+    species: ['עץ רחוב רחב עלים', 'וושינגטוניה', 'תמר', 'זית', 'ברוש', 'אקליפטוס', 'פיקוס', 'סיגלון', 'שיטה / אשל', 'אורן הגלעין', 'צאלון', 'שקמה', 'אורן ירושלים', 'טיפואנה', 'בוהיניה', 'אזדרכת', 'כוריזיה', 'פלומריה', 'חרוב או פלפלון', 'ברכיכיטון', 'סיסם הודי', 'מיש או אלון', 'פיקוס קדוש', 'הדר', 'שיח', 'בוגנוויליה', 'ציקס או דקל נמוך', 'אראוקריה', 'דקל מניפה נמוך'],
     gLines: 'קווים', gStops: 'תחנות', gAddr: 'כתובות', gStreets: 'רחובות', gPlaces: 'מקומות', quick: 'קפיצה אל', noRes: 'אין תוצאות',
-    dirTo: 'אל {d}', liveOnLine: 'אוטובוסים בקו עכשיו', noneOnLine: 'אין כרגע אוטובוסים של הקו על המפה', bunched: 'צפוף', follow: 'מעקב', close: 'סגירה', stopsCount: '{n} תחנות בעיר', routeNote: 'המסלול מלוח הזמנים של משרד התחבורה (GTFS).',
+    dirTo: 'אל {d}', liveOnLine: 'אוטובוסים בקו עכשיו', noneOnLine: 'אין כרגע אוטובוסים של הקו על המפה', bunched: 'צפוף', follow: 'מעקב', close: 'סגירה', stopCountOne: 'תחנה אחת בעיר', stopsCount: '{n} תחנות בעיר', routeNote: 'המסלול מלוח הזמנים של משרד התחבורה (GTFS).',
     photo: 'תצוגה מצולמת (P)', photoLoad: 'טוען תצלום אוויר…', photoFail: 'תצלום האוויר לא זמין כרגע', photoNear: 'התרחקו כדי לראות את תצלום האוויר', north: 'פנה צפונה (N)', locate: 'המיקום שלי', share: 'העתקת קישור למבט הזה', shot: 'שמירת תמונה', tour: 'סיור מודרך', helpT: 'קיצורי מקלדת (?)', copied: 'הקישור הועתק', outside: 'המיקום שלך מחוץ למפה', geoFail: 'לא הצלחנו לקבל את המיקום', nearest: 'התחנות הקרובות', walk: '{m} דק\' הליכה', youHere: 'המיקום שלך',
     touchTitle: 'מחוות', touchKeys: [['אצבע אחת', 'הזזת המפה'], ['צביטה', 'זום'], ['סיבוב שתי אצבעות', 'סיבוב המפה'], ['שתי אצבעות למעלה או למטה', 'הטיה'], ['הקשה כפולה', 'זום פנימה'], ['הקשה בשתי אצבעות', 'זום החוצה'], ['הקשה על אוטובוס', 'מעקב אחריו']],
     helpTitle: 'קיצורי מקלדת', keys: [['/', 'חיפוש'], ['Esc', 'סגירה / הפסקת מעקב'], ['F', 'מעקב אחרי האוטובוס הקרוב למרכז'], ['V', 'מבט נהג בזמן מעקב'], ['P', 'תצוגה מצולמת: תצלום אוויר אמיתי'], ['[  ]', 'האוטובוס הקודם / הבא באותו קו'], ['N', 'פנה צפונה'], ['1 2 3 4', 'עכשיו · יום · דמדומים · לילה'], ['L', 'עברית / English'], ['?', 'העזרה הזאת']],
-    viewDriver: 'מבט נהג (V)', viewOut: 'חזרה למבט מבחוץ (V)', nextStop: 'התחנה הבאה', ckHint: 'גרירה כדי להביט לצדדים', lineView: 'הצגת הקו כולו', tourOn: 'סיור פעיל · כל מקש או גרירה עוצרים', wx: { 0: 'בהיר', 1: 'בהיר ברובו', 2: 'מעונן חלקית', 3: 'מעונן', 45: 'ערפל', 51: 'טפטוף', 61: 'גשם', 71: 'שלג', 80: 'ממטרים', 95: 'סופת רעמים' }, wind: 'רוח {v} קמ"ש',
+    viewDriver: 'מבט נהג (V)', viewOut: 'חזרה למבט מבחוץ (V)', nextStop: 'התחנה הבאה', atStop: 'בתחנה', ckHint: 'גרירה כדי להביט לצדדים', lineView: 'הצגת הקו כולו', tourOn: 'סיור פעיל · כל מקש או גרירה עוצרים', wx: { 0: 'בהיר', 1: 'בהיר ברובו', 2: 'מעונן חלקית', 3: 'מעונן', 45: 'ערפל', 51: 'טפטוף', 61: 'גשם', 71: 'שלג', 80: 'ממטרים', 95: 'סופת רעמים' }, wind: 'רוח {v} קמ"ש',
   },
 };
 const t = (k, v) => { let x = DICT[LANG][k] ?? DICT.en[k] ?? k; if (v && typeof x === 'string') for (const [a, b] of Object.entries(v)) x = x.replace(`{${a}}`, b); return x; };
@@ -241,6 +349,7 @@ function chunked(src, cell, reach) {
   const out = [], matrix = new THREE.Matrix4(), tone = new THREE.Color();
   for (const indices of by.values()) {
     const m = new THREE.InstancedMesh(src.geometry, src.material, indices.length);
+    if(!LOWQ)bindShape(m);
     m.userData.under = src.userData.under;
     indices.forEach((source, i) => {
       src.getMatrixAt(source, matrix);
@@ -257,11 +366,12 @@ function chunked(src, cell, reach) {
 // desktops light every surface from the sky as well as the sun and let it reflect; phones keep the cheaper shading
 const Lit = litByLamps(LOWQ ? class extends THREE.MeshLambertMaterial { constructor({ roughness, metalness, envMapIntensity, ...p } = {}) { super(p); } } : class extends THREE.MeshStandardMaterial { constructor(p) { super({ roughness: 0.86, metalness: 0, envMapIntensity: 0.62, ...p }); } }); // and after dark the street lamps light whatever stands near them (light.js)
 let prNow = PR_MAX;
+SINKS.hook(renderer, true); HILL.install(renderer); SINKS.install(); haze(THREE); if (!LOWQ && gfxWanted) { gfxInstall(renderer); if (gfxSW.glass) { glassStreet.uniforms = mirU; glassStreet.glsl = MIRROR_GLSL; } } HILL.light(); HILL.raiseCamera(camera, controls.target); // before the first shader of the city is made
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-// The Ayalon is a concrete flood channel between the lanes of the highway, dry for most of the year: it is not drawn as a blue river.
+// The surveyed concrete cross section and seasonal stream are both drawn in the cutting.
 for (const a of D.areas) { if (a.k !== 'water' || a.n || a.r[0].length < 400) continue; const r = a.r[0]; let c = false;
   for (let i = 0, n = r.length / 2; i < n; i++) { const j = (i + 1) % n, ay = r[i * 2 + 1], by = r[j * 2 + 1]; if ((ay > -1680) !== (by > -1680) && -10 < r[i * 2] + (r[j * 2] - r[i * 2]) * (-1680 - ay) / (by - ay)) c = !c; }
   if (c) a.k = 'channel'; }
@@ -295,20 +405,21 @@ function railGap(x, y) { // metres to the nearest surface track centreline (99 w
   if (!nogoGrid.ready) nogoBuild(); const e = surfRail.get(Math.floor(x / SR_CELL) * 100003 + Math.floor(y / SR_CELL)); if (!e) return 99; let bd = 99;
   for (let i = 0; i < e.length; i += 4) { const dx = e[i + 2] - e[i], dy = e[i + 3] - e[i + 1], L2 = dx * dx + dy * dy || 1e-6, u = Math.max(0, Math.min(1, ((x - e[i]) * dx + (y - e[i + 1]) * dy) / L2)); bd = Math.min(bd, Math.hypot(x - e[i] - dx * u, y - e[i + 1] - dy * u)); } return bd;
 }
-const world = new THREE.Group(); scene.add(world); // the drawn city
+const world = new THREE.Group(); scene.add(world); HILL.watch(world); // the drawn city
 const noPhoto = (m) => { if (m) m.userData.noPhoto = true; return m; }; // drawn things the aerial photograph already shows
-const START = M.places[0].p;
+const START = openAtView(camera.aspect);
 const hemi = new THREE.HemisphereLight(0xdfefff, 0xb9a98a, 1.0);
 const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.castShadow = true; sun.shadow.mapSize.set(LOWQ ? 2048 : 4096, LOWQ ? 2048 : 4096); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8;
 // sky: a gradient dome with the sun's glow, so the horizon, the haze and the light agree
-const skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uCloud: { value: 0.3 }, uCT: { value: 0 }, uEnv: { value: 0 } };
+surfaceWeather.uWetLight.value=new THREE.Color();
+const skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uCloud: { value: 0.3 }, uCT: { value: 0 }, uSkyWind: { value:new THREE.Vector2() }, uEnv: { value: 0 } };
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec3 vDir; uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uNight, uCloud, uCT, uEnv;
     float cH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1., 0.)), f.x), mix(cH(i + vec2(0., 1.)), cH(i + vec2(1., 1.)), f.x), f.y); }
-    float cF(vec2 p){ float a = 0.0, w = 0.5; for (int i = 0; i < 6; i++) { a += w * cN(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; w *= 0.5; } return a; }
+    ${CLOUD_GLSL(LOWQ)}
     float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     void main(){ vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
       vec3 c = mix(uHor, uTop, pow(h, 0.42)); if (d.y < 0.0) c = uHor;
@@ -316,11 +427,7 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), new THRE
       c += uSunCol * (pow(s, 900.0) * 6.0 * (1.0 - uEnv) + pow(s, 40.0) * 0.35 * (1.0 - 0.6 * uEnv) + pow(s, 5.0) * 0.12) * (1.0 - uNight * 0.6); // disc, corona, wide glow
       c += uHor * 0.18 * pow(1.0 - h, 6.0) * (1.0 - uNight); // brighter haze right at the horizon
       if (uNight > 0.5 && d.y > 0.02) { vec3 sq = d * 340.0, g = floor(sq); float hv = hs(g), st = step(0.9972, hv) * (1.0 - smoothstep(0.08, 0.36, length(fract(sq) - 0.5))) * (0.25 + 0.75 * fract(hv * 7919.0)); /* few and small over a lit town, round, not all alike */ c += vec3(0.9, 0.95, 1.0) * st * (uNight - 0.5) * 1.6 * smoothstep(0.02, 0.25, d.y); }
-      if (d.y > 0.015) { // fair-weather cumulus drifting in from the sea: lit from the sun's side, grey underneath
-        vec2 q = d.xz / (d.y + 0.09) * 1.15 + vec2(uCT * 0.004, uCT * 0.0012); float f = cF(q * 1.4), f2 = cF(q * 1.4 + normalize(uSun.xz + 1e-4) * 0.16);
-        float th = mix(0.60, 0.34, uCloud), a = smoothstep(th, th + 0.13, f) * smoothstep(0.015, 0.16, d.y);
-        vec3 lit = mix(uHor * 0.85, mix(uHor, uSunCol, 0.55) * 1.25 + 0.1 * (1.0 - uNight), clamp(0.62 + (f - f2) * 4.5, 0.0, 1.0)) * mix(1.0, 0.8, uCloud);
-        c = mix(c, lit, a * mix(0.92, 0.5, uNight)); }
+      { vec4 cl = cloudAt(d, normalize(uSun), uHor, uSunCol, uCloud, uNight, uCT); c = mix(c, cl.rgb, cl.a); } // sky.js
       if (uEnv > 0.5) c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(1.03, 1.0, 0.95), 0.5); // light from the whole sky and the pale walls around is far less blue than the zenith
       if (uEnv > 0.5 && d.y < 0.0) c = mix(uHor, (uSunCol * 0.32 * (1.0 - uNight) + uHor * 0.35) * vec3(0.60, 0.56, 0.50), smoothstep(0.0, 0.12, -d.y)); // for reflections: the street below the horizon
       gl_FragColor = vec4(c, 1.0);
@@ -328,15 +435,24 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), new THRE
       #include <colorspace_fragment>
     }` }));
 // what every surface sees of the sky, for soft light and reflections; redrawn when the hour or the weather changes
-const pmrem = LOWQ ? null : new THREE.PMREMGenerator(renderer); let envRT = null;
-function updateEnv() { if (!pmrem) return; const es = new THREE.Scene(), d = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), skyDome.material); es.add(d); skyU.uEnv.value = 1; const rt = pmrem.fromScene(es, 0, 0.1, 50); skyU.uEnv.value = 0; d.geometry.dispose(); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture; }
+const updateSky = LOWQ ? null : skyProbe(renderer, skyDome.material);
+let envRT = null;
+function updateEnv() {
+  if (!updateSky) return;
+  skyU.uEnv.value = 1;
+  try {
+    envRT = updateSky(envRT);
+    scene.environment = envRT.texture;
+  } finally { skyU.uEnv.value = 0; }
+}
 skyDome.frustumCulled = false; skyDome.renderOrder = -5000; scene.add(skyDome);
 scene.add(hemi, sun, sun.target);
 const SUN_DIR = new THREE.Vector3();
 await tick();
 // ---- the sea: shallow turquoise at the beach deepening to blue offshore, a slow swell, and surf where it meets the land.
 // How far each point is from the shore comes from a 10 m grid over the sea polygon, measured once at load.
-const seaU = { uT: { value: 0 }, uSeaMap: { value: null }, uSeaRect: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const seaU = { swellWind:{value:new THREE.Vector2(1,0)}, uT: { value: 0 }, uSeaMap: { value: null }, uSeaRect: { value: new THREE.Vector4(0, 0, 1, 1) } };
+import { seaAir as clearAir } from './sea-air.mjs?v=141';
 async function seaPatch(mat) {
   if (!seaU.uSeaMap.value) { groundKind(0, 0); const P = nogoGrid.sea; if (!P) return mat;
     const C = 10, nx = Math.ceil((P.x1 - P.x0) / C) + 2, ny = Math.ceil((P.y1 - P.y0) / C) + 2, d = new Float32Array(nx * ny), BIG = 1e6;
@@ -351,19 +467,30 @@ async function seaPatch(mat) {
     const px = new Uint8Array(nx * ny); for (let k = 0; k < px.length; k++) px[k] = Math.min(255, d[k] / 400 * 255);
     const tex = new THREE.DataTexture(px, nx, ny, THREE.RedFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     seaU.uSeaMap.value = tex; seaU.uSeaRect.value.set(P.x0 - C, P.y0 - C, nx * C, ny * C); }
-  return seaMaterial(mat, seaU, SHORE, LOWQ, skyU); // coast.js
+  return clearAir(seaMaterial(mat, seaU, SHORE, LOWQ, skyU)); // coast.js
 }
-function flatLayer(m, y) { m.material.depthTest = false; m.material.depthWrite = false; m.renderOrder = -1000 + Math.round(y * 1000); m.position.y = 0; Object.assign(m.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc }); /* nothing flat is drawn in the channel of the Ayalon (bridges.js) */ if (y < 0.2) twoLevels(m); }
+import {surfaceDepth,shellOrder,earlyShells} from './ground-pass.mjs?v=141';
+const wallsFirst = !LOWQ && gfxWanted;
+function flatLayer(m, y) {
+  SINKS.mark(m.material,'SK_OFF');
+  surfaceDepth(m,wallsFirst);
+  m.renderOrder=-1000+Math.round(y*1000);
+  m.position.y=0;
+  // A flat tile can span a kilometre of bluffs. Both sides of the
+  // shoreline must use the refined triangles, even after the 2.4 m drop.
+  const raised=HILL.splitFlat(m);
+  if(y<.2)twoLevels(m,raised);
+}
 
-const stream = spatialStream(camera, sun, scene);
+const stream = spatialStream(camera, sun, scene, { low:LOWQ, progressive:true });
 const roadMeshes = new Set();
 const surfaces = surfacePages(stream, world, roadMeshes, flatLayer, DROP, LEVELS);
 
 // ------------------------------------------------------------------ ground and land cover
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), surface(new Lit({ color: 0xa69f90 }), 3));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; flatLayer(ground, 0); ground.position.y = -0.25; Object.assign(ground.material, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth }); world.add(ground); // the one flat layer that leaves its depth, for contact shadows
-const openSea = new THREE.Mesh(new THREE.PlaneGeometry(20000, 40000), new THREE.MeshPhongMaterial({ color: new THREE.Color().setRGB(0.0151, 0.1217, 0.2887, THREE.LinearSRGBColorSpace).multiplyScalar(LOWQ ? 0.95 : 0.62), shininess: 70, specular: 0x54707c }));
-openSea.rotation.x = -Math.PI / 2; openSea.position.set(-M.half[0] - 2000 - 10000 + 1, 0.02, 0); openWater(openSea.material, skyU, seaU, LOWQ); openSea.userData.low = true; flatLayer(openSea, 0.02); world.add(openSea);
+ground.userData.hill = false; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; flatLayer(ground, 0); ground.position.y = -0.25; Object.assign(ground.material, { depthTest: true, depthWrite: true, depthFunc: wallsFirst ? THREE.LessEqualDepth : THREE.AlwaysDepth }); world.add(ground); HILL.buildHill(ground, world, LOWQ); // the one flat layer that leaves its depth, for contact shadows
+const openSea = new THREE.Mesh(seaSheet(-M.half[0] - 2000 + 1), waterBody(LOWQ));
+openSea.rotation.x = -Math.PI / 2; openSea.position.set(0, 0.02, 0); clearAir(openWater(openSea.material, skyU, seaU, LOWQ), true); openSea.userData.low = true; openSea.userData.hill = false; flatLayer(openSea, 0.02); world.add(openSea);
 
 const AREA_STYLE = {
   sea: [0x3f7f9c, 0.02], water: [0x4a8fab, 0.06], channel: [0xa9a69b, 0.06], swimming_pool: [0x56b6d4, 0.07], marina: [0x4a8fab, 0.06],
@@ -376,13 +503,21 @@ const AREA_STYLE = {
   parking: [0x77767a, 0.05], plaza: [0xb7afa0, 0.05], pier: [0xc4c0b6, 0.065],
 };
 {
+  // Append after the indexed pool survey, before batching surfaces. A lot
+  // registered at the line-painting pass alone kept the underlying paving.
+  for (const r of [...D.places.lots, seaCourt]) D.areas.push({ k:'parking', n:'', r:[r] });
   const byKind = new Map();
   for (const [ai, a] of D.areas.entries()) {
     if (ai % 450 === 0) await tick();
-    const st = AREA_STYLE[a.k]; if (!st || D.pools[ai]) continue; // pools and ponds are drawn by water.js
+    const st = AREA_STYLE[a.k]; if (!st || D.pools[ai] || (a.k==='construction' && airportPlots.has(ai))) continue; // pools and ponds are drawn by water.js
     if (!byKind.has(a.k)) byKind.set(a.k, []); byKind.get(a.k).push(a);
   }
   await tick();
+  // The seaward breakwater is continuous concrete up to the coping.
+  // Keep the two separately mapped footways and their pedestrian routes.
+  const pier=byKind.get('pier')||[];
+  pier.push({k:'pier',n:'',r:[mole.flatMap(([x,y])=>[x,y])]});
+  byKind.set('pier',pier);
   for (const [k, polygons] of byKind) {
     const g = k === 'sea' ? COAST.seaGeometry() : undefined;
     if (g) {
@@ -397,15 +532,15 @@ const AREA_STYLE = {
     const tone = new THREE.Color(color); if (!LOWQ) { if (sk === 4) tone.multiply(new THREE.Color().setRGB(0.42, 0.44, 0.40, THREE.LinearSRGBColorSpace)); else if (sk === 5) tone.multiplyScalar(0.82); } // lawns in full light are far darker than a map's green
     const m = new THREE.Mesh(g, surface(new Lit({ color: tone, side: THREE.DoubleSide }), sk));
     m.position.y = y; m.receiveShadow = true; m.userData.kind = 'area'; if (sk === 4) m.userData.high = true; /* registered lawns reach over the beach: none down there */
-    if (k === 'sea') { m.material = await seaPatch(new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70, specular: 0x54707c, side: THREE.DoubleSide })); m.receiveShadow = false; m.userData.low = true; }
-    if (k === 'water') { m.material = calmWater(new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60, specular: 0x3c4a4a, side: THREE.DoubleSide }), seaU, LOWQ); m.receiveShadow = false; }
+    if (k === 'sea') { m.material = await seaPatch(waterBody(LOWQ,{side:THREE.DoubleSide})); m.receiveShadow = false; m.userData.low = true; }
+    if (k === 'water') { m.material = riverWater(waterBody(LOWQ,{side:THREE.DoubleSide}), seaU, LOWQ, skyU, polygons); m.receiveShadow = false; }
     if (g) { flatLayer(m, y); world.add(m); }
-    else surfaces.land(m, polygons, y);
+    else surfaces.land(m, polygons, y, /water|pool|marina|channel|pier|beach/.test(k) ? 4 : 1.58);
   }
 }
 // Load just the simulation metadata until the camera approaches the street.
-const models = simulationAssets('?v=2', tick, LOWQ, renderer, camera, scene, !LOWQ);
-let streetModels = detailsReady.then(() => loadStreetModels('?v=2'));
+const models = simulationAssets('?v=12', tick, LOWQ, renderer, camera, scene, !LOWQ);
+let streetModels = detailsReady.then(() => loadStreetModels('?v=12'));
 let lifeModels = detailsReady.then(() => loadLifeModels('?v=1'));
 const modelDistance = () => camera.position.distanceTo(controls.target);
 function previewModels({ ph }) {
@@ -435,16 +570,18 @@ const SURF = { asphalt: 1, pavers: 2, yard: 3, grass: 4, sand: 5, redway: 6, sla
 const SURF_TEX = { 1: [LAYER.asphalt, 4.4, 1], 2: [LAYER.pavers, 1.5, 0], 3: [LAYER.yard, 3.1, 1], 4: [LAYER.grass, 2.4, 1], 5: [LAYER.sand, 3.2, 1], 6: [LAYER.asphalt, 2.2, 1], 7: [LAYER.slabs, 2.1, 0], 8: [LAYER.asphalt, 3.4, 1], 9: [LAYER.concrete, 2.0, 1], 10: [LAYER.gravel, 2.2, 1] }; // material, metres per repeat, free of pattern
 // the colour of the real ground (4 m per pixel, municipal aerial of 2022): yards, lawns, squares and sand take their tone from it
 const SURF_REAL = { 3: 0.9, 4: 0.62, 5: 0.35, 7: 0.55, 10: 0.5 };
-function surface(mat, kind) {
+function surface(mat, kind, finish) {
   mat.lampOff = 'ground'; if (!kind) return mat; // the ground has its own pools of light; from the light map it takes only what falls out of the shops
-  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, matU, groundU);
+  mat.userData.mirror = !LOWQ && [1,2,6,7,8].includes(kind);
+  mat.onBeforeCompile = (sh) => { film(sh,LOWQ); Object.assign(sh.uniforms, matU, groundU, kind === 5 ? sandU : null);
     sh.vertexShader = 'varying vec3 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = `varying vec3 vSW; uniform sampler2D uGMap; uniform float uGOn; ${MAT_GLSL} vec3 sNr = vec3(0.0, 0.0, 0.88);
+    sh.fragmentShader = `varying vec3 vSW; uniform sampler2D uGMap; uniform float uGOn; ${MAT_GLSL} ${wetGLSL(LOWQ)} vec3 sNr = vec3(0.0, 0.0, 0.88);
       float sH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float sN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }
       float sAA(vec2 q){ return 1.0 - smoothstep(0.22, 0.6, max(fwidth(q.x), fwidth(q.y))); } // 1 while a pattern cell still covers a few pixels
+      ${kind === 5 && !LOWQ ? SAND_GLSL : ''}
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      ${SURF_REAL[kind] ? `{ vec2 gq = vec2((vSW.x + 6144.0) / 12288.0, (7680.0 - vSW.z) / 13824.0); if (uGOn > 0.5 && gq.x > 0.0 && gq.x < 1.0 && gq.y > 0.0 && gq.y < 1.0) { vec4 gm = texture2D(uGMap, gq); diffuseColor.rgb = mix(diffuseColor.rgb, gm.rgb * ${kind === 4 ? '1.05' : '1.18'}, gm.a * ${SURF_REAL[kind].toFixed(2)}); } }` : ''}
+      ${SURF_REAL[kind] && !finish ? `{ vec2 gq = vec2((vSW.x + 6144.0) / 12288.0, (7680.0 - vSW.z) / 13824.0); if (uGOn > 0.5 && gq.x > 0.0 && gq.x < 1.0 && gq.y > 0.0 && gq.y < 1.0) { vec4 gm = texture2D(uGMap, gq); diffuseColor.rgb = mix(diffuseColor.rgb, gm.rgb * ${kind === 4 ? '1.05' : '1.18'}, gm.a * ${SURF_REAL[kind].toFixed(2)}); } }` : ''}
       { vec2 p = vSW.xz; float k = 0.0; const int S = ${kind};
         float big = (sN(p * 0.31) - 0.5) * 0.6 + (sN(p * 0.07 + 3.7) - 0.5) * 0.4; // slow tone drift, visible at any distance
         if (S == 1 || S == 6) { // asphalt: aggregate, older and newer patches
@@ -477,25 +614,32 @@ function surface(mat, kind) {
         }
         k = mix(k, big * (S == 1 || S == 6 ? 0.3 : 0.22), uMOn * (S == 8 ? 0.0 : 1.0)); diffuseColor.rgb *= 1.0 + k;
         vec3 det; mSample(${SURF_TEX[kind][0]}.0, p / ${SURF_TEX[kind][1].toFixed(2)}, ${SURF_TEX[kind][2] ? 'true' : 'false'}, det, sNr); if (S == 1) { vec3 d2, n2; mSample(14.0, p / 2.3, true, d2, n2); float old = smoothstep(0.52, 0.7, sN(p * 0.045 + 5.0)); det = mix(d2, det, old * 0.6); sNr = mix(n2, sNr, old); }
-        diffuseColor.rgb *= mix(vec3(1.0), det, S == 8 ? 0.35 : 1.0); }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(normalize(vec3(sNr.x, 1.0, -sNr.y)), 0.0)).xyz);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(sNr.z, 0.45, 1.0);');
+        diffuseColor.rgb *= mix(vec3(1.0), det, S == 8 ? 0.35 : 1.0);
+        ${kind === 5 && !LOWQ ? 'sandAt(p, diffuseColor.rgb, sNr);' : ''}
+        ${SCANS ? `if (uPOn > 0.5) { float pw = max(length(dFdx(p)), length(dFdy(p))); if (S == 1) pRoad(p, p.yx, 1.0, 1.0, pw, diffuseColor.rgb, sNr); else if (S == 6) { vec3 rd, c1 = diffuseColor.rgb / max(det * (1.0 + k), vec3(.25)) / 0.105; pRoad(p, p.yx, 2.0, 0.80, pw, rd, sNr); diffuseColor.rgb = min(rd * 1.5 * c1, vec3(.72)); } else if (S == 2 || S == 7) { vec3 c0 = ${kind === 2 ? 'diffuse' : 'diffuseColor.rgb / max(det, vec3(0.2))'}; pPave(S == 2 ? 2 : 3, p, p, 1.0, pw, c0, sNr); diffuseColor.rgb = c0; } else if (S == 9) { vec4 q = pC(6.0, p / 1.1); diffuseColor.rgb *= mix(vec3(1.0), q.rgb, 0.8); vec3 n = pN(0.0, p / 1.3); sNr = vec3(n.xy, 0.8); } }` : ''}
+        ${finish?.body||""}
+        wetGround(p, S==1||S==6||S==8 ? 1. : S==2||S==7 ? .67 : S==9 ? .24 : 0., diffuseColor.rgb, sNr); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((dot(normal,viewMatrix[1].xyz)<-.5 ? -normal : normal) + mat3(viewMatrix) * vec3(sNr.x, 0., -sNr.y));')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(sNr.z, min(.45, mix(.45,.085,smoothstep(.0,.6,waterFilm))), 1.0);');
   };
-  mat.customProgramCacheKey = () => 'surf' + kind;
+  mat.customProgramCacheKey = () => 'surf' + kind + (finish?.id||'');
   return mat;
 }
 // scanned plaster or concrete on solid things, laid on whichever way each face looks
-function grain(mat, layer = LAYER.plaster, m = 1.6, k = 1.0) {
+function grain(mat, layer = LAYER.plaster, m = 1.6, k = 1.0, stone = false) {
   mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, matU);
     sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { mat4 gm = modelMatrix;
       #ifdef USE_INSTANCING
         gm = modelMatrix * instanceMatrix;
       #endif
-        vGW = (gm * vec4(transformed, 1.0)).xyz; vGN = mat3(gm) * normal; }`);
+        vGW = (gm * vec4(transformed, 1.0)).xyz; mat3 gn=mat3(gm);
+        vGN = normalize(gn * (normal / max(vec3(dot(gn[0],gn[0]),dot(gn[1],gn[1]),dot(gn[2],gn[2])),vec3(1.e-9)))); }`);
     sh.fragmentShader = `varying vec3 vGW; varying vec3 vGN; ${MAT_GLSL} vec3 gNr;\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 a = abs(vGN), det; vec2 q = a.y > a.x && a.y > a.z ? vGW.xz : a.x > a.z ? vGW.zy : vGW.xy; mSample(${layer}.0, q / ${m.toFixed(2)}, true, det, gNr); diffuseColor.rgb *= mix(vec3(1.0), det, ${k.toFixed(2)}); }`); };
-  mat.customProgramCacheKey = () => 'grain' + layer + '_' + m + '_' + k; return mat;
+      { vec3 a = abs(vGN), det; vec2 q = a.y > a.x && a.y > a.z ? vGW.xz : a.x > a.z ? vGW.zy : vGW.xy; mSample(${layer}.0, q / ${m.toFixed(2)}, true, det, gNr); diffuseColor.rgb *= mix(vec3(1.0), det, ${k.toFixed(2)}); }`);
+    if(!LOWQ) scannedDetail(sh, (layer===LAYER.plaster ? .58 : .87)*k, stone);
+  };
+  mat.customProgramCacheKey = () => 'grain' + layer + '_' + m + '_' + k + (stone?'ashlar':''); return mat;
 }
 const WALK = new Set(['pedestrian', 'footway', 'path', 'steps', 'corridor', 'track']);
 
@@ -536,6 +680,7 @@ function offsetLine(pts, off) {
   return out;
 }
 function dashes(S, pts, dash, gap, wid) { // each dash is one straight bar from where it begins to where it ends, also round a bend; a long line follows the street
+  if (dash > 1e6) pts=fairPaint(pts);
   const n = pts.length, at = [0]; for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   let k = 1; const P = (s) => { while (k < n - 1 && at[k] < s) k++; while (k > 1 && at[k - 1] > s) k--; const h = at[k] - at[k - 1] || 1, t = (s - at[k - 1]) / h; return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; };
   const bar = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y); if (l > 0.15) (S === strips.mark ? quad : ST.paint.dash)(S, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, x / l, y / l, l, wid); };
@@ -550,13 +695,23 @@ for (const r of R.list) {
   r.pts = r.pts || ptsOf(r, R.coords); if (WALK.has(rcls(r))) COAST.trim(r, (x, y) => groundKind(x, y) === 'water' && inPoly(nogoGrid.sea, x, y));
 }
 await tick();
+sinkMesila(D.bridges, R.list);
 BR = await createBridges({ yieldBatch: tick, J: D.bridges, roads: R.list, rails: M.rails, cls: rcls, street: (c) => STREET.has(c), walk: (c) => WALK.has(c), drive: (c) => DRIVE.has(c) }); // before the streets are drawn: it cuts long lines into short ones
 await tick();
-const ST = await createStreets({ street: r => STREET.has(rcls(r)), surfaces, yieldBatch: tick, v: '?v=13', kerbs: D.kerbs, gaps: D.kgap, tiles: D.gnd, names: M.streets, ways: D.ways, R, rcls, strips, Strip, quad, surface, Lit, lowq: LOWQ, world, flatLayer, groundU }); // real kerbs, the ground by what it is made of, road paint
+const pavedEdges=plazaEdges(D.areas,R.list,rcls);
+const renewAirfield=airfieldMask(D.areas), renewMedina=medinaGround(D.areas);
+let renewShelters;
+function renewGround(classes,x0,top,n,metres){
+  renewAirfield(classes,x0,top,n,metres);
+  renewMedina(classes,x0,top,n,metres);
+  renewPort(classes,x0,top,n,metres);
+  renewShelters?.(classes,x0,top,n,metres);
+}
+const ST = await createStreets({ street: r => STREET.has(rcls(r)), surfaces, yieldBatch: tick, v: '?v=15', kerbs: D.kerbs, gaps: D.kgap, tiles: D.gnd, renew:renewGround, names: M.streets, ways: D.ways, R, rcls, strips, Strip, quad, surface, Lit, lowq: LOWQ, world, flatLayer, groundU, drive: (r) => DRIVE.has(rcls(r)) }); // real kerbs, the ground by what it is made of, road paint
 // crossings (zebra) and other points
 const PV = new DataView(D.points); const NP = PV.getUint32(0, true);
 await tick();
-const POINTS = []; BR.own(strips, null); ST.zebras(D.zebra);
+const POINTS = []; BR.own(strips, null);
 await tick();
 
 await tick();
@@ -564,8 +719,19 @@ for (let i = 0; i < NP; i++) {
   const o = 4 + i * 10;
   POINTS.push({ k: M.pointKinds[PV.getUint8(o)], x: PV.getInt16(o + 1, true) * QU, y: PV.getInt16(o + 3, true) * QU, a: (PV.getUint8(o + 5) / 255) * Math.PI, w: PV.getUint8(o + 6) / 4, name: PV.getUint16(o + 8, true) });
 }
+BR.crossingGrades=rampCrossings(BR.H.ways,POINTS);
+ST.zebras(D.zebra);
 for (const p of POINTS) {
-  if (p.k !== 'crossing' || p.w < 3 || ST.crossing(p)) continue;
+  if (p.k !== 'crossing' || p.w < 3) continue;
+  if (p.rampPaint) {
+    const {dx,dy,offsets}=crossingBars(p.rampPaint),half=p.rampPaint.width*.5;
+    if (p.rampRoad!=null) BR.own(strips,p.rampRoad);
+    ST.zebra(p.x,p.y,dx,dy,3,half,half);
+    for(const t of offsets)quad(strips.zebra,p.x-dy*t,p.y+dx*t,dx,dy,3,.47);
+    if (p.rampRoad!=null) BR.own(strips,null);
+    continue;
+  }
+  if (ST.crossing(p)) continue;
   const ax = Math.cos(p.a), ay = Math.sin(p.a); // road direction; stripes run along it, laid across the width
   const nx = -ay, ny = ax;
   ST.zebra(p.x,p.y,ax,ay,3,p.w/2,p.w/2);
@@ -577,6 +743,7 @@ ST.signals(POINTS.filter((p) => p.k === 'traffic_signals'));
 await tick();
 const districts = await districtData;
 const layout = districts?.cellFor.length === R.list.length ? districts : null;
+if (layout) roadGround(ground.material, await distantRoads(R.list, r=>DRIVE.has(rcls(r)), LOWQ, tick));
 const decks = layout && clippedRoads(strips);
 function drawRoad(r, strips) {
   const c = rcls(r); const pts = r.pts;
@@ -595,7 +762,7 @@ function drawRoad(r, strips) {
       if (motor || ((c === 'primary' || c === 'secondary') && !ST.has(r.i))) { dashes(strips.mark, offsetLine(pts, r.w / 2 - 0.35), 1e9, 0, 0.14); dashes(strips.mark, offsetLine(pts, -r.w / 2 + 0.35), 1e9, 0, 0.14); }
     }
   } else if (WALK.has(c)) {
-    if (!ST.hide.has(r.i)) ribbon(c === 'pedestrian' ? strips.plazaWalk : strips.walk, pts, r.w, r.i);
+    if (!ST.hide.has(r.i) && !pavedEdges.has(r.i)) ribbon(c === 'pedestrian' ? strips.plazaWalk : strips.walk, pts, r.w, r.i);
   } else if (c === 'cycleway') {
     if (!ST.bikes.has(r.i)) ribbon(strips.cycle, pts, r.w, r.i);
   }
@@ -634,10 +801,18 @@ deadEnd.clear();
 const laneEnd = strips.mark.n;
 BR.own(strips, null);
 ST.bikeways();
+// Use the final cycle alignments (including the kerb offsets) and the
+// crossing landings when reserving a patch of pavement for a fixed object.
+function openPaving(x,y,r=.25){
+  return !craftAisle(x,y,r) && !atFountain(x,y,r) && !ST.onRide(x,y,r) && !ST.onLanding(x,y,r) && ST.clear(x,y,r);
+}
 ST.drawStops();
 ST.busLanes(D.places.bus);
 await tick();
-ST.boulevards(D.places.boul, D.places.pave); for (const r of D.places.lots) D.areas.push({ k: 'parking', n: '', r: [r] }); ST.lots(D.areas); ST.yards(D.places);
+ST.boulevards(D.places.boul, D.places.pave);
+// Keep the small fountain apron out of the replayable, road-indexed
+// plazaWalk layer. It has no road ID and is resident with the beds.
+layBeds(strips.planted=new Strip(),strips.fountainWalk=new Strip()); ST.lots(D.areas); ST.yards(D.places);
 
 // rails
 for (const [ri, rl] of M.rails.entries()) {
@@ -657,9 +832,9 @@ for (const [ri, rl] of M.rails.entries()) {
 const STRIP_MAT = {
   sidewalk: [0x9f998e, 0.08], walk: [0xb3a78f, 0.1], plazaWalk: [0xb9ae9a, 0.1], cycle: [0xb4644e, 0.11], asphalt: [0x55555a, 0.13], motorway: [0x4f4f54, 0.135],
   ballast: [0x8e8579, 0.1], rail: [0x5a5753, 0.15], mark: [0xf2f2ec, 0.17], zebra: [0xf4f4ef, 0.175], tunnel: [0xd7192d, 0.2], kerb: [0xc3bfb5, 0.12], kerbFace: [0x5f5d59, 0.122],
-  kerbD: [0x55534f, 0.122], tact: [0xc9b063, 0.123], tramBed: [0x8d8a83, 0.1], arrow: [0xf0f0ea, 0.171], yell: [0xe0a92a, 0.172], stoneLane: [0x74726e, 0.1305], blvA: [0x8a7f70, 0.1], blvR: [0xa9796a, 0.1],
+  kerbD: [0x55534f, 0.122], tact: [0xc9b063, 0.199], tramBed: [0x8d8a83, 0.1], arrow: [0xf0f0ea, 0.171], yell: [0xe0a92a, 0.172], stoneLane: [0x74726e, 0.1305], blvA: [0x8a7f70, 0.1], blvR: [0xa9796a, 0.1], boulWalk:[0xcabc9f,.116],boulEdge:[0xded8cb,.117], planted:[0x77905a,.115], fountainWalk:[0xc2b298,.114],
 };
-const STRIP_SURF = { sidewalk: SURF.pavers, walk: SURF.pavers, plazaWalk: SURF.slabs, cycle: SURF.redway, asphalt: SURF.asphalt, motorway: SURF.asphalt, ballast: SURF.gravel, mark: SURF.paint, zebra: SURF.paint, kerb: SURF.kerb, kerbD: SURF.kerb, tact: SURF.kerb, tramBed: SURF.slabs, arrow: SURF.paint, yell: SURF.paint, stoneLane: SURF.pavers, blvA: SURF.asphalt, blvR: SURF.pavers };
+const STRIP_SURF = { sidewalk: SURF.pavers, walk: SURF.pavers, plazaWalk: SURF.slabs, cycle: SURF.redway, asphalt: SURF.asphalt, motorway: SURF.asphalt, ballast: SURF.gravel, mark: SURF.paint, zebra: SURF.paint, kerb: SURF.kerb, kerbD: SURF.kerb, tact: SURF.kerb, tramBed: SURF.slabs, arrow: SURF.paint, yell: SURF.paint, stoneLane: SURF.pavers, blvA: SURF.asphalt, blvR: SURF.pavers,boulWalk:SURF.yard,boulEdge:SURF.kerb, planted:SURF.grass, fountainWalk:SURF.slabs };
 await tick();
 const roadMaterials = new Map();
 let tiledRoofs;
@@ -682,8 +857,8 @@ for (const [k, S] of Object.entries(strips)) {
   delete strips[k];
   if (!STRIP_MAT[k] || (!S.n && !(layout && roadLayers.includes(k)))) continue;
   const [color, y] = STRIP_MAT[k];
-  const mat = surface(new Lit({ color, side: THREE.DoubleSide, transparent: k === 'tunnel', opacity: k === 'tunnel' ? 0.55 : 1 }), STRIP_SURF[k]);
-  roadMaterials.set(k, mat);
+  const mat = surface(new Lit({ color, side: THREE.DoubleSide, transparent: k === 'tunnel', opacity: k === 'tunnel' ? 0.55 : 1 }), STRIP_SURF[k],k==='boulWalk'?nordauFinish:null);
+  roadMaterials.set(k, mat); if (k === 'asphalt' || k === 'motorway' || k === 'stoneLane') SINKS.mark(mat, 'SK_ROAD'); else if (/^(mark|zebra|arrow|yell)$/.test(k)) SINKS.mark(mat, 'SK_PAINT');
   if (!S.n) continue;
   const m = new THREE.Mesh(undefined, mat);
   m.receiveShadow = true;
@@ -702,6 +877,8 @@ const B = parseBuildings(D.buildings.slice(0));
 const FIX = applyFixes(D, B); // what the aerial photograph says about doubtful footprints
 await tick();
 const ENT = await readEntrances(D.entb, D.entj, B.list, M.streets); // doors, listed houses and plots: known before the walls are drawn
+const sampledRoofs=roofSampleMask(new Uint8Array(D.roofc));
+const surveyFields = readSurvey(B.list, new Uint8Array(D.roofc));
 const KD = prepareKinds(D, B); // what each building is really for, and the yards inside it
 const ADDR = new Uint16Array(D.addr);
 await tick();
@@ -709,10 +886,13 @@ const workers = geometryPool(THREE, LOWQ, tick);
 const workersReady = Promise.all(workers.map(worker => worker.run('warm')));
 
 // ------------------------------------------------------------------ buildings with procedural facades
+const roofShade=roofLightingPass(LOWQ);
+const glassBlocks=LOWQ ? phoneField() : null;
 const facadeUniforms = { uNight: { value: 0 }, uLate: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color(0xbfd9e6) }, uAge: { value: 0 }, uEst: { value: 0 }, uTw: { value: null }, uFront: { value: null },
   uPhMap: { value: null }, uPhRect: { value: new THREE.Vector3(0, 0, 1) }, uPhMix: { value: 0 }, uPhRoofTint: { value: new THREE.Color(1, 1, 1) }, uPhLean: { value: new THREE.Vector2(0, 0) } }; // the aerial photograph on the roofs (photographic view)
 const FACADE_VERT_PARS = `attribute vec3 aWall; attribute vec4 aInfo; attribute vec4 aTint; attribute vec4 aNrm; attribute vec4 aDoor; varying vec4 vNrm; varying vec4 vDoor; varying vec3 vWall; varying vec4 vInfo; varying vec4 vTint; varying vec3 vPosW;`;
 const FACADE_FRAG_PARS = `
+${roofLighting}
 varying vec4 vNrm; varying vec4 vDoor; varying vec3 vWall; varying vec4 vInfo; varying vec4 vTint; varying vec3 vPosW; varying float vYear;
 uniform float uNight, uLate, uTime; uniform vec3 uSky; uniform float uAge; uniform float uEst;
 float h1(float n){ return fract(sin(n) * 43758.5453123); }
@@ -730,7 +910,7 @@ vec3 palette(int s, float k){
   if (s == 9) return vec3(.70,.70,.68);
   if (s == 10) return vec3(.42,.50,.56);
   if (s == 11) return vec3(.72,.72,.70);
-  return mix(vec3(.88,.84,.77), vec3(.79,.75,.68), k);
+  return mix(vec3(.90,.875,.82), vec3(.80,.78,.73), k);
 }
 vec3 ageColor(float year){
   if (year < 1.0) return vec3(.80,.80,.80);
@@ -745,19 +925,25 @@ float glassAmt = 0.0;
 uniform sampler2D uPhMap; uniform vec3 uPhRect; uniform float uPhMix; uniform vec3 uPhRoofTint; uniform vec2 uPhLean;
 vec4 phRoof = vec4(0.0);
 ${SKIN_PARS}
+${CLAD_GLSL}
 ${MAT_GLSL}
+#define SKMIR ${glassStreet.uniforms ? '0.0' : '1.0'}
+${ROOF_GLSL}
 ${FRONT_GLSL}
-vec3 fcN = vec3(0.0); float fcRough = 0.9, fcGlass = 0.0;
+${RELIEF_GLSL}${RELIEF_SHADE}
+${SKIN_LAYOUT}${LOWQ ? 'uniform vec4 uSn; float skW = 0.0;' : SKIN_WIN}
+${!LOWQ && gfxWanted ? 'uniform mat4 gfRe; ' : ''}float skL = 0.0; vec3 fcN = vec3(0.0); float fcRough = 0.9, fcGlass = 0.0, fcMetal = 0.;
+${LOWQ ? '' : limestone}
 `;
 const FACADE_FRAG_MAIN = `
 {
   int st = int(vInfo.x + 0.5); float seed = vInfo.y / 255.0; float floors = max(1.0, vInfo.z); float flags = vInfo.w;
   bool pil = mod(flags, 2.0) > 0.5; bool estH = mod(floor(flags / 16.0), 2.0) > 0.5;
   // tv: facade variant of a 3D part or landmark (0 = the era style); tint: its real colour
-  int tv = int(vTint.a * 255.0 + 0.5); vec3 tint = vTint.rgb; bool hasTint = tint.r + tint.g + tint.b > 0.01; bool lm = tv >= 1 && tv <= 8 || tv == 10 || tv == 11;
+  int tv = int(vTint.a * 255.0 + 0.5); vec3 tint = vTint.rgb; bool hasTint = tint.r + tint.g + tint.b > 0.01; bool lm = tv >= 1 && tv <= 8 || tv >= 10;
   vec3 base = palette(st, seed);
   // plaster is never one colour across a city: warm and cool whites, the odd pale yellow or pink
-  if (st >= 1 && st <= 5 || st == 0) { float hj = h1(seed * 7.3), hk = h1(seed * 13.7); base *= vec3(1.0 + .035 * (hj - .4), 1.0 + .015 * (hk - .5), 1.0 - .07 * hj * hk); if (hk > .8 && st != 2) base = mix(base, hj < .3 ? vec3(.94,.83,.58) : hj < .55 ? vec3(.90,.72,.62) : hj < .75 ? vec3(.83,.64,.42) : hj < .9 ? vec3(.79,.84,.70) : vec3(.74,.82,.86), .6); }
+  if (st >= 1 && st <= 5 || st == 0) { float hj = h1(seed * 7.3), hk = h1(seed * 13.7); base *= vec3(1.0 + .035 * (hj - .4), 1.0 + .015 * (hk - .5), 1.0 - .07 * hj * hk); if (hk > .8 && st != 2) base = mix(base, hj < .3 ? vec3(.94,.83,.58) : hj < .55 ? vec3(.90,.72,.62) : hj < .75 ? vec3(.83,.64,.42) : hj < .9 ? vec3(.79,.84,.70) : vec3(.74,.82,.86), .34); }
   if (tv == 9 && hasTint) base = mix(tint, vec3(.9), .12) * mix(.97, 1.03, seed);
   vec3 col = base; vec3 doorEm = vec3(0.0), shopEm = vec3(0.0); float isDoor = 0.0, isShop = 0.0;
   if (vWall.y < -1.5) { col = base * (.62 + .06 * h2(floor(vPosW.xz * .5))); fcN = vec3(0.0, -1.0, 0.0); facadeEm = vec3(1., .80, .52) * uNight * .035; } // the ceiling over an open ground floor
@@ -771,18 +957,21 @@ const FACADE_FRAG_MAIN = `
     bool tl = hasTint ? mod(floor(flags / 64.0), 2.0) > 0.5 : st == 1 && seed > .55;
     if (tl) roof = vec3(.66,.38,.28);
     if (hasTint) roof = pow(tint, vec3(1.1)); // measured
-    col = roof * (0.94 + 0.06 * n);
-    { vec3 det, nr; mSample(tl ? 10.0 : 3.0, vPosW.xz / (tl ? 3.0 : 2.8), !tl, det, nr); if (tl) det = mix(vec3(dot(det, vec3(.33))), det, .2); col *= det; if (!tl) { float g = mV(vPosW.xz * .5 + seed * 40.0) * .6 + mV(vPosW.xz * 1.9) * .4; col *= mix(1.0, mix(.72, 1.06, smoothstep(.2, .7, g)), .42); } /* ponding stains and patched sheets */ fcN = normalize(vec3(nr.x, 1.0, -nr.y)); fcRough = nr.z; }
+    if (tl) roof = mix(vec3(dot(roof, vec3(.4,.4,.2))), roof, .55); // tiles lie on slopes (roof-pages.mjs); a flat roof of that colour is sealed with red-brown paint
+    else roof = roofTone(roof, seed, dot(roof, vec3(.333)) < .30);
+    col = roof * (0.97 + 0.03 * n) * plantShading(vPosW);
+    { vec3 det, nr; mSample(8.0, vPosW.xz / 2.8, true, det, nr); col *= mix(vec3(1.0), det, .5); float way = (vDoor.x * 256.0 + vDoor.y) / 65535.0 * 3.14159265, px = max(length(dFdx(vPosW.xz)), length(dFdy(vPosW.xz))), age = clamp((1995.0 - vYear) / 60.0, .1, 1.0); if (vYear < 1.0) age = .6;
+      ${LOWQ ? 'col = roofCoat(col,vec2(vPosW.x,-vPosW.z),vec2(cos(way),sin(way)),seed,age,px);' : 'col = roofSkin(col, vec2(vPosW.x, -vPosW.z), vec2(cos(way), sin(way)), seed, age, px);'} fcN = normalize(vec3(nr.x * .6, 1.0, -nr.y * .6)); fcRough = nr.z; }
     if (uPhMix > 0.0 && uAge < 0.5) { // the photograph of this very roof, where the photographic view has it
       vec2 q = (vPosW.xz + uPhLean * vPosW.y - uPhRect.xy) / uPhRect.z; q = vec2(q.x + 0.5, 0.5 - q.y);
       if (q.x > 0.002 && q.x < 0.998 && q.y > 0.002 && q.y < 0.998) { vec4 t = texture2D(uPhMap, q); phRoof = vec4(t.rgb * uPhRoofTint, t.a * uPhMix); }
     }
   } else {
-    float u = vWall.x, len = vWall.y, H = vWall.z, v = vPosW.y;
+    float u = vWall.x, len = vWall.y, H = vWall.z, v0 = vPosW.y, v = max(v0, 0.02); // v0 < 0: the foot of a wall on a slope (hill.js)
     // depth without geometry: how far a sight line slides along the wall (u) and up it (v) for every metre it goes in.
     // Openings are then drawn where that line lands on the plane behind the wall, so reveals, lintels and balcony
     // ceilings appear and move with the viewer.
-    vec3 Nw = normalize(vNrm.xyz), Vw = normalize(vPosW - cameraPosition); float bk = dot(Nw, Vw) > 0.0 ? -1.0 : 1.0; Nw *= bk;
+    vec3 Nw = normalize(vNrm.xyz), Vw = normalize(vPosW - hlEye); float bk = dot(Nw, Vw) > 0.0 ? -1.0 : 1.0; Nw *= bk;
     vec3 Tw = normalize(cross(vec3(0.0, 1.0, 0.0), Nw));
     float su = sign(vNrm.w) * bk; // from the geometry, not from screen derivatives: those are noisy at a glancing angle
     vec2 po = vec2(dot(Vw, Tw) * su, Vw.y) / max(-dot(Vw, Nw), 0.14);
@@ -794,10 +983,20 @@ const FACADE_FRAG_MAIN = `
     float ci = floor(u / cu), fu = fract(u / cu);
     vec4 dD = floor(vDoor + .5); int bay = 0; if (dD.w > 7.5) { int fo = int(dD.x) + 256 * int(dD.y) + 65536 * int(dD.z) + int(ci); bay = int(texelFetch(uFront, ivec2(fo & 255, fo >> 8), 0).r * 255.0 + .5); dD = vec4(bay == 1 ? ci + 1.0 : 0.0, 0.0, 0.0, dD.w - 8.0); } // a shop wall: what each bay is stands in fronts.js's texture
     vec2 fw = vec2(fwidth(u / cu), fwidth(v / fh)) * 0.8 + 1e-4;
-    float lod = smoothstep(0.18, 0.55, max(fw.x, fw.y));
+    // Blend the mean colour and the specular window mask together.
+    // Keep storeys visible when a foreshortened bay falls below a pixel.
+    float afar=distance(vPosW,hlEye), fp=max(fw.x,fw.y);
+    float lod=smoothstep(.18,.55,fp);
+    float across=smoothstep(380.,1250.,afar)*(1.-uNight*.72);
+    float small=smoothstep(.115,.42,fp);
+    if(!lm)lod=max(lod,max(across*(.54+.35*small),
+      mix(.64,.27,uNight)*smoothstep(680.,1790.,afar)));
+    else lod=max(lod,.43*across*small);
+    float covR = -1.0; // how much of this row of the wall is opening: far off the windows of a floor run together, the floors do not yet
     float wh = h2(vec2(ci + seed * 131.0, fi + seed * 17.0));
     vec3 glass = mix(vec3(.16,.21,.25), vec3(.30,.38,.44), h2(vec2(fi, seed * 33.0)));
-    glass = mix(glass, uSky * .62, .34 * (1.0 - uNight));
+    glass = mix(glass, uSky * .62, ${LOWQ ? '.12' : '.34'} * (1.0 - uNight));${LOWQ ? ' glass = mix(glass, vec3(dot(glass, vec3(.33))) * vec3(.80, .82, .82), .7 * (1.0 - uNight));' : ''}
+    ${SCANS ? `if (uPOn > .5 && !lm) glass = mix(glass, mix(vec3(.17,.18,.18), vec3(.23,.23,.215), h2(vec2(fi * 3.0 + ci, seed * 9.0))), .88 * (1.0 - uNight));` : ''} // by day a pane is dark: what is bright in it is the mirrored street
     float win = 0.0; vec3 winCol = glass; float coverage = .3;
     bool shopFloor = fi < 0.5 && tv != 11 && bay > 1; // a shop stands in this bay
     if (lm) {
@@ -815,12 +1014,12 @@ const FACADE_FRAG_MAIN = `
         float line = max(1.0 - smoothstep(.032, .032 + aa, l1), 1.0 - smoothstep(.032, .032 + aa, l2));
         col = mix(col, vec3(.93,.95,.96), line); glassAmt = (1.0 - mull) * (1.0 - line); coverage = .85; base = mix(gl, vec3(.93), .12);
       } else if (tv == 3) { // white grid of square windows
-        float cw3 = 2.3, rows = max(1.0, floor(fh / cw3 + .5));
-        vec2 cc = vec2(u / cw3, v / (fh / rows)); vec2 fq = vec2(fwidth(cc.x), fwidth(cc.y)) * .8 + 1e-4;
-        float w3 = boxAA(fract(cc), vec4(.15, .85, .15, .85), fq);
+        float cw3 = len / max(1.0, floor(len / 3.5 + .5)), rows = 1.0; gl *= .66; // one square pane a floor and bay, set 30 cm into white panels
+        vec2 cc = vec2(u / cw3, v / (fh / rows)); vec2 fq = vec2(fwidth(cc.x), fwidth(cc.y)) * .8 + 1e-4; vec2 cq = fract(cc) + po * .30 / vec2(cw3, fh) * (1.0 - smoothstep(.2, .5, fq.x));
+        float w3 = boxAA(fract(cc), vec4(.15, .85, .15, .85), fq), i3 = boxAA(cq, vec4(.15, .85, .15, .85), fq);
         vec3 fr = vec3(.95,.96,.97);
-        col = mix(fr, gl, w3); glassAmt = w3; coverage = .49; base = fr;
-        wh = h2(floor(cc) + seed * 31.0); col = mix(col, mix(fr, gl, .49), smoothstep(.25, .7, max(fq.x, fq.y)));
+        col = mix(fr, mix(fr * (cq.y > .85 ? .50 : cq.y < .15 ? .96 : .70), gl, i3), w3); w3 *= i3; glassAmt = w3; coverage = .49; covR = .7 * boxAA(vec2(.5, fract(cc.y)), vec4(-1.0, 2.0, .15, .85), fq); base = fr;
+        wh = h2(floor(cc) + seed * 31.0); lod = mix(smoothstep(.42,.95,max(fq.x,fq.y)),lod,smoothstep(.3,.76,uNight));
       } else if (tv == 4) { // long horizontal bands: a solid spandrel and a ribbon window on every floor
         float rib = smoothstep(.36 - fw.y, .36 + fw.y, fv) * (1.0 - smoothstep(.84 - fw.y, .84 + fw.y, fv));
         float post = 1.0 - boxAA(vec2(fract(u / 1.4), .5), vec4(.06, .94, -1.0, 2.0), fm);
@@ -833,8 +1032,8 @@ const FACADE_FRAG_MAIN = `
         float q = clamp(u / len, 0.0, 1.0), on = step(38.0, len); vec3 rb = q < .25 ? mix(vec3(.38,.68,.86), vec3(.55,.80,.80), q * 4.0) : q < .5 ? mix(vec3(.55,.80,.80), vec3(.96,.85,.25), q * 4.0 - 1.0) : q < .75 ? mix(vec3(.96,.85,.25), vec3(.93,.52,.18), q * 4.0 - 2.0) : mix(vec3(.93,.52,.18), vec3(.80,.24,.18), q * 4.0 - 3.0);
         float cell = boxAA(vec2(fract(u / 2.6), fv), vec4(.16, .84, .16, .90), vec2(fwidth(u / 2.6), fw.y) + 1e-4); vec3 wc = mix(tint, rb, on * step(1.0, fi)); gl = vec3(.20,.27,.33);
         col = mix(wc, gl, cell * mix(.0, 1.0, on)); glassAmt = cell * on; coverage = .5 * on; base = wc;
-      } else if (tv == 6) { // plain cast or clad surface
-        col = (hasTint ? tint : vec3(.75)) * (0.96 + .04 * h2(floor(vec2(u, v) * .7))); coverage = 0.0; base = col;
+      } else if (tv == 6 || tv > 11) { // plain cast or clad surface: cladding.js
+        base = hasTint ? tint : vec3(.75); col = cladding(base, tv, u, v, len, H, seed); coverage = 0.0;
       } else if (tv == 8) { // a deep concrete grid: every window set back in its own cell
         vec3 cc8 = hasTint ? tint : vec3(.76,.74,.70);
         float cell = boxAA(vec2(fract(u / 3.2), fv), vec4(.10, .90, .14, .88), vec2(fwidth(u / 3.2), fw.y) + 1e-4);
@@ -877,7 +1076,8 @@ const FACADE_FRAG_MAIN = `
       if (st == 7) r = vec4(.05, .95, .4, .78);
       if (st == 0) r = vec4(.22, .78, .32, .78);
       if (st != 1 && st != 2) { float ka = h1(seed * 41.3) - .5, kb = h1(seed * 67.7) - .5; r += vec4(-.10, .10, 0.0, 0.0) * ka + vec4(0.0, 0.0, .14, .05) * kb; } // no two houses with quite the same window (the same numbers in facades.js)
-      coverage = (r.y - r.x) * (r.w - r.z);
+      ivec2 en = ivec2(floor(abs(vNrm.xz) * 127.0 + .5) * sign(vNrm.xz)); int sb = int(vInfo.y + .5); r = skOpen(st, sb, en, int(ci), cu, fh, r, false, false); if (floors < 1.5 && len < 5.2 && st != 7 && skHash(sb, en, int(ci), 5) > .35) r.y = r.x; skRr = r; /* huts, kiosks and meter houses are mostly blind */ // each bay its own window: skin.js
+      coverage = (r.y - r.x) * (r.w - r.z); covR = (r.y - r.x) * boxAA(vec2(.5, fv), vec4(-1.0, 2.0, r.zw), fw);
       vec2 cellM = vec2(cu, fh); po *= 1.0 - lod;
       vec2 qi = vec2(fu, fv) + po * 0.22 / cellM; // the glass sits 22 cm behind the wall face
       float opening = boxAA(vec2(fu, fv), r, fw); win = opening * boxAA(qi, r, fw); float reveal = opening - win;
@@ -889,21 +1089,25 @@ const FACADE_FRAG_MAIN = `
         vec3 curtain = mix(vec3(.82,.80,.74), vec3(.60,.65,.70), h1(wh * 31.0)) * (0.9 + 0.1 * step(.5, fract(gp.x * 9.0)));
         { float kc = h1(wh * 57.0 + seed), kd = h1(wh * 23.0 + 4.0); if (kc < .28) cur *= step(gp.x, .2 + .6 * kd); else if (kc < .5) cur *= step(.2 + .6 * kd, gp.x); else if (kc < .72) { cur *= step(.15 + .6 * kd, gp.y); curtain = mix(vec3(.86,.85,.80), vec3(.62,.60,.55), kd) * (.92 + .08 * step(.5, fract(gp.y * 14.0))); } else if (kc > .9) curtain *= mix(vec3(1.0,.78,.62), vec3(.72,.86,.96), step(.5, kd)); }
         vec3 pane = mix(glass, curtain * .82, cur * .7 * (1.0 - .45 * uNight)) * mix(1.06, .74, smoothstep(.55, 1.0, gp.y));
-        if (fi < .5 && flags > 127.5 && (st == 5 || st == 7)) pane = mix(hallRoom(vec2(u, v), po, fh, seed, max(fwidth(u), fwidth(v)) * .7 + 1e-4) * .8, uSky * .6, .30 * (1.0 - uNight)); // offices and institutions show their hall, not a black pane
+        ${SCANS ? `if (uPOn > .5 && uNight < .99 && lod < .98 && (uSn.w < .5 || max(fw.x * cu, fw.y * fh) * 1.25 > .045)) { // (nearer than that skin.js draws the whole opening) // by day: the room behind, dim, with whatever stands at its back wall
+          vec2 qr = vec2(fu, fv) + po * 2.4 / cellM; float ka = h1(wh * 41.0 + seed), kb = h1(wh * 83.0 + 2.0); vec3 dayR = mix(vec3(.36,.33,.29), vec3(.30,.32,.33), ka); if (qr.y > .96) dayR *= 1.35; else if (qr.y < .02) dayR = mix(vec3(.30,.22,.16), vec3(.33,.31,.28), kb); else if (qr.x < -.02 || qr.x > 1.02) dayR *= .72; else { float fx = fract(qr.x), n3 = floor(fx * 3.0); dayR *= mix(.95, .62, smoothstep(.2, .9, abs(fx - .5) * 2.0)); dayR *= mix(1.0, .5, step(qr.y, .14 + .32 * h2(vec2(n3 + ci * 7.0, fi + seed * 3.0)))); if (kb > .5) dayR = mix(dayR, vec3(.42,.40,.36) * (.5 + ka), boxAA(vec2(fx, qr.y), vec4(.35, .62, .52, .74), fw * 2.0)); }
+          pane = mix(pane, mix(dayR * .82, curtain * .80, cur * .92), (1.0 - uNight) * (1.0 - lod)); pane *= mix(1.0, .55, smoothstep(.86, 1.0, gp.y)) * mix(1.0, .7, smoothstep(.10, .0, gp.x)); }` : ''}
+        if (fi < .5 && flags > 127.5 && (st == 5 || st == 7)) pane = mix(hallRoom(vec2(u, v), po, fh, seed, max(fwidth(u), fwidth(v)) * .7 + 1e-4) * .8, uSky * .6, .30 * (1.0 - uNight) * SKMIR); // offices and institutions show their hall, not a black pane
         winCol = mix(pane, vec3(.27,.28,.30), max(frameW, sash) * (1.0 - lod));
       }
       // shutters (tris) on residential styles
       if (st == 3 || st == 4 || st == 0 || st == 1) {
-        float closed = wh * (st == 1 ? .9 : .7);
+        ${LOWQ ? 'float closed = wh * (st == 1 ? .9 : .7);' : `vec3 lz3 = vec3(skHash(sb, en, int(ci), int(fi) * 8 + 11), skHash(sb, en, int(ci), int(fi) * 8 + 12), skHash(sb, en, int(ci), int(fi) * 8 + 13)); float tkF = fract(lz3.x * 7.0 + lz3.y), closed = st == 1 || h1(seed * 43.0) > .78 ? 0.0 : tkF < .34 ? .06 + .1 * lz3.z : tkF < .62 ? .2 + .55 * lz3.z : tkF < .84 ? 1.0 : .88;`} // the same lots as in skin.js, so that nothing changes when one comes nearer
         float ty = (r.w - qi.y) / (r.w - r.z);
-        float slat = 0.85 + 0.15 * step(.5, fract(v * 11.0));
-        vec3 shutter = st == 1 ? mix(vec3(.34,.45,.37), vec3(.55,.40,.30), step(.5, seed)) : vec3(.83,.82,.78) * slat;
+        float slat = 0.85 + 0.15 * mix(step(.5, fract(v * 11.0)), .5, smoothstep(.25, .6, fwidth(v * 11.0)));
+        vec3 shutter = (st == 1 ? mix(vec3(.38,.44,.39), vec3(.46,.37,.29), step(.5, seed)) : h1(seed * 31.0) < .5 ? vec3(.86,.85,.80) : h1(seed * 31.0) < .75 ? vec3(.74,.70,.61) : vec3(.58,.56,.52)) * slat;
         winCol = mix(winCol, shutter, step(ty, closed));
       }
       // balconies: Bauhaus ribbons and modern glass rails
+      float rlS = fi > .5 ? rlHas(vPosW.xz) : 0.0; // where the balcony stands out in the round, the painted parapet goes
       bool stairCol = st != 1 && st < 5 && floors >= 3.0 && any(equal(dD.xyz, vec3(ci + 1.0))); float wk = dD.w;
       if (st == 2 && fi > 0.5 && !stairCol && (wk > 1.5 || mod(ci + floor(seed * 9.0), wk > .5 ? 4.0 : 3.0) < (wk > .5 ? 2.5 : 1.0))) { // International Style: a long white balcony with a deep shadow behind it
-        float bay = boxAA(vec2(fu, fv), vec4(-.02, 1.02, .0, .92), fw), para = 1.0 - smoothstep(.34 - fw.y, .34 + fw.y, fv);
+        float bay = boxAA(vec2(fu, fv), vec4(-.02, 1.02, .0, .92), fw), para = (1.0 - smoothstep(.34 - fw.y, .34 + fw.y, fv)) * (1.0 - rlS);
         vec2 qb = vec2(fu, fv) + po * 1.25 / cellM; // the back wall of the balcony, 1.25 m in
         float inb = boxAA(qb, vec4(-.02, 1.02, .0, .92), fw), door = boxAA(qb, vec4(.30, .72, .05, .84), fw), lip = smoothstep(.30, .34, fv) * para;
         vec3 inner = qb.y > .92 ? base * .45 : qb.y < 0.0 ? base * .8 : base * .58; // ceiling, floor slab, side walls
@@ -919,9 +1123,9 @@ const FACADE_FRAG_MAIN = `
       }
       if (st == 4) col *= 0.96 + 0.04 * step(.5, fract(v / 0.6)) ;
       // a paler frame around each window, and on post-war blocks a balcony bay on some columns: solid parapet, deep shadow behind
-      if (st != 2 && st != 5) { float frm = boxAA(vec2(fu, fv), r + vec4(-.05, .05, -.05, .05), fw) - win; col = mix(col, base * 1.07, clamp(frm, 0.0, 1.0) * .8); }
+      if (st != 2 && st != 5) { float frm = boxAA(vec2(fu, fv), r + vec4(-.05, .05, -.05, .05), fw) - win; col = mix(col, base * 1.07, clamp(frm, 0.0, 1.0) * .8 * step(r.x + .01, r.y) * smoothstep(.012, .02, fw.x)); }
       if ((st == 3 || st == 4 || st == 0) && fi > 0.5 && !stairCol && mod(ci + floor(seed * 9.0), 3.0) < 1.0 && floors >= 3.0) {
-        float bay = boxAA(vec2(fu, fv), vec4(.04, .96, .0, .9), fw), para = 1.0 - smoothstep(.36 - fw.y, .36 + fw.y, fv);
+        float bay = boxAA(vec2(fu, fv), vec4(.04, .96, .0, .9), fw), para = (1.0 - smoothstep(.36 - fw.y, .36 + fw.y, fv)) * (1.0 - rlS);
         vec2 qb = vec2(fu, fv) + po * 1.1 / cellM; // the back wall of the balcony, 1.1 m in
         float inb = boxAA(qb, vec4(.04, .96, .0, .9), fw), door = boxAA(qb, vec4(.26, .74, .05, .84), fw);
         vec3 inner = qb.y > .9 ? base * .42 : qb.y < 0.0 ? base * .8 : base * .55; // ceiling, floor slab, side walls
@@ -930,25 +1134,29 @@ const FACADE_FRAG_MAIN = `
         col = mix(col, mix(recess, base * (0.95 + .04 * step(.5, fract(u * 3.0))) * (1.0 + .08 * rail), para), bay);
         win = bay * (1.0 - para) * inb * door; winCol = glass * 1.15; reveal *= 1.0 - bay;
       }
-      if (st == 3 && wh > .72 && fi > 0.5) { float ac = boxAA(vec2(fu, fv), vec4(.66, .86, .06, .22), fw); col = mix(col, vec3(.85,.85,.83), ac); }
+      if (st == 3 && wh > .72 && fi > 0.5) { float ac = boxAA(vec2(fu, fv), vec4(.66, .86, .06, .22), fw); col = mix(col, vec3(.85,.85,.83), ac * smoothstep(.012, .02, fw.x)); }
       col = mix(col, revCol, clamp(reveal, 0.0, 1.0));
       col = mix(col, winCol, win);
       glassAmt = win;
-    }
+${LOWQ ? '' : SKIN_OPEN}    }
     // ground floor: shop fronts or pilotis
     if (fi < 0.5 && st != 6 && st != 8 && st != 10 && st != 11 && !lm) {
       if (pil) {
         // open ground floor on columns: the sight line passes between them to the shaded back wall, the soffit or the paving
         vec2 qp = vec2(fu, fv) + po * 3.4 / vec2(cu, fh);
         float column = 1.0 - boxAA(vec2(fu, fv), vec4(.13, .87, -.1, .9), fw);
+        ${LOWQ ? '' : `float yS = .9 * fh, tF = po.y < -1e-4 ? -v / po.y : 99.0, tS = po.y > 1e-4 ? (yS - v) / po.y : 99.0, tP = min(3.4, min(tF, tS)); vec2 hP = vec2(u, v) + po * tP; float dA = mix(1.0, .55, smoothstep(0.0, 3.4, tP)); vec3 vP; // what the sight line meets behind the pillars: paving, ceiling or the wall of the entrance hall
+        if (tP == tF) vP = vec3(.50,.48,.44) * (1.0 - .14 * (1.0 - smoothstep(.0, .012 + tP * .004, min(abs(fract(hP.x / .4) - .5) * .4, abs(fract(tP / .4) - .5) * .4)) * 1.0) * (1.0 - lod)) * dA; else if (tP == tS) vP = base * .72 * dA; else { float bay3 = floor(hP.x / 6.8), xd = hP.x - (bay3 + .5) * 6.8, e3 = fwidth(hP.x) + .004; vP = base * .80 * dA * mix(.82, 1.0, smoothstep(0.0, .35, min(hP.y, yS - hP.y)));
+          if (h1(bay3 + seed * 7.0) < .62) { if (abs(xd) < 1.05 && hP.y < 2.32) { float fr3 = max(max(smoothstep(.985 - e3, .985, abs(xd)), smoothstep(.055, .055 - e3, min(abs(xd), 9.0))), max(smoothstep(2.25 - e3, 2.25, hP.y), max(smoothstep(.055, .055 - e3, abs(hP.y - 1.02)), smoothstep(.09, .09 - e3, hP.y)))); vP = mix(mix(vec3(.24,.225,.20), vec3(.34,.31,.27), smoothstep(.2, 2.2, hP.y)) * (.7 + .5 * h1(floor(hP.x * 1.7))), vec3(.60,.60,.58) * dA, fr3); } else { vec2 mg = vec2((xd - 1.35) / .23, (hP.y - 1.0) / .18); if (mg.x > 0.0 && mg.x < 4.0 && mg.y > 0.0 && mg.y < 3.0) vP = mix(vec3(.25), vec3(.66,.67,.66) * dA, boxAA(fract(mg), vec4(.04, .96, .05, .95), vec2(e3) / vec2(.23, .18))); } } }
+        vec3 LsP = vec3(dot(uSn.xyz, Tw) * su, uSn.y, dot(uSn.xyz, Nw)); skD = mix(skLit(vec2(0.0, hP.y), tP, LsP, vec4(-999.0, 999.0, 0.0, yS)), 1.0, column); skL = (1.0 - column) * tP;`}
         float lobby = boxAA(qp, vec4(.3, .7, .0, .78), fw) * step(.5, h1(ci + seed * 7.0)) * step(0.0, qp.y) * step(qp.y, .9);
         vec3 voidc = qp.y > .9 ? base * .24 : qp.y < 0.0 ? vec3(.40,.40,.38) : mix(base * .36, base * .46, smoothstep(.0, .9, qp.y));
         voidc = mix(voidc, mix(glass * 1.25, vec3(.2), .25), lobby);
-        col = mix(voidc, base * (0.93 - .05 * smoothstep(.86, .9, fv)), column);
-        glassAmt = 0.0;
+        ${LOWQ ? '' : 'voidc = vP;'} col = mix(voidc, base * (0.93 - .05 * smoothstep(.86, .9, fv)), column);
+        glassAmt = 0.0; ${LOWQ ? '' : 'doorEm = vec3(1.0, .80, .52) * .34 * voidc * (1.0 - column); isDoor = 1.0;'}
       } else if (st < 8 && any(equal(dD.xyz, vec3(ci + 1.0)))) {
         // the way in: a recess with the door at its back, seen by the same sight-line slide as the shop windows (sizes as in entrances.js)
-        isDoor = 1.0; float top = fh - .3, hw = st == 1 ? min(.75, cu * .4) : st == 5 ? min(1.7, cu * .44) : st == 7 ? min(1.5, cu * .4) : min(.95, cu * .4), ht = min(st == 1 ? 2.85 : st == 5 ? 3.0 : st == 7 ? 2.6 : 2.4, top), dp = st == 1 ? .3 : st == 5 ? 1.2 : st == 7 ? .8 : .9;
+        isDoor = 1.0; float top = fh - .3, hw = st == 1 ? min(.75, cu * .4) : st == 5 ? min(1.7, cu * .44) : st == 7 ? min(1.5, cu * .4) : min(.95, cu * .4), ht = min(st == 1 ? 2.85 : st == 5 ? 3.0 : st == 7 ? 2.6 : 2.4, top), dp = st == 1 ? .3 : st == 5 ? 1.2 : st == 7 ? .8 : .9; bool cot = st != 1 && st != 5 && st != 7 && floors < 2.5; if (cot) dp = .24; // a low house has its own front door near the face of the wall, not a lobby
         vec2 dm = vec2((fu - .5) * cu, v), qm = dm + po * dp; float aw = max(fwidth(dm.x), fwidth(dm.y)) * .8 + 1e-4, yA = ht - hw;
         #define DR_IN(q) (st == 1 ? ((q).y < yA ? smoothstep(hw + aw, hw - aw, abs((q).x)) : smoothstep(hw + aw, hw - aw, length(vec2((q).x, (q).y - yA)))) : smoothstep(hw + aw, hw - aw, abs((q).x)) * smoothstep(ht + aw, ht - aw, (q).y))
         float op = DR_IN(dm), bk1 = op * DR_IN(qm) * step(0.0, qm.y); col = base; glassAmt = 0.0; float dk = h1(seed * 77.0 + ci);
@@ -958,21 +1166,25 @@ const FACADE_FRAG_MAIN = `
           back = qm.y > yA ? mix(vec3(.16,.19,.21), lf * .7, step(.72, fract(atan(qm.y - yA, qm.x) * 2.55))) : lf;
         } else if (st == 5 || st == 7) { // glass wall and doors, a lit hall behind
           vec3 hall = hallRoom(vec2(qm.x + 7.0 * seed, max(qm.y, 0.0)), po, fh, seed, aw); float mu = max(smoothstep(.05 + aw, .03, abs(abs(qm.x) - hw * .5)), max(smoothstep(.035 + aw, .02, abs(qm.x)), smoothstep(.05 + aw, .03, abs(qm.y - 2.3))));
-          back = mix(mix(hall, uSky * .6, .25 * (1.0 - uNight)), vec3(.22,.23,.24), mu); glassAmt = bk1 * (1.0 - mu) * .7;
+          back = mix(mix(hall, uSky * .6, .25 * (1.0 - uNight) * SKMIR), vec3(.22,.23,.24), mu); glassAmt = bk1 * (1.0 - mu) * .7;
+        } else if (cot) { // a panelled leaf in its frame, a narrow light beside it and one above
+          vec3 lf = dk < .22 ? vec3(.36,.24,.16) : dk < .42 ? vec3(.88,.87,.83) : dk < .58 ? vec3(.26,.37,.42) : dk < .74 ? vec3(.25,.33,.27) : dk < .88 ? vec3(.30,.30,.31) : vec3(.52,.36,.23), jb = vec3(.86,.85,.81); float sg = fract(dk * 9.0) < .5 ? -1.0 : 1.0, x = qm.x * sg, xa = -hw + .05, xb = min(xa + .96, hw - .05), h2d = min(2.08, ht - .06); glassAmt = 0.0; back = jb;
+          if (x > xa && x < xb && qm.y < h2d) { vec2 q = vec2((x - xa) / (xb - xa), qm.y / h2d); float n = fract(dk * 5.0) < .5 ? 2.0 : 3.0; vec2 pq = vec2(q.x, fract(q.y * n)), m2 = min(pq, 1.0 - pq) * vec2(xb - xa, h2d / n); float e = min(m2.x, m2.y); back = lf * (1.0 - .45 * (1.0 - smoothstep(.0, .012 + aw, abs(e - .13)))) * (e > .13 ? 1.05 : 1.0); back *= mix(.45, 1.0, smoothstep(.0, .012 + aw, min(min(x - xa, xb - x), h2d - qm.y))); back = mix(back, vec3(.80,.78,.72), (1.0 - smoothstep(.018, .024 + aw, abs(qm.y - 1.02))) * step(abs(x - (xb - .12)), .065)); }
+          else { bool lt1 = x > xb + .06 && x < hw - .05 && qm.y > .3 && qm.y < h2d, lt2 = qm.y > h2d + .07 && qm.y < ht - .05 && abs(qm.x) < hw - .05; if (lt1 || lt2) { back = vec3(.13,.13,.125); glassAmt = bk1 * .8; } else back *= mix(.72, 1.0, smoothstep(0.0, .02, min(abs(x - xb - .06), abs(qm.y - h2d - .07)))); }
         } else { // a metal door with glass and bars, the letter boxes on the wall beside it
           float dw = .52, dx = qm.x - (hw - dw) * (dk < .5 ? -1.0 : 1.0) * .8; vec3 fc = dk < .35 ? vec3(.80,.80,.78) : dk < .7 ? vec3(.24,.26,.27) : vec3(.34,.42,.38);
           if (abs(dx) < dw && qm.y < 2.12) { float fr = max(smoothstep(dw - .10, dw - .08, abs(dx)), max(step(2.02, qm.y), step(qm.y, .32))); fr = max(fr, step(.80, fract(qm.y / (st == 2 ? .30 : .55))) * (1.0 - lod)); back = mix(vec3(.17,.20,.22), fc, fr); glassAmt = bk1 * (1.0 - fr) * .7; }
-          else { float mx = qm.x + sign(dx) * -.0; vec2 mq = vec2(fract(mx / .22), fract(qm.y / .19)); if (qm.y > 1.0 && qm.y < 1.72) back = mix(vec3(.3), vec3(.74,.75,.75), boxAA(mq, vec4(.08, .92, .1, .9), vec2(aw) / vec2(.22, .19))); }
+          else { float wc0 = -sign(dx) * dw * .0 + (dk < .5 ? 1.0 : -1.0) * min(hw - .32, .52), mx = qm.x - wc0 + .33; vec2 mg = vec2(mx / .22, (qm.y - 1.05) / .17), mq = fract(mg); if (mg.x > 0.0 && mg.x < 3.0 && mg.y > 0.0 && mg.y < 4.0) { float bx = boxAA(mq, vec4(.03, .97, .04, .96), vec2(aw) / vec2(.22, .17)), sl = boxAA(mq, vec4(.2, .8, .70, .78), vec2(aw) / vec2(.22, .17)); back = mix(vec3(.34), vec3(.72,.73,.72) * (.95 + .08 * h2(floor(mg) + seed)), bx) * (1.0 - .6 * sl); } else back *= .93 + .07 * smoothstep(.0, .10, min(qm.y, ht - qm.y)); back *= mix(1.0, .72, 1.0 - smoothstep(0.0, .5, hw - abs(qm.x))); if (qm.y < .09) back = vec3(.50,.47,.43); }
         }
-        vec3 inC = mix(side, back, bk1); col = mix(base, inC * mix(1.0, .82, step(st == 5 ? 9.0 : 0.0, 1.0)), op);
-        doorEm = (st == 5 ? vec3(1., .86, .66) * .55 : st == 7 ? vec3(.9, .95, 1.) * .3 : vec3(1., .80, .52) * .42) * inC * op * (st == 1 ? .25 : 1.0);
+        ${LOWQ ? '' : 'skD = mix(1.0, skLit(qm, dp * bk1, vec3(dot(uSn.xyz, Tw) * su, uSn.y, dot(uSn.xyz, Nw)), vec4(-hw, hw, -1.0, ht)), op);'} ${LOWQ ? '' : 'skL = op * mix(dp * .5, dp, bk1);'} vec3 inC = mix(side, back, bk1); col = mix(base, inC * mix(1.0, .82, step(st == 5 ? 9.0 : 0.0, 1.0)), op);
+        doorEm = (st == 5 ? vec3(1., .86, .66) * .55 : st == 7 ? vec3(.9, .95, 1.) * .3 : vec3(1., .80, .52) * mix(.12, .44, smoothstep(0.0, ht, qm.y))) * inC * op * (st == 1 ? .25 : 1.0); // lit from the ceiling
       } else if (shopFloor) {
-${FRONT_MAIN}      }
+${FRONT_MAIN}${LOWQ ? '' : '        skL = in1 * (glassAmt > .3 ? rec + 1.5 : rec);\n'}      }
     }
     if (st == 6 && !lm && v < min(6.4, H * .3) && H > 30.0) { // the double-height lobby of a tower: clear glass between slim piers, a stone hall inside
       float lh = min(6.4, H * .3), px = fract(u / 4.8), pier = 1.0 - boxAA(vec2(px, .5), vec4(.05, .95, -1.0, 2.0), vec2(fwidth(u / 4.8), 1.0) + 1e-4), mu = 1.0 - boxAA(vec2(fract(u / 1.6), fract(v / 3.2)), vec4(.02, .98, .012, .988), vec2(fwidth(u / 1.6), fwidth(v / 3.2)) + 1e-4), hd = smoothstep(lh - .55, lh - .5, v);
       vec3 hall = hallRoom(vec2(u, v), po, lh, seed, max(fwidth(u), fwidth(v)) * .7 + 1e-4);
-      vec3 g7 = mix(hall * .85, uSky * .6, .26 * (1.0 - uNight)); col = mix(mix(g7, vec3(.30,.32,.34), mu * .7), vec3(.66,.67,.67), max(pier, hd)); glassAmt = (1.0 - max(pier, hd)) * (1.0 - mu); isDoor = 1.0; doorEm = hall * hall * vec3(1., .88, .70) * .62 * glassAmt; }
+      vec3 g7 = mix(hall * .85, uSky * .6, .26 * (1.0 - uNight) * SKMIR); col = mix(mix(g7, vec3(.30,.32,.34), mu * .7), vec3(.66,.67,.67), max(pier, hd)); glassAmt = (1.0 - max(pier, hd)) * (1.0 - mu); isDoor = 1.0; doorEm = hall * hall * vec3(1., .88, .70) * .62 * glassAmt; }
     if (fi > 0.5 && !lm && st != 1 && st < 5 && floors >= 3.0 && any(equal(dD.xyz, vec3(ci + 1.0)))) { // the stairs above the door
       float du = (fu - .5) * cu, sk = h1(seed * 19.0), lum = 0.0; vec3 w0 = base; glassAmt = 0.0; vec2 a2 = vec2(fwidth(du), fwidth(v)) * .8 + 1e-4;
       if (st == 2) { // the thermometer: one tall strip of glass from the first landing to the roof, cross-barred
@@ -987,22 +1199,67 @@ ${FRONT_MAIN}      }
       col = w0; isDoor = 1.0; doorEm = vec3(.86, .92, .80) * .34 * lum; }
     if (dD.w > 2.5 && !lm && !(fi < 0.5 && (shopFloor && dD.w < 3.5 || any(equal(dD.xyz, vec3(ci + 1.0)))))) { col = base; glassAmt = 0.0; isDoor = 1.0; doorEm = vec3(0.0); } // a listed front whose openings are built in listed.js
     if (v > H - 0.8 && st != 6 && !lm) { col = base * 1.02; glassAmt = 0.0; }
-    if (lm && tv != 6 && tv != 11 && v > H - 1.2) { col = tv == 3 || tv == 5 || tv == 7 || tv == 2 ? vec3(.92,.93,.94) : col * .8; glassAmt = 0.0; }
+    if (lm && tv != 6 && tv < 11 && v > H - 1.2) { col = tv == 3 || tv == 5 || tv == 7 || tv == 2 ? vec3(.92,.93,.94) : col * .8; glassAmt = 0.0; }
     if (st == 1 && v > H - 1.4 && v < H - 0.9) col = base * .78;
+    if (!lm && dD.w < 2.5 && st != 1 && st < 6 && v0 > 0.0 && v < H - .8 && !(fi < .5 && pil)) { // the shade of the balconies above and beside
+      vec2 rs = rlShade(st, seed, floors, dD, vec2(u, fv * fh), cu, fh, fi, H, ncol, vec3(dot(uSn.xyz, Tw) * su, uSn.y, dot(uSn.xyz, Nw)), vec2(fwidth(u), fwidth(v)) * .7); float rk = 1.0 - .55 * smoothstep(.5, 1.6, max(fwidth(u) / cu, fwidth(v) / fh) * 2.0);
+      col *= mix(1.0, rs.y, rk); ${LOWQ ? 'col *= mix(1.0, .62, (1.0 - rs.x) * (1.0 - uNight));' : 'skD *= mix(1.0, rs.x, rk);'} }
     // a building is cast and plastered floor by floor: a fine joint at each slab, and each bay dries a slightly different tone
-    if (!lm && st != 6 && st != 8 && st != 10 && st != 11) { col *= 1.0 - .07 * (1.0 - smoothstep(.0, .035, fv)) * (1.0 - lod) * step(.5, fi); col *= 0.975 + .05 * h2(vec2(ci + seed * 3.0, fi * 5.0 + seed)) * (1.0 - lod); }
+    if (!lm && st != 6 && st != 8 && st != 10 && st != 11) { col *= 1.0 - .07 * (1.0 - smoothstep(.0, .035, fv)) * (1.0 - lod) * step(.5, fi); col *= 0.99 + .02 * h2(vec2(floor(seed * 9.0), fi * 5.0 + seed)) * (1.0 - lod); }
     // weather: rain streaks below the roof line and under sills, dust near the pavement
-    if (!lm && st != 6 && st != 8) { float stz = h2(vec2(floor(u * 2.3), seed * 3.0)), run = smoothstep(.55, 1.0, stz) * (1.0 - lod);
+    if (!lm && st != 6 && st != 8) { float stz = h2(vec2(floor(u * 2.3), seed * 3.0)), run = smoothstep(.55, 1.0, stz) * smoothstep(.5, .1, abs(fract(u * 2.3) - .5)) * (1.0 - lod)${SCANS ? ' * (1.0 - uPOn)' : ''};
       col *= 1.0 - run * .10 * smoothstep(H - 6.0, H - .8, v) - .05 * (1.0 - smoothstep(0.0, 1.1, v)) - run * .05 * (1.0 - smoothstep(.0, .3, fv)) * step(.5, fi); }
     // ambient occlusion at corners and near the ground
     float ao = mix(0.84, 1.0, smoothstep(0.0, 0.9, min(u, len - u))) * mix(0.72, 1.0, smoothstep(0.0, 1.8, v));
-    if (!lm && st != 6) ao *= 0.955 + 0.045 * h2(vec2(floor(u * .45), seed * 5.0)) + 0.02 * smoothstep(0.0, H, v);
-    vec3 avg = mix(base, glass, coverage * .8);
+    if (!lm && st != 6) ao *= 0.965 + 0.035 * mV(vec2(u * .3, seed * 50.0)) + 0.02 * smoothstep(0.0, H, v);
+    float bandBlur=smoothstep(.34,.88,fw.y);
+    float cvF=covR<0. ? coverage : mix(covR,coverage,bandBlur);
+    vec3 glassMean=mix(glass,vec3(.246,.272,.295),across*small*(lm?.08:.64));
+    vec3 avg=mix(base,glassMean,min(1.,cvF*mix(lm?.95:.85,lm?.9:.72,across)));
+    if(cvF>0. || covR>=0.)glassAmt=mix(glassAmt,cvF,across*lod*.89);
     col = mix(col, avg, lod) * ao;
-    { // the wall itself: plaster, fair-faced concrete or weathered render, with its grain, stains and relief
-      float ml = st == 7 || st == 8 || st == 9 ? 8.0 : h1(seed * 61.0) > .82 && st > 2 ? 8.0 : 7.0; vec3 det, nr, d2, n2; mSample(ml, vec2(u, v) / 1.7 + seed * 7.0, true, det, nr); mSample(9.0, vec2(u, v) / 5.5 + seed * 3.0, true, d2, n2);
-      float wl = 1.0 - clamp(glassAmt, 0.0, 1.0), old = clamp((1995.0 - vYear) / 70.0, 0.0, 1.0); if (vYear < 1.0) old = .5; float wear = fract(vYear); if (wear > .7) { old = 1.7; float fl = smoothstep(.60, .66, mV(vec2(u, v) * .42 + seed * 30.0) * .62 + mV(vec2(u, v) * 1.7 + seed * 11.0) * .38); col *= mix(vec3(1.0), vec3(.80, .77, .73), fl * wl * .8); } else if (wear > .4) old = -.25; /* kinds.js: bare patches on peeling houses, hardly a stain on fresh render */ col *= mix(vec3(1.0), mix(vec3(1.0), det, .55) * mix(vec3(1.0), d2, mix(.10, .32, old)), wl); /* painted render: older houses carry more stains */ nr.xy = (nr.xy * .55 + n2.xy * .3) * wl;
-      fcN = normalize(Nw + Tw * su * nr.x + vec3(0.0, nr.y, 0.0)); fcGlass = glassAmt * (1.0 - lod * .5); fcRough = mix(nr.z, .07, glassAmt); }
+    ${LOWQ ? '' : 'if (isDoor + isShop > .5 || v > H - .8 || fi < .5 && pil) skW = 0.0; if (skW > .5) skL = skT; skL *= 1.0 - lod; skL /= max(-dot(Vw, Nw), .14);'}
+    if (v0 < 0.0) { col = base * .84 * mix(1.0, .86, smoothstep(0.0, -1.2, v0)); glassAmt = 0.0; isShop = 0.0; isDoor = 0.0; ${LOWQ ? '' : 'skW = 0.0; skL = 0.0;'} }
+    { // the wall itself: plaster, fair-faced concrete or weathered render, with its grain, stains and relief. Most houses are calm painted plaster; the rough, stained layer is for bare concrete, peeling houses and one old house in seven
+      float wr0 = fract(vYear), rgh = st == 8 || st == 9 || st == 7 && h1(seed * 61.0) > .6 || wr0 > .7 || !(wr0 > .4) && vYear < 1978.0 && h1(seed * 61.0) > .85 ? 1.0 : 0.0, ml = rgh > .5 && (st >= 7 && st <= 9) ? 8.0 : 7.0; vec3 nr=vec3(0.,0.,mix(.81,.90,rgh));
+      // Fade mortar grain out before a 2.3-metre texture covers only
+      // a handful of pixels. Retain floor bands, paint and glazing.
+      if(afar<365.){
+      vec3 unweathered=col, det, d2, n2; mSample(ml, vec2(u, v0) / 1.7 + seed * 7.0, true, det, nr); mSample(9.0, vec2(u, v0) / 5.5 + seed * 3.0, true, d2, n2);
+      float wl = (1.0 - clamp(glassAmt, 0.0, 1.0))${LOWQ ? '' : ' * (1.0 - skW * (1.0 - skP))'}, old = clamp((1995.0 - vYear) / 70.0, 0.0, 1.0); if (vYear < 1.0) old = .5; float wear = fract(vYear); if (wear > .7) { old = 1.7; float fl = smoothstep(.60, .66, mV(vec2(u, v) * .42 + seed * 30.0) * .62 + mV(vec2(u, v) * 1.7 + seed * 11.0) * .38); col *= mix(vec3(1.0), vec3(.80, .77, .73), fl * wl * .8); } else if (wear > .4) old = -.25; /* kinds.js: bare patches on peeling houses, hardly a stain on fresh render */ col *= mix(vec3(1.0), mix(vec3(1.0), det, mix(.20, .34, rgh)) * mix(vec3(1.0), d2, mix(.05, mix(.08, .20, old), rgh)), wl); /* painted render: older houses carry more stains */ nr.xy = (nr.xy * mix(.32, .55, rgh) + n2.xy * mix(.08, .3, rgh)) * wl;
+      ${SCANS ? `if (uPOn > .5 && !lm && st != 6 && st != 8) { // scanned render with its hairline cracks; damp and age lift it in patches; water leaves its trace below sills and roof edge
+        float wl0 = wl; if(dD.w<2.5)wl *= 1.0 - max(isShop, isDoor); vec2 w = vec2(u, v0); float px1 = max(fwidth(u), fwidth(v)), ag = clamp(old, 0.0, 1.2); vec4 ra = pC(4.0, w / 2.3 + seed * 7.0), rb = pC(5.0, w / 2.9 + seed * 5.0); vec3 na = pN(4.0, w / 2.3 + seed * 7.0), nb = pN(5.0, w / 2.9 + seed * 5.0);
+        float peel = smoothstep(.66, .74, pFb(w * .38 + seed * 30.0) + .13 * ag + .20 * exp(-v / .7) + (ra.a - .5) * .06 - .07) * wl * rgh; col *= mix(vec3(1.0), sqrt(ra.rgb), wl * mix(.48, .68, rgh)); col *= mix(vec3(1.0), vec3(.955, .95, .94) + .09 * pFb(w * vec2(.21, .16) + seed * 23.0), wl); col = mix(col, col * mix(vec3(.80,.77,.71), vec3(1.0), .35) * sqrt(rb.rgb), peel);
+        nr.xy = mix(na.xy * mix(.50, .72, rgh), nb.xy * 1.2, peel) * wl + nr.xy * (wl0 - wl); nr.z = mix(nr.z, mix(.82, .92, peel), wl);
+        { vec2 q = floor(w / vec2(2.7, 1.9) + seed * 11.0); float hq = h2(q); vec2 g = abs(fract(w / vec2(2.7, 1.9) + seed * 11.0) - .5) - vec2(.12 + .26 * h1(hq * 31.0), .10 + .28 * h1(hq * 57.0)); float e = max(g.x * 2.7, g.y * 1.9) + (mV(w * 7.0) - .5) * .07; col = mix(col, col * mix(.88, 1.07, h1(hq * 91.0)), step(hq, (.07 + .10 * ag) * mix(.25, 1.0, rgh)) * (1.0 - smoothstep(-.01, .02 + px1, e)) * wl); } // filled and painted over
+        float thin = mV(vec2(u * 7.0, v * .35 + seed * 9.0)) * .6 + mV(vec2(u * 19.0, v * .8)) * .4, sideW = abs(abs(fu - (skRr.x + skRr.y) * .5) - (skRr.y - skRr.x) * .5) * cu, sill = exp(-sideW * sideW / .010) * smoothstep(.02, skRr.z, fv) * step(fv, skRr.z) * step(.02, skRr.y - skRr.x) * step(st == 11 || st == 9 ? 1.0 : 0.0, .5); float roofS = smoothstep(.42, .72, thin) * exp(-(H - v) / min(1.2 + 2.4 * ag, H * .16)), run2 = max(sill * (.35 + .9 * thin) * .55, roofS * .62) * wl * (.22 + .55 * ag) * (.35 + 1.1 * h1(seed * 83.0));
+        col = mix(col, col * vec3(.56,.53,.48), clamp(run2, 0.0, .75)); float foot = exp(-v / (.22 + .5 * mV(vec2(u * 1.7, seed * 5.0)))) * wl; col = mix(col, col * vec3(.50,.46,.40), foot * (.38 + .30 * mV(w * 5.0)) * mix(.62, 1.0, rgh)); col *= 1.0 - .12 * ag * mix(.4, 1.0, rgh) * smoothstep(.45, .75, pFb(w * vec2(.5, .22) + seed * 13.0)) * wl; }` : ''}
+      ${LOWQ ? '' : `if (abs(fract(vYear)-.25)<.02 && wl>.45 && !lm && isShop+isDoor<.5) {
+        ashlar(vec2(u,v0),1.,col,nr);
+      }
+      `}
+      float omit=smoothstep(214.,365.,afar);
+      nr=mix(nr,vec3(0.,0.,mix(.81,.90,rgh)),omit);
+      col=mix(col,unweathered,omit);
+      }
+      ${LOWQ ? '' : `// Narrow exposed mullions on glass curtain walls. Painted frame
+      // variants and plaster retain their dielectric response.
+      if ((tv==1 || tv==3 || tv==5) && lm && glassAmt<.96) {
+        fcMetal=.73*(1.-smoothstep(.02,.82,glassAmt));
+        nr.z=mix(nr.z,.37,fcMetal);
+      }`}
+      fcN = normalize(Nw + Tw * su * nr.x + vec3(0.0, nr.y, 0.0)); fcGlass = glassAmt * (1.0 - lod * .5); fcRough = mix(nr.z, .07, glassAmt);
+      ${LOWQ ? '' : SKIN_NORMAL} }
+    if (SKMIR < .5 && (st == 6 || lm)) col *= mix(1.0, .68, fcGlass * (1.0 - uNight)); // tinted glass is dark in itself: what is bright on it is mirrored
+    // At the scale where the coping is under a pixel, retain the contact shade
+    // on the wall. Larger windows keep their own room and reveal shading.
+    if (!lm && dD.w<2.5 && st<=5 && fi>.5 && afar>60. && v<H-.8) {
+      float gain=smoothstep(60.,165.,afar)*(1.-smoothstep(690.,1310.,afar))*(1.-.74*small);
+      float bayShade=st==5?1.-step(1.,mod(ci,2.)):st==2?1.-step(2.,mod(ci+floor(seed*9.),3.)):1.-step(1.,mod(ci+floor(seed*9.),3.));
+      float lintel=1.-smoothstep(.08,.55,1.-fv);
+      float overhang=bayShade*lintel*step(v+fh*(1.-fv),H-.2);
+      col*=1.-gain*(.35*overhang+.12*glassAmt+.047*lintel)*(1.-uNight*.7);
+    }
     // night windows
     // Each lit window is a room seen through the glass: a back wall 2.6 m in, ceiling, floor and side walls found by the
     // same sight-line slide as the reveals, a lamp, dark furniture low down, and a drawn curtain that glows evenly on some.
@@ -1041,6 +1298,7 @@ ${FRONT_MAIN}      }
       if (tv == 11 && office) farEm *= mix(step(h1(fi * 7.3 + seed * 5.0), litP) * .8 / max(litP, .1) + .1, .7, smoothstep(0.22, 0.6, fw.y)); // seen along the wall a tower still shows which floors are lit
       facadeEm = mix(on * lit * glassAmt, farEm, lod) * uNight * (office ? uNight : 1.0);
       if (!lm) facadeEm += col * vec3(1.0, .72, .42) * .16 * uNight * uNight * exp(-v / 4.5) * (1.0 - glassAmt); // the street lamps on the lower walls
+      ${LOWQ ? '' : 'if (skW > .01 && isDoor + isShop < .5) facadeEm = mix(facadeEm, skE * uNight + skC * vec3(1.0, .72, .42) * .16 * uNight * uNight * exp(-v / 4.5) * (1.0 - skG), skW);'}
     }
   }
   if (uAge > 0.5) col = ageColor(vYear) * (vWall.y < 0.0 ? 0.9 : 1.0);
@@ -1052,24 +1310,46 @@ ${FRONT_MAIN}      }
 }
 `;
 const facadeMat = new Lit({ flatShading: true, side: THREE.DoubleSide }); facadeMat.lampOff = true; // walls: see the shader below
+if(wallsFirst)earlyShells(facadeMat);
 facadeMat.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, facadeUniforms, matU);
+  Object.assign(sh.uniforms, facadeUniforms, matU, skinU, reliefU, roofLightU);
+  glassBlocks?.attach(sh,true);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${FACADE_VERT_PARS}\nattribute float aYear; varying float vYear;`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWall = aWall; vNrm = aNrm; vDoor = aDoor; vInfo = aInfo; vTint = aTint; vYear = aYear; vPosW = (modelMatrix * vec4(position, 1.0)).xyz;`);
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWall = aWall; vNrm = aNrm; vDoor = aDoor; vInfo = aInfo; vTint = aTint; vYear = aYear; vPosW = (modelMatrix * vec4(position, 1.0)).xyz;`)
+    // two houses can share one wall: the same one of them is always in front, by less than a millimetre in ten metres
+    .replace('#include <project_vertex>', `#include <project_vertex>${LOWQ ? '' : `\n gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - aInfo.y * 4e-7), 1.0);`}`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${FACADE_FRAG_PARS}`)
     .replace('#include <color_fragment>', `#include <color_fragment>\n${FACADE_FRAG_MAIN}`)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (dot(fcN, fcN) > 0.5) normal = normalize((viewMatrix * vec4(fcN, 0.0)).xyz);')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(fcRough, 0.06, 1.0);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = fcMetal;')
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       if (fcGlass > 0.0) { // glass mirrors the sky above the houses across the street, and their dark fronts below it
-        vec3 Rw = reflect(normalize(vPosW - cameraPosition), fcN); float az = atan(Rw.z, Rw.x) * 9.0, line = 0.10 + 0.26 * mH(vec2(floor(az), floor(vPosW.x / 40.0) + floor(vPosW.z / 40.0))) - vPosW.y * 0.006;
-        material.specularColor = mix(material.specularColor, vec3(0.17) * mix(0.22, 1.0, smoothstep(line - 0.02, line + 0.02, Rw.y)), fcGlass); }`)
+        vec3 Rw = reflect(normalize(vPosW - hlEye), fcN); float az = atan(Rw.z, Rw.x) * 9.0, line = 0.10 + 0.26 * mH(vec2(floor(az), floor(vPosW.x / 40.0) + floor(vPosW.z / 40.0))) - vPosW.y * 0.006;
+        material.specularColor = mix(material.specularColor, vec3(0.17) * mix(0.22, 1.0, smoothstep(line - 0.02, line + 0.02, Rw.y)), fcGlass);${SCANS ? ` if (uPOn > .5) material.specularColor = mix(material.specularColor, vInfo.x > 5.5 && vInfo.x < 6.5 || vTint.a * 255.0 > .5 && vTint.a * 255.0 < 8.5 ? mix(vec3(.27), clamp(diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .02), 0.0, 1.0) * .34, .5) : vec3(0.075), fcGlass);` : ''} }`)
+    .replace('#include <lights_fragment_end>', `${LOWQ ? '' : 'reflectedLight.directDiffuse *= skD; if (skW > .01) { reflectedLight.directDiffuse *= mix(1.0, skS, skW); reflectedLight.directSpecular *= mix(1.0, skP > .5 ? skS : min(skS + skG, 1.0), skW); }'}
+#include <lights_fragment_end>${SCANS ? `
+      #if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
+      #ifdef GF_MIRROR
+      if (mrS.w < 0.5)
+      #endif
+      if (uPOn > .5 && fcGlass > 0.02) { // the houses and trees over the way, mirrored in the pane: a wall of windows some 20 m off
+        vec3 Vi = normalize(vPosW - hlEye), wob = vec3(mV(vPosW.xy * 1.3 + vPosW.z) - .5, mV(vPosW.zy * 1.1 + 5.0) - .5, mV(vPosW.xz * 1.2 + vPosW.y) - .5) * .004, Rg = normalize(reflect(Vi, normalize(fcN + wob))); vec3 Nh = normalize(vec3(fcN.x, 0.0, fcN.z) + 1e-5); float out1 = max(dot(Rg, Nh), .06), tt = 19.0 / out1; vec3 Ph = vPosW + Rg * tt; vec2 Th = vec2(-Nh.z, Nh.x); float al = dot(Ph.xz, Th), id = floor(al / 17.0), hh = 9.0 + 8.0 * mH(vec2(id, 3.0)); float lit1 = max(0.0, dot(-Nh, inverseTransformDirection(directionalLights[0].direction, viewMatrix))); vec3 sunc = directionalLights[0].color;
+        float F = .055 + .945 * pow(1.0 - clamp(dot(-Vi, fcN), 0.0, 1.0), 5.0); float edge = clamp(fwidth(Ph.y) * .7, .05, 2.0), wallM = 1.0 - smoothstep(hh - edge, hh + edge, Ph.y); vec3 tone = mix(vec3(.55,.49,.40), vec3(.66,.64,.59), mH(vec2(id, 9.0))) * (.85 + .3 * mH(vec2(id, 17.0)));
+        vec2 g = vec2(fract(al / 3.3), fract(Ph.y / 3.1)), ga = clamp(vec2(fwidth(al / 3.3), fwidth(Ph.y / 3.1)), .01, .5); float wn = smoothstep(.22 - ga.x, .22 + ga.x, g.x) * (1.0 - smoothstep(.78 - ga.x, .78 + ga.x, g.x)) * smoothstep(.30 - ga.y, .30 + ga.y, g.y) * (1.0 - smoothstep(.80 - ga.y, .80 + ga.y, g.y)); tone = mix(tone, vec3(.16,.17,.17), wn * (.35 + .4 * mH(vec2(floor(al / 3.3), floor(Ph.y / 3.1))))); if (Ph.y < .4) tone = vec3(.16);
+        vec2 tq = vec2((fract(al / 7.5) - .5) * 7.5, Ph.y - 5.2); float tr = step(.35, mH(vec2(floor(al / 7.5), 5.0))) * (1.0 - smoothstep(.75, 1.05, length(tq / vec2(3.1, 2.5)) + (pFb(vec2(al, Ph.y) * 2.6) - .5) * .7)); tone = mix(tone, vec3(.075,.11,.045) * (.6 + .8 * mV(vec2(al, Ph.y) * 2.3)), tr); wallM = max(wallM, tr);
+        vec3 env1 = tone * (sunc * (.05 + .30 * lit1) + hemisphereLights[0].skyColor * .5) * wallM * .62; reflectedLight.directSpecular += env1 * F * fcGlass; reflectedLight.indirectSpecular *= 1.0 - wallM * fcGlass; }
+      #endif` : ''}`)
+    .replace('#include <fog_fragment>', `#include <fog_fragment>${!LOWQ && gfxWanted ? `
+#ifdef OPAQUE
+      if (skL > .01) { vec4 q = gfRe * vec4(-vViewPosition - normalize(vViewPosition) * skL, 1.0); gfOut.xy = (gfA.xy / gfA.z - q.xy / q.w) * 0.5; } // rooms, doors and recesses slide with their own depth, not with the wall: no trails behind them
+#endif` : ''}`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += facadeEm;
       #ifndef STANDARD
       { float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += uSky * fr * glassAmt * 0.35 * (1.0 - uNight * .7); }
       #endif`)
-    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, phRoof.rgb, phRoof.a);');
+    .replace('#include <opaque_fragment>', (LOWQ ? WINDOW_FIELD : '') + '#include <opaque_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, phRoof.rgb, phRoof.a);');
 };
 const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
 
@@ -1103,11 +1383,12 @@ const fgrid = new Map(); // every drawn footprint, low ones included: nothing on
 const BCELL = 50, bgrid = new Map();
 for (const b of B.list) {
   if (b.i % 650 === 0) await tick();
-  const p = KD.ring(b, ptsOf(b, B.coords)); b.pts = p;
+  const p = streetPlan(b,housePlan(b,KD.ring(b, ptsOf(b, B.coords)))); b.pts = p;
   let cx = 0, cy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const q of p) { cx += q[0]; cy += q[1]; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
   b.cx = cx / p.length; b.cy = cy / p.length; b.bb = [x0, y0, x1, y1];
-  b.hidden = D.furnInfo.hide.some(([hx, hy]) => Math.abs(hx - b.cx) < 2.5 && Math.abs(hy - b.cy) < 2.5); // the survey's solid block for a sculpture that furniture.js builds in its own form: not drawn, its ground stays taken
+  b.hidden = lunaOutline(b) || D.furnInfo.hide.some(([hx, hy]) => Math.abs(hx - b.cx) < 2.5 && Math.abs(hy - b.cy) < 2.5); // the survey's solid block for a sculpture that furniture.js builds in its own form: not drawn, its ground stays taken
+  if (shelterInLane(b,ST.onRide)) { b.onRoad=true; shelterFootprints++; continue; }
   if (COAST.building(b) || FIX.building(b)) { b.onRoad = true; continue; } // a parasol, a rock, a pier: not a building
   if (b.dup) { b.onRoad = true; continue; } // drawn twice: the municipal outline stays
   if (BLOOM && (ringHas(BLOOM.r, b.cx, b.cy) || ringHas(bloomOutline, b.cx, b.cy))) { // Bloomfield Stadium is surveyed as one solid block: the block is not drawn, a stadium is built in its place below
@@ -1127,7 +1408,8 @@ for (const b of B.list) {
 }
 function inFootprint(x, y) { // inside any drawn building, whatever its height
   for (const b of fgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)) || []) {
-    if (x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue; const p = b.pts; let c = false;
+    if (x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue;
+    if(b.habima){if(HABIMA.occupied(x,y))return true;continue;} const p = b.pts; let c = false;
     for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; }
     if (c) return true; }
   return false;
@@ -1144,6 +1426,7 @@ function underBuilding(x, y) { // a bus inside a terminal or a passage under a b
   const a = bgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)); if (!a) return false;
   for (const b of a) {
     if (x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue;
+    if(b.habima){if(HABIMA.occupied(x,y))return true;continue;}
     const p = b.pts; let c = false;
     for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; }
     if (c) return true;
@@ -1158,6 +1441,7 @@ const VAR = { GLASS: 1, DIAGRID: 2, WHITEGRID: 3, BANDS: 4, FRAME: 5, SOLID: 6, 
 const inPolyPt = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 const insetRing = (p, k) => { let cx = 0, cy = 0; for (const q of p) { cx += q[0]; cy += q[1]; } cx /= p.length; cy /= p.length; return p.map((q) => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); };
 const lmExtras = [], lmLog = [];
+raiseHouses(B.list); // measured halls, storeys from permits: houses.js
 {
   // 1. OSM building parts replace the single extrusion where they cover most of the footprint
   const byB = new Map();
@@ -1181,7 +1465,7 @@ const lmExtras = [], lmLog = [];
     const top = Math.max(...parts.map((q) => q.y1)), est = b.flags & 16, k = !est && b.h > 12 && top > 6 && b.h / top > 0.75 && b.h / top < 1.35 ? b.h / top : 1; // heights follow the municipal survey where it measured
     if (est) b.h = top;
     for (const q of parts) if (q.rgb && Math.max(...q.rgb) < 70) q.rgb = q.rgb.map((v) => 62 + v * 0.5); // glass mapped as plain black still reflects the sky
-    b.vols = parts.map((q) => { const bluish = q.rgb && q.rgb[2] > q.rgb[0] + 18; return { pts: q.pts, y0: q.y0 * k, y1: q.y1 * k, tint: q.rgb || [0, 0, 0], variant: q.glass || (b.style === 6 && (bluish || !q.rgb)) ? VAR.GLASS : q.rgb ? VAR.PLASTER : 0, wrap: true }; });
+    b.vols = parts.map((q) => { const bluish = q.rgb && q.rgb[2] > q.rgb[0] + 18; return { pts: q.pts, y0: q.y0 * k, y1: q.y1 * k, partColour: !!q.rgb, tint: q.rgb || [0, 0, 0], variant: q.glass || (b.style === 6 && (bluish || !q.rgb)) ? VAR.GLASS : q.rgb ? VAR.PLASTER : 0, wrap: true }; });
     nb++; np += parts.length;
   }
   M.counts.partBuildings = nb; M.counts.parts = np;
@@ -1197,7 +1481,7 @@ const lmExtras = [], lmLog = [];
   };
   for (const [i, [low, top, k]] of Object.entries(D.towers)) { const b = B.list[i]; if (!b || b.vols || !b.pts || b.listed) continue; b.h = top; b.vols = [{ pts: b.pts, y0: 0, y1: low, variant: 0, tint: [0, 0, 0], wrap: false }, { pts: insetRing(b.pts, k), y0: low, y1: top, variant: 0, tint: [0, 0, 0], wrap: false }]; } // a tower standing on a wider low base
   const byId = (i, variant, tint, name, opt) => { const b = B.list[i]; if (b && b.pts && !b.lm) dress(b, variant, tint, name, opt); };
-  byId(41307, VAR.CONCRETE, [204, 194, 172], 'Hilton Tel Aviv', { wrap: false });
+  // Room slab and the two low wings are composed in spiegel-hotel.mjs.
   byId(42727, VAR.BANDS, [222, 214, 200], 'David InterContinental');
   byId(41227, VAR.CONCRETE, [214, 204, 184], 'Dan Panorama', { wrap: false });
   byId(41151, VAR.BANDS, [232, 228, 216], 'Sheraton Tel Aviv');
@@ -1215,7 +1499,7 @@ const lmExtras = [], lmLog = [];
   for (const b of near(32.0727, 34.7959, 50, 60).slice(0, 1)) dress(b, VAR.BANDS, [236, 237, 238], 'ToHa');
   for (const b of near(32.0632, 34.7734, 45, 100).slice(0, 1)) dress(b, VAR.FRAME, [132, 148, 146], 'Meier on Rothschild', { wrap: false });
   for (const b of near(32.0835, 34.8037, 60, 60).slice(0, 2)) dress(b, VAR.PIERS, [56, 100, 162], 'Moshe Aviv Tower');
-  for (const b of near(32.0700, 34.7942, 40, 120).slice(0, 1)) dress(b, VAR.GLASS, [48, 84, 124], 'Electra Tower');
+  for (const b of near(32.0700, 34.7942, 40, 120).slice(0, 1)) dress(b, VAR.GLASS, [88, 112, 128], 'Electra Tower');
   for (const [la, lo] of [[32.0689, 34.7939], [32.0684, 34.7938]]) for (const b of near(la, lo, 30, 120).slice(0, 1)) if (!b.lm) dress(b, VAR.BANDS, [176, 184, 190], 'Alon Towers');
   // more of the skyline and the civic buildings (positions: named buildings in OpenStreetMap)
   const one = (la, lo, R, minH, variant, tint, name, opt) => { for (const b of near(la, lo, R, minH).slice(0, 1)) if (!b.lm) dress(b, variant, tint, name, opt); };
@@ -1270,27 +1554,29 @@ const lmExtras = [], lmLog = [];
   for (const b of near(32.0663, 34.7633, 30, 3).slice(0, 1)) { b.lm = 'Hassan Bek Mosque'; b.vols = [{ pts: b.pts, y0: 0, y1: 8, variant: VAR.SOLID, tint: [203, 180, 140], wrap: true }]; const [x, y] = edgePt(b, -0.7, 0.7, 0.85); lmExtras.push({ kind: 'minaret', x, y, h: 37, color: 0xc9b083 }, { kind: 'dome', x: b.cx, y: b.cy, h: 8, r: 4.4, color: 0xf0eee8 }); lmLog.push({ name: b.lm, h: 37, x: Math.round(b.cx), y: Math.round(b.cy), vols: 1 }); }
   lmExtras.push({ kind: 'fountain', x: -1819.2, y: -1056.2 }); // Dizengoff Square
   { const [x, y] = at(32.1035, 34.7771); lmExtras.push({ kind: 'lighthouse', x, y, h: 17 }); } // Reading lighthouse
-  // Tel Aviv Port: the big sheds become hangars with pitched roofs; the carousel gets its tent
-  const PORT = [-2175, -1742, 775, 1580];
-  for (const b of B.list) {
-    if (!b.pts || b.lm || b.cx < PORT[0] || b.cx > PORT[1] || b.cy < PORT[2] || b.cy > PORT[3]) continue;
-    const A = Math.abs(signedArea(b.pts)); if (A < 220 || b.h > 18 || b.h < 3) continue;
-    const hw = Math.min(b.h, 9); b.lm = 'Port hangar'; b.vols = [{ pts: b.pts, y0: 0, y1: hw, variant: VAR.SOLID, tint: [233, 231, 225], wrap: true }];
-    lmExtras.push({ kind: 'gable', i: b.i, pts: b.pts, h: hw, seed: (b.i * 0.6180339) % 1 });
-  }
-  { const [x, y] = at(32.0991, 34.7733); for (const b of near(32.0991, 34.7733, 18, 0).slice(0, 1)) { b.lm = 'Carousel'; b.vols = []; } lmExtras.push({ kind: 'carousel', x, y }); }
+  clubBuilding(B.list);
+  portBlocks(B.list,VAR.SOLID);
+  controlBlocks(B.list,VAR.SOLID);
+
 }
 // 3. towers and civic buildings described in tw.json and civic.js
 await tick();
-const twTab = skinTable(D.tw), twList = applyTowers(D.tw, B.list, lmLog, twTab, { skip: (b) => b.cx > -1050 && b.cx < 150 && b.cy > -2350 && b.cy < -1250 }); facadeUniforms.uTw.value = twTab.texture();
-applyCivic(B.list, lmLog, lmExtras, VAR);
+applyPlaces(D.tw); coastalBlocks(D.tw); ramatBlocks(D.tw); kaufmannBlocks(D.tw); spiegelBlocks(D.tw); const twTab = skinTable(D.tw), twList = applyTowers(D.tw, B.list, lmLog, twTab, { skip: (b) => b.cx > -1050 && b.cx < 150 && b.cy > -2350 && b.cy < -1250 }); facadeUniforms.uTw.value = twTab.texture();
+applyCivic(B.list, lmLog, lmExtras, VAR); HABIMA.shape({ list: B.list, towers: twList, pools: D.pools, info: D.furnInfo, plazas: { pool: 1894 } });
 for (const i of [35212, 40624]) B.list[i].vols = []; // Holon Junction's canopies and an antenna mast: drawn by bridges.js, not as solid blocks
 const roofC = new Uint8Array(D.roofc), shopHosts = new Set([...D.shops.map((s) => s[4]), ...D.fronts.b.map((s) => s[0]), ...D.fronts.n.map((s) => s[4])]); for (const b of B.list) if (/^(super|retail|mall)$/.test(b.kind) && !shopHosts.has(b.i)) { shopHosts.add(b.i); D.fronts.b.push([b.i, b.kind === 'super' ? 'GGGGGG' : b.kind === 'mall' ? 'WWPCJWLW' : 'KWLG']); }
 shapeKirya({ B, VAR, log: lmLog, roofC }); // Landmark, Sarona, Azrieli
+dressKnown(B.list, twTab, CLAD);
 await tick();
-const HUTS = prepareHuts(D.furnInfo.huts, B.list, roadGap); // kiosks, transformer rooms, guard huts: huts.js builds them
+const HUTS = prepareHuts(D.furnInfo.huts, B.list, roadGap, onGreen, new Set([...D.shops.map((s) => s[4]), ...D.fronts.b.map((s) => s[0]), ...D.fronts.n.map((s) => s[4])])); // kiosks, transformer rooms, guard huts: huts.js builds them
 await tick();
-await dressKinds(KD, { yieldBatch: tick, list: B.list, tab: twTab, roofC, shops: shopHosts, roadDepth }); facadeUniforms.uTw.value = twTab.texture();
+prepareHouses(B.list, quarterOf); dressHangars(B.list, twTab, CLAD);
+await dressKinds(KD, { yieldBatch: tick, list: B.list, tab: twTab, roofC, shops: shopHosts, roadDepth });
+streetLevels(B.list);
+const roofReadings=readCollectors(D.collectors,B.list);
+surveyFields.context=ordinaryRoofs(B.list,roofC,roofReadings);
+surveyFields.finish=finishSurvey(B.list,twTab);
+facadeUniforms.uTw.value = twTab.texture();
 await tick();
 const IBN = [], WALKS = [], SERVED = [], MKT = new Set([6739, 6740, 831, 2987, 2988, 2989, 2990, 2991, 4301, 4302, 6134, 17641, 21952]); for (const [ri, r] of R.list.entries()) { const nm = r.name && M.streets[r.name - 1], w = rcls(r) === 'pedestrian'; const sv = MKT.has(ri) || nm === 'הכרמל' && w || nm === 'לוינסקי' && r.pts && r.pts[0][0] > -2400 && r.pts[0][0] < -1840; if (!r.pts || !w && !sv && nm !== 'אבן גבירול') continue; for (let i = 0; i + 1 < r.pts.length; i++) { const [ax, ay] = r.pts[i], [bx, by] = r.pts[i + 1], m = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4)); for (let k = 0; k <= m; k++) { const q = [ax + (bx - ax) * k / m, ay + (by - ay) * k / m]; if (sv) SERVED.push(q); if (w) WALKS.push(q); else if (!sv) IBN.push(q); } } }
 for (const b of B.list) if (b.pts && b.pts.length > 2 && signedArea(b.pts) < 0) b.pts.reverse();
@@ -1300,18 +1586,22 @@ for (let i = 0; i < B.list.length; i += 1000) {
   arcades += planArcades(B.list.slice(i, i + 1000), b => ST.arcade(b), IBN, inFootprint);
   await tick();
 }
+marmorekFronts(B.list);
 const FRONTS = await planFronts({ yieldBatch: tick, list: B.list, shops: D.shops, fronts: D.fronts, walks: WALKS, served: SERVED, inside: inFootprint, gap: roadGap });
 const GATES = await planGates(B.list, inFootprint, (x, y) => (ST.clear(x, y, .5) ? roadGap(x, y) : -1), onGreen, tick); facadeUniforms.uFront.value = FRONTS.tex; D.fronts = D.shops = null; // shops bay by bay, covered walks, main entrances: fronts.js
 // offices, schools, workshops, halls: kinds.js
-setBack(D.kinds.flush, D.kinds.lower, tiles); // walls of two houses in one plane
+setBack(D.kinds.flush, D.kinds.lower, tiles); HILL.setHouses(B.list, nCells); hotelLevels(B.list); spiegelSeat(B.list,HILL.hillAt); // walls of two houses in one plane
 // Resolve scene-dependent rules here. Only pass the fields used by the kernel.
 // Structured cloning retains shared rings, needed to distinguish the arcade walls.
 
 const roadPages = layout && registerRoads(layout.cells, {
-  stream, world, roadMeshes, materials: roadMaterials, styles: STRIP_MAT,
+  camera, stream, world, roadMeshes, materials: roadMaterials, styles: STRIP_MAT,
   kerbMaterial: ST.kerbMaterial, flatLayer, levels: LEVELS, drop: DROP,
   ...roadRecipe,
 });
+const horizon = horizonFacades(world, Lit, facadeUniforms, wallsFirst);
+const skylinePalette=horizonPalette(twTab.rows);
+const districtDepth = !LOWQ && gfxWanted ? districtShadows() : null;
 function buildingInputs(t, rebuild = false) {
   const rows = [];
   for (const b of t.buildings) {
@@ -1326,34 +1616,39 @@ function buildingInputs(t, rebuild = false) {
       // towers end in a set-back plant floor, not a flat lid
       if (b.style === 6 && h > 55 && b.pts.length < 40 && Math.abs(signedArea(b.pts)) > 250) { const sd = ((b.cx * 7.13 + b.cy * 3.71) % 1 + 1) % 1; vols.push({ pts: insetRing(b.pts, 0.55 + sd * 0.2), y0: h, y1: h + 3.5 + sd * 4, crown: true }); }
     }
-    { const lv = level(b.cx, b.cy); if (lv) vols = vols.map((q) => ({ ...q, y0: q.y0 + lv, y1: q.y1 + lv })); } // a house on the beach
+    { const lv = level(b.cx, b.cy); if (!rebuild && lv) b.shoreLevel=lv; if (lv) vols = vols.map((q) => ({ ...q, y0: q.y0 + lv, y1: q.y1 + lv })); } // a house on the beach
     const { pts, style, floors, flags, nohome, year, wear, fr, br, hidden } = b;
     if (!rebuild) {
       // The city pass needs extents, roof heights and fixture locations.
       // Preserve the random stream, but leave facade/door attributes and
       // render-only volume descriptors until this building becomes visible.
-      b.seed = Math.floor(rand() * 255);
+      rand(); b.seed = siteSeed(b.cx, b.cy);
       const area = Math.abs(signedArea(pts));
       const residential = (!b.vols || b.split) && !nohome && !b.listed?.make && rkTile(b) &&
-        style >= 1 && style <= 5 && area > 70 && h < 45;
-      rows.push({ residential, area, i:b.i, h, box:b.box, top:!!b.top,
-        split:b.split && { ring:b.split.ring }, pts, style, floors, nohome, hidden,
+        (b.contextHome || style >= 1 && style <= 5) && area > 70 && h < 45;
+      rows.push({ residential, area, collectors:residential?roofReadings.get(b.i):undefined, lift:b.hl, i:b.i, h, box:b.box, top:!!b.top,
+        split:b.split && { ring:b.split.ring }, pts, style, floors, nohome, hidden, seed:b.seed,
         arc:b.arc && { ring:b.arc.ring }, multi:!!b.vols,
-        volumes:vols.map(({ pts, p1, wrap, crown, y0, y1, ry }) => ({ pts, p1, wrap, crown, y0, y1, ry })) });
+        volumes:vols.map(v=>horizonVolume(v,skylinePalette)) });
       continue;
     }
     const listed = b.listed && { plain: b.listed.plain, noshop: b.listed.noshop };
     const doors = b.doors?.map(({ e, e0, c, c0 }) => ({ e, e0, c, c0 }));
     rows.push({ residential:false, i:b.i, h, box:b.box, top:!!b.top,
       split:b.split && { ring:b.split.ring }, pts, style, floors, flags, nohome, year, wear, fr, br, hidden, listed, doors,
+      stone:!!(b.facts & 64) || b.osm?.material === 'marble',
       arc:b.arc && { ring:b.arc.ring }, multi:!!b.vols, front:vols.indexOf(b.frv),
       seed:b.seed, roof:Array.from(roofC.subarray(b.i*4,b.i*4+4)),
       volumes:vols.map(({ pts, p1, open, wrap, tint, variant, crown, y0, y1, H, ry, skE }) =>
         ({ pts, p1, open, wrap, tint, variant, crown, y0, y1, H, ry, skE })) });
   }
+  if (!rebuild && rows.length) rows[0].centre = { cx:t.cx, cy:t.cy };
   return rows;
 }
-function installTile(t, { bounds, metadata, heaters, rooms }) {
+function installTile(t, data) {
+  const { bounds, metadata, heaters, rooms, shadowPositions, shadowIndices } = data;
+  const depthMesh = districtDepth?.houses(t,shadowPositions,shadowIndices);
+  const distant = horizon.add(t,data,depthMesh);
   for (const heater of heaters) roofFixtures.heaters.push(heater);
   for (const room of rooms) roofFixtures.rooms.push(room);
   t.buildings.forEach((b, bi) => {
@@ -1366,6 +1661,8 @@ function installTile(t, { bounds, metadata, heaters, rooms }) {
   const box = new THREE.Box3(new THREE.Vector3().fromArray(bounds), new THREE.Vector3().fromArray(bounds, 3));
   if (box.isEmpty()) return;
   const m = new THREE.Mesh(undefined, facadeMat);
+  m.matrixAutoUpdate=m.matrixWorldAutoUpdate=false;
+  if(wallsFirst)m.renderOrder=shellOrder;
   m.castShadow = m.receiveShadow = true;
   m.customDepthMaterial = depthMat;
   m.userData = { kind: 'building', tile: t };
@@ -1376,27 +1673,27 @@ function installTile(t, { bounds, metadata, heaters, rooms }) {
       rows.push(...buildingInputs({ buildings:t.buildings.slice(i, i+32) }, true));
       yield;
     }
-    return yield* finishBounds(wallGeometry(yield* buildTileSteps(rows, THREE)));
+    return yield* finishBounds(wallGeometry(yield* buildTileSteps(rows, THREE), t));
   }
   stream.add(m, box, worker => {
-    return worker ? worker.run('buildings', buildingInputs(t, true)).then(data => { const g = wallGeometry(data); g.computeBoundingSphere(); return g; }) : prepare();
+    return worker ? worker.run('buildings', buildingInputs(t, true)).then(data => { const g = wallGeometry(data, t); g.computeBoundingSphere(); return g; }) : prepare();
   }, () => {
     m.userData.starts = null;
     t.meshes.length = 0;
   }, null, geometry => {
     m.userData.starts = geometry.userData.starts;
     t.meshes.push(m);
-  }, {
+  }, LOWQ ? null : {
     task:'walls',
     input:() => buildingInputs(t, true),
     finish(data) {
-      const g = wallGeometry(data);
+      const g = wallGeometry(data, t);
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3().fromArray(data.sphere), data.sphere[3]);
       return g;
     }
-  });
+  }, distant ? 1.58 : 0, distant);
 }
-function wallGeometry({ starts, pos, wall, info, nrm, door, tint, year, idx }) {
+function wallGeometry({ starts, pos, wall, info, nrm, door, tint, year, idx }, tile) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.userData.starts = starts;
@@ -1407,25 +1704,39 @@ function wallGeometry({ starts, pos, wall, info, nrm, door, tint, year, idx }) {
   g.setAttribute('aTint', new THREE.BufferAttribute(tint, 4, true));
   g.setAttribute('aYear', new THREE.BufferAttribute(year, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
-  return g;
+  return tile ? HILL.seatWalls(g, tile.buildings, starts, (b) => level(b.cx, b.cy)) : g;
 }
-// Tel Aviv Port: the plaza and pier areas are one continuous wooden deck
+// Tel Aviv Port. The plaza and pier areas form a continuous timber surface.
+const playRim=portRim(D.areas[1722],LOWQ);
+if(playRim){
+  const m=new THREE.Mesh(playRim.geometry,timberDeck(new Lit({color:0x948678,roughness:.73}),LOWQ));
+  m.name='Namal / sandpit';m.castShadow=m.receiveShadow=true;
+  m.userData.kind='area';
+  world.add(m);
+}
 {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
-  for (let i = 0; i < 16; i++) { const v = 0.86 + 0.14 * Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1); x.fillStyle = `rgb(${Math.round(150 * v)},${Math.round(144 * v)},${Math.round(136 * v)})`; x.fillRect(0, i * 16, 256, 16); x.fillStyle = 'rgba(70,45,25,.55)'; x.fillRect(0, i * 16, 256, 1.5); }
-  for (let j = 0; j < 40; j++) { x.fillStyle = 'rgba(70,45,25,.45)'; x.fillRect((j * 97) % 256, Math.floor((j * 53) % 16) * 16, 1.5, 16); }
-  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1 / 5, 1 / 5); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const gs = [];
   for (const a of D.areas) {
     if (a.k !== 'plaza' && a.k !== 'pier') continue; const o = a.r[0]; let cx = 0, cy = 0; for (let i = 0; i < o.length; i += 2) { cx += o[i]; cy += o[i + 1]; } cx /= o.length / 2; cy /= o.length / 2;
     if (cx < -2175 || cx > -1760 || cy < 775 || cy > 1580) continue;
     const ring = (f) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push(new THREE.Vector2(f[i], f[i + 1])); return p; };
-    const sh = new THREE.Shape(ring(o)); for (const h of a.r.slice(1)) sh.holes.push(new THREE.Path(ring(h)));
+    const sh = new THREE.Shape(ring(o));
+    for (const h of a.r.slice(1)) {
+      // The port rider platform is offset from the older deck cutout.
+      // The timber runs under the moving base and the fixed perimeter.
+      if(a===D.areas[3967]&&h===a.r[1])continue;
+      sh.holes.push(new THREE.Path(ring(h)));
+    }
     const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); gs.push(g);
   }
   if (gs.length) { const g = mergeGeometries(gs); const n = new Float32Array(g.attributes.position.count * 3); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    const m = new THREE.Mesh(g, new Lit({ map: tex, color: 0xaeb6ba, side: THREE.DoubleSide })); m.receiveShadow = true; m.userData.kind = 'area'; flatLayer(m, 0.105); world.add(m); M.counts.deckAreas = gs.length; }
+    const m = new THREE.Mesh(g, timberDeck(new Lit({ color: 0x948678, side: THREE.DoubleSide, roughness:.7 }),LOWQ)); m.receiveShadow = true; m.userData.kind = 'area'; flatLayer(m, 0.105); world.add(m); M.counts.deckAreas = gs.length; }
 }
+buildCraftWalk({Lit,lowq:LOWQ,world,flatLayer});
+const roundabout=makeRoundabout({Lit,lowq:LOWQ});
+const cargoCrane=oldCrane({Lit,lowq:LOWQ});
+const berthRails=quayHardware({Lit,lowq:LOWQ});
+world.add(roundabout.group,cargoCrane.model,berthRails);
 // landmark extras that are not extrusions
 for (const e of lmExtras) {
   const solid = (color) => new Lit({ color });
@@ -1458,26 +1769,6 @@ for (const e of lmExtras) {
     const N = 40, ring = (r0, r1, y0, y1, c) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, N, 1, true); put(g, new Lit({ color: c, side: THREE.DoubleSide, ...(LOWQ ? {} : { metalness: 0.35, roughness: 0.55 }) }), e.x, (y0 + y1) / 2, e.y); const t = new THREE.RingGeometry(Math.max(0.1, r1 - 0.75), r1, N); t.rotateX(-Math.PI / 2); put(t, solid(0xa9acab), e.x, y1, e.y); };
     [[3.35, 3.5, 0.3, 1.25], [2.75, 2.85, 1.2, 2.0], [2.15, 2.25, 1.95, 2.65], [1.55, 1.62, 2.6, 3.2], [0.95, 1.0, 3.15, 3.65]].forEach(([p, q, y0, y1], i) => ring(p, q, y0, y1, [0xb9bcbb, 0xc6c8c6, 0xb4b7b6, 0xcacccb, 0xbabdbc][i]));
   }
-  if (e.kind === 'carousel') { // striped tent roof on a low drum
-    put(new THREE.CylinderGeometry(6.4, 6.4, 3.2, 16), solid(0xf3efe6), e.x, 1.6, e.y);
-    const g = new THREE.ConeGeometry(7.6, 4.2, 16, 1, true).toNonIndexed(), n = g.attributes.position.count, col = new Float32Array(n * 3), red = new THREE.Color(0xd23c3c), wht = new THREE.Color(0xf7f4ee);
-    for (let i = 0; i < n; i++) { const c = Math.floor(i / 6) % 2 ? red : wht; col.set([c.r, c.g, c.b], i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    put(g, new Lit({ vertexColors: true, side: THREE.DoubleSide }), e.x, 3.2 + 2.1, e.y);
-  }
-  if (e.kind === 'gable') { // a low pitched roof over the footprint's bounding box, ridge along the long side
-    let cx = 0, cy = 0; for (const q of e.pts) { cx += q[0]; cy += q[1]; } cx /= e.pts.length; cy /= e.pts.length;
-    let sxx = 0, sxy = 0, syy = 0; for (const q of e.pts) { const dx = q[0] - cx, dy = q[1] - cy; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }
-    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
-    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const q of e.pts) { const dx = q[0] - cx, dy = q[1] - cy, u = dx * ux + dy * uy, v = -dx * uy + dy * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-    u0 -= 0.5; u1 += 0.5; v0 -= 0.5; v1 += 0.5; const vm = (v0 + v1) / 2, rise = Math.min(3.4, (v1 - v0) * 0.2);
-    const P = (u, v, y) => [cx + u * ux - v * uy, y, -(cy + u * uy + v * ux)];
-    const A = P(u0, v0, e.h), Bq = P(u1, v0, e.h), C = P(u1, v1, e.h), Dq = P(u0, v1, e.h), R1 = P(u0, vm, e.h + rise), R2 = P(u1, vm, e.h + rise);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...A, ...Bq, ...R2, ...A, ...R2, ...R1, ...C, ...Dq, ...R1, ...C, ...R1, ...R2, ...A, ...R1, ...Dq, ...Bq, ...C, ...R2], 3)); g.computeVertexNormals();
-    const tone = e.seed < 0.6 ? 0xdfe1e2 : e.seed < 0.85 ? 0xc9ccce : 0xb9c4c8;
-    const ro = e.i * 4, real = roofC[ro + 3] !== 255 ? new THREE.Color().setRGB(roofC[ro] / 255, roofC[ro + 1] / 255, roofC[ro + 2] / 255, THREE.SRGBColorSpace) : new THREE.Color(tone); // the hangar's own roof colour from the aerial
-    const o = new THREE.Mesh(g, new Lit({ color: real, side: THREE.DoubleSide })); o.castShadow = true; world.add(o);
-  }
   if (e.kind === 'mast') { // a slender concrete communications mast with antenna drums
     const conc = new Lit({ color: 0xcfcbc2 }), red = new Lit({ color: 0xc9473c });
     const add = (g, m, y) => { const o = new THREE.Mesh(g, m); o.position.set(e.x, y, -e.y); o.castShadow = true; world.add(o); };
@@ -1490,6 +1781,8 @@ const tileList = [...tiles.values()].sort((a, b) => Math.hypot(a.cx - START[0], 
 // Decode surface maps while workers build the walls so GPU staging
 // can upload both arrays before the preview hands over the canvas.
 loadMaterials(LOWQ, renderer).catch((e) => console.warn('materials', e)); // the drawn patterns stand in until they arrive
+if (SCANS) loadScans(renderer).catch((e) => console.warn('scans', e));
+if (!LOWQ) (window.requestIdleCallback || setTimeout)(() => troddenSand());
 await workersReady;
 const occupied = tileList.filter(t => t.buildings.length);
 // Give the next tile to the first available worker. Allocate seeded
@@ -1534,22 +1827,6 @@ const dummy = new THREE.Object3D();
   await tick();
   M.counts.openGround = K.length; M.counts.pillars = P.length;
 }
-{
-  const { heaters, rooms } = roofFixtures;
-  const panel = new THREE.BoxGeometry(1.0, 0.07, 1.9); panel.rotateX(-0.6); panel.translate(0, 0.75, 0.25);
-  const tank = new THREE.CylinderGeometry(0.3, 0.3, 1.4, 8); tank.rotateZ(Math.PI / 2); tank.translate(0, 1.45, -0.55);
-  const heaterGeo = mergeGeometries([panel.toNonIndexed(), tank.toNonIndexed()].map((g) => { g.deleteAttribute('uv'); return g; }), true);
-  const hm = new THREE.InstancedMesh(heaterGeo, [new Lit({ color: 0x2b3f63 }), new Lit({ color: 0xf1f1ee })], heaters.length);
-  heaters.forEach(([x, h, y, a], i) => { dummy.position.set(x, h, -y); dummy.rotation.set(0, a, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); hm.setMatrixAt(i, dummy.matrix); });
-  hm.castShadow = true; chunked(hm, 420, 1700);
-  const roomGeo = new THREE.BoxGeometry(1, 1, 1); roomGeo.translate(0, 0.5, 0);
-  await tick();
-  const roomTone = [0xd9d6cf, 0xb9b4a8, 0xe9e7e0, 0xc7b69a, 0x9f9d97].map((c) => new THREE.Color(c)), rm = new THREE.InstancedMesh(roomGeo, new Lit({ color: 0xffffff }), rooms.length); // stair houses in five tones, some long, some low
-  rooms.forEach(([x, h, y, s, a, up], i) => { dummy.position.set(x, h, -y); dummy.rotation.set(0, a, 0); dummy.scale.set(s * (1 + .5 * (i % 3 === 1)), up, s * (1.2 - .3 * (i % 4 === 2))); dummy.updateMatrix(); rm.setMatrixAt(i, dummy.matrix); rm.setColorAt(i, roomTone[(i * 7 + (i >> 3)) % 11 % 5]); });
-  rm.castShadow = true; chunked(rm, 420, 4000);
-  M.counts.heaters = heaters.length;
-  heaters.length = rooms.length = 0;
-}
 await tick();
 const towerSigns = [];
 // tower signs (from meta.signs): halo-lit channel letters fixed to the glass below the crown, on the two widest faces, as on a real office tower
@@ -1581,7 +1858,8 @@ for (const sg of M.signs || []) {
 }
 Object.assign(D, await detailsReady);
 await prepareTrees(tick);
-const treeSource = surveyId(D, dataRelease);
+const observedCrowns = observePalms(D);
+const treeSource = surveyId(D, dataRelease, LEVELS);
 addKindTrees(D);
 await tick();
 // ---- GTFS (MOT): routes through Tel Aviv, their shapes and stops. Open Bus line_ref == GTFS route_id.
@@ -1589,24 +1867,28 @@ const TR = D.transit;
 const SHAPES = [];
 for (const flat of TR.shapes) {
   if (SHAPES.length % 60 === 0) await tick();
-  const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]); const cum = new Float64Array(pts.length); for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); SHAPES.push({ pts, cum, len: cum[cum.length - 1] });
+  const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]); const cum = new Float64Array(pts.length); for (let i = 1; i < pts.length; i++) cum[i] = cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); SHAPES.push({ index: SHAPES.length, pts, cum, len: cum[cum.length - 1] });
 }
+const tripCalls = passengerCalls(SHAPES, TR.stops);
 const ROUTES = TR.routes; // route_id -> {s, a, t, d, de, o, sh, st, sd, dir}
-const OP_EN = { 'דן': 'Dan', 'אגד': 'Egged', 'מטרופולין': 'Metropoline', 'סופרבוס': 'Superbus', 'קווים': 'Kavim', 'אלקטרה אפיקים': 'Electra Afikim', 'אפיקים': 'Afikim', 'תנופה': 'Tnufa', 'בית שמש אקספרס': 'Beit Shemesh Express', 'נתיב אקספרס': 'Nateev Express', 'גלים': 'Galim', 'יונייטד טורס': 'United Tours', 'רכבת ישראל': 'Israel Railways', 'אקסטרה': 'Extra', 'אקסטרה ירושלים': 'Extra Jerusalem', 'דן בדרום': 'Dan South', 'דן בצפון': 'Dan North', 'דן באר שבע': 'Dan Beer Sheva', 'תבל': 'Tevel', 'אודליה מוניות בעמ': 'Odelia', 'נסיעות ותיירות': 'Nesiot VeTayarut', 'דרך אגד עוטף ירושלים': 'Derech Egged', 'מועצה אזורית גולן': 'Golan Council', 'כפיר': 'Kfir', 'בירות התיירות': 'Birot Tourism', 'גי.בי.טורס': 'GB Tours', 'מטרופולין 15': 'Metropoline' };
+const OP_EN = { 'דן': 'Dan', 'אגד': 'Egged', 'מטרופולין': 'Metropoline', 'סופרבוס': 'Superbus', 'קווים': 'Kavim', 'אלקטרה אפיקים': 'Electra Afikim', 'אפיקים': 'Afikim', 'תנופה': 'Tnufa', 'בית שמש אקספרס': 'Beit Shemesh Express', 'נתיב אקספרס': 'Nateev Express', 'גלים': 'Galim', 'יונייטד טורס': 'United Tours', 'רכבת ישראל': 'Israel Railways', 'אקסטרה': 'Extra', 'אקסטרה ירושלים': 'Extra Jerusalem', 'דן בדרום': 'Dan South', 'דן בצפון': 'Dan North', 'דן באר שבע': 'Dan Beer Sheva', 'תבל': 'Tevel', 'אודליה מוניות בעמ': 'Odelia', 'נסיעות ותיירות': 'Nesiot VeTayarut', 'דרך אגד עוטף ירושלים': 'Derech Egged', 'מועצה אזורית גולן': 'Golan Council', 'כפיר': 'Kfir', 'בירות התיירות': 'Birot Tourism', 'גי.בי.טורס': 'GB Tours', 'מטרופולין 15': 'Metropoline',
+  // Local transliterations where the agency has no English name in GTFS.
+  'דן נתיבים בעמ': 'Dan Netivim', 'מוניות מטרו קו': 'Metro Kav Taxis' };
 function routeMeta(lineRef) {
   const rt = ROUTES[lineRef]; if (!rt) return null;
   const ag = TR.agencies[rt.a] || {};
-  return { line: rt.s, op: ag.he || '', opEn: ag.en || OP_EN[ag.he] || '', to: rt.d, toEn: rt.de || '', rt, rail: rt.t === 0 };
+  return { line: rt.s, op: ag.he || '', opEn: ag.en || OP_EN[ag.he] || '', to: destination(rt.d, null, false), toEn: rt.de || (rt.t === 3 || rt.t === 0 ? destination(rt.d, null, true) : ''), rt, rail: rt.t === 0 };
 }
 
-setLoad('Planting trees…', 0.82); await tick();
+setLoad('Planting trees…', 0.82); const farPics = loadFarTrees(LOWQ).catch((e) => { console.warn('far trees', e); return null; }); await tick();
 
 // ------------------------------------------------------------------ trees by species
 function colored(geo, hex) { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); const c = new THREE.Color(hex); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 const trunk = (h, r) => { const g = new THREE.CylinderGeometry(r * 0.8, r, h, 5); g.translate(0, h / 2, 0); return g; };
 const blob = (r, sy, y, detail = 0) => { const g = new THREE.IcosahedronGeometry(r, detail); g.scale(1, sy, 1); g.translate(0, y, 0); return g; };
 const FAR = farShapes(false), FAR_ROUGH = farShapes(true); // species, sizes and shapes: trees.js
-const treeMat = LOWQ ? new Lit({ vertexColors: true, flatShading: true }) : grain(new Lit({ vertexColors: true, color: 0xb4b8ac }), LAYER.grass, 2.6, 1.0);
+const treeMat = LOWQ ? new Lit({ vertexColors: true, flatShading: true }) : grain(new Lit({ vertexColors: true, color: gfxWanted ? 0x8c9880 : 0xb4b8ac }), LAYER.grass, 2.6, 1.0);
+const crownMat = LOWQ ? { round: softCrown(new Lit({ vertexColors: true })) } : null; if (crownMat) crownMat.tall = crownMat.umbrella = crownMat.bush = crownMat.round; // phones: softcrown.js
 // ---- the drawn asphalt, as geometry: every drivable, non-tunnel road ribbon (same list and widths the road mesh uses)
 const TV = new DataView(D.trees); const NT = TV.getUint32(0, true); let treesOnRoad = 0, treesInBuilding = 0, treesOffGround = 0;
 // the survey can be metres off: a trunk that falls on a measured parking lane or carriageway moves to the nearest free ground behind the kerb
@@ -1615,11 +1897,16 @@ let treesMoved = 0, treesInLane = 0;
 const steps = plan?.steps ?? new Uint8Array(NT);
 const treeSpots = new Set();
 const spot = (x, y) => Math.round(x / 3) * 100003 + Math.round(y / 3);
+// Keep the 72 cm half-well, root flare and 27 cm kerb clear as well as
+// the centre of the trunk. Give the landing and cycle paint their own margin.
+function roomForTree(x,y) {
+  return !craftAisle(x,y,1.43) && ST.clear(x,y,1.09) && !ST.onRide(x,y,.76) && !ST.onLanding(x,y,.86);
+}
 function offLane(x, y) {
-  if (ST.clear(x, y, .35)) return 1;
+  if (roomForTree(x,y)) return 1;
   for (let step = 2; step <= 177; step++) {
     const [X, Y] = offsetTree(x, y, step);
-    if (roadGap(X, Y) > .9 && !inFootprint(X, Y) && ST.clear(X, Y, .35) && !treeSpots.has(spot(X, Y))) {
+    if (roadGap(X, Y) > 1.04 && !inFootprint(X, Y) && roomForTree(X,Y) && railGap(X,Y)>2.2 && !groundKind(X,Y) && !BR.above(X,Y) && !treeSpots.has(spot(X, Y))) {
       treesMoved++;
       return step;
     }
@@ -1650,6 +1937,7 @@ for (let i = 0; i < NT; i++) {
 }
 await tick();
 await plantKirya(tiles, getTile, tick);
+const ridePaths=parkRoutes(HILL.hillAt);
 let treeTile = 0, treeCount = 0;
 for (const t of tiles.values()) {
   if (++treeTile % 100 === 0) await tick();
@@ -1698,7 +1986,7 @@ for (const t of tiles.values()) {
     for (const tr of t.trees) { if ((tr[3] === 0) !== gen) continue; const g = (KIND[tr[2]] || KIND[0]).far; if (!bySp.has(g)) bySp.set(g, []); bySp.get(g).push(tr); }
     for (const [shape, list] of bySp) {
       for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } if (!LOWQ) { const row = new Set(list.filter((tr) => tr[3] !== 0 && tr[13] >= 3 && roadGap(tr[0], tr[1]) < 6)); if (row.size) list.sort((p, q) => row.has(q) - row.has(p)); } // any first part of the list is an even sample, after the big trees of the streets: distant tiles draw only that, and boulevards must not look half empty
-      const m = new THREE.InstancedMesh(FAR[shape], treeMat, list.length);
+      const m = new THREE.InstancedMesh(FAR[shape], (crownMat && crownMat[shape]) || treeMat, list.length);
       list.forEach((tr, i) => {
         const [x, y, sp] = tr, kd = KIND[sp] || KIND[0]; let s = tr[13] / kd.R; const rot = rand() * 6.28; let sy = tr[14] / kd.H;
         // a crown that hangs lower than a bus roof must not reach over the carriageway: the tree is drawn smaller, or (big shade trees) taller so the crown clears
@@ -1708,11 +1996,16 @@ for (const t of tiles.values()) {
         const C = CANOPY[sp]; tr[4] = 0;
         if (C) { const gap = roadGap(x, y); if (gap < 12) { const need = (gap - 0.45) / (C[0] * 0.85); /* 0.45 m spare: on a bend a bus can sit a hand's width past the sampled edge */ if (s > need) { if (C[2] && (need < 0.6 || s * C[0] > 3)) sy = Math.max(sy, 3.9 / C[1]); else { const k = Math.max(0.2, need) / s; s *= k; sy *= k; } } }
           tr[4] = C[1] * sy < 3.8 ? C[0] * s * 0.85 : 0; } // reach of a low crown, kept for the collision audit
+        if(s>0&&x< -475&&x> -967&&y>1650&&y<2160&&siteAt(x,y)){s=sy=tr[4]=0;}
+        if(s>0&&x>1620&&x<1920&&y>1990&&y<2230){
+          const f=trackTreeScale(ridePaths,HILL.hillAt,x,y,kd.R*s,kd.H*sy);
+          s*=f;sy*=f;tr[4]*=f;
+        }
         dummy.position.set(x, 0, -y); dummy.rotation.set(0, rot, 0); tr[11] = kd.R; tr[12] = kd.H; dummy.scale.set(s * kd.R, sy * kd.H, s * kd.R); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-        const tl = 0.85 + rand() * 0.3; treeTint.setHex(kd.c).multiplyScalar(tl * 1.25); m.setColorAt(i, treeTint);
+        const tl = 0.85 + rand() * 0.3; treeTint.setHex(kd.c).multiplyScalar(tl * 1.25); if (!LOWQ && kd.far !== 'fan') { const q = treeTint.g; treeTint.setRGB(treeTint.r * .6, q * .72, treeTint.b * .74); } else if (crownMat && crownMat[shape]) treeTint.setRGB(treeTint.r * .56, treeTint.g * .58, treeTint.b * .62); /* as deep a green as the grown trees that take over close by */ m.setColorAt(i, treeTint);
         tr[5] = m; tr[6] = i; tr[7] = s; tr[8] = sy; tr[9] = rot; tr[10] = tl; // kept so the detailed tree near the viewer can take this one's place
       });
-      m.castShadow = true; m.userData = { kind: 'tree', shape, gen, list }; m.computeBoundingSphere(); world.add(m); t.treeMeshes.push(m);
+      m.castShadow = true; m.userData = { kind: 'tree', shape, gen, list }; notNear(m); shadowShape(m,()=>FAR_ROUGH[shape]); m.computeBoundingSphere(); world.add(m); t.treeMeshes.push(m);
     }
   }
 }
@@ -1721,6 +2014,46 @@ for (const t of tiles.values()) {
   if (++treeTile % 32 === 0) await tick();
   for (const tr of t.trees) { const k = Math.floor(tr[0] / TCELL) * 100003 + Math.floor(tr[1] / TCELL); let a = tgrid.get(k); if (!a) tgrid.set(k, (a = [])); a.push(tr); }
 }
+HABIMA.plant({ planting: D.planting, getTile, tgrid, TCELL, FAR, treeMat, KIND, world, drop: (tr) => { tr[7] = tr[8] = 0; tr[4] = 0; if (tr[5]) { tr[5].setMatrixAt(tr[6], new THREE.Matrix4().makeScale(0, 0, 0)); tr[5].instanceMatrix.needsUpdate = true; } } });
+// Reconcile the survey with the final paint after decoding its cached order.
+let shiftedTrees=0,omittedTrees=0;
+const blockedTrees=[];
+for(const t of tiles.values())for(const tr of t.trees)
+  if(tr[7]&&(ST.onLanding(tr[0],tr[1],.77)||ST.onRide(tr[0],tr[1],.38)))blockedTrees.push(tr);
+for(const tr of blockedTrees){
+  const [x,y]=tr;let found=false;
+  const cell=(a,b)=>Math.floor(a/TCELL)*100003+Math.floor(b/TCELL);
+  for(let step=2;step<=177;step++){
+    const [a,b]=offsetTree(x,y,step);
+    if(craftAisle(a,b,1.43)||ST.onLanding(a,b,.88)||ST.onRide(a,b,.75)||!ST.clear(a,b,1.09)||
+       roadGap(a,b)<Math.max(1.1,tr[4]+.65)||inFootprint(a,b)||groundKind(a,b)||
+       railGap(a,b)<2.25||BR.above(a,b)||treeNear(a,b,1.65,tr)<1.65)continue;
+    let safe=true;
+    for(let k=0;k<8;k++){
+      const r=(CROWN_R[tr[2]]||2.6)*tr[7];
+      const dx=Math.cos(k*.785)*r,dy=Math.sin(k*.785)*r;
+      for(const f of [1,.95,.85,.75,.6,.45,.3])if(underBuilding(a+dx*f,b+dy*f)){safe=false;break}
+      if(!safe) break;
+    }
+    if(!safe)continue;
+    const old=tgrid.get(cell(x,y));old.splice(old.indexOf(tr),1);if(!old.length)tgrid.delete(cell(x,y));
+    const id=cell(a,b);if(!tgrid.has(id))tgrid.set(id,[]);tgrid.get(id).push(tr);
+    tr[0]=a;tr[1]=b;const mat=new THREE.Matrix4();tr[5].getMatrixAt(tr[6],mat);
+    mat.setPosition(a,0,-b);tr[5].setMatrixAt(tr[6],mat);found=true;shiftedTrees++;break;
+  }
+  if(!found){
+    tr[4]=tr[7]=tr[8]=0;tr[5].setMatrixAt(tr[6],new THREE.Matrix4().makeScale(0,0,0));omittedTrees++;
+  }
+  tr[5].instanceMatrix.needsUpdate=true;
+}
+if (districtDepth) {
+  let elapsed = performance.now();
+  for (const t of tiles.values()) {
+    districtDepth.crowns(t,HILL.hillAt);
+    if (performance.now()-elapsed > 10) { await tick(); elapsed = performance.now(); }
+  }
+}
+ST.setTrees(tgrid,TCELL);
 setLoad('Placing street furniture…', 0.88); await tick();
 // ------------------------------------------------------------------ street furniture: bus stops, signals, lamps, POIs
 function instanced(list, geo, mat, kind, rotOf) {
@@ -1729,20 +2062,10 @@ function instanced(list, geo, mat, kind, rotOf) {
   m.castShadow = true; m.userData = { kind, list }; world.add(m); return m;
 }
 const boxAt = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; };
-const shelterGeo = mergeGeometries([ // a Tel Aviv shelter: thin roof on four slim posts, glass back and one glass end, a slatted bench, an advert panel, the stop flag
-  colored(boxAt(4.3, 0.07, 1.7, 0, 2.55, -0.1), 0x3a4147), colored(boxAt(4.3, 0.05, 1.7, 0, 2.5, -0.1), 0xd9dde0),
-  ...[[-2.05, -0.85], [2.05, -0.85], [-2.05, 0.6], [2.05, 0.6]].map(([x, z]) => colored(boxAt(0.07, 2.5, 0.07, x, 0, z), 0x4a5157)),
-  colored(boxAt(4.0, 1.9, 0.025, 0, 0.45, -0.85), 0xb9d0db), colored(boxAt(4.1, 0.05, 0.05, 0, 0.42, -0.85), 0x4a5157), colored(boxAt(4.1, 0.05, 0.05, 0, 2.33, -0.85), 0x4a5157),
-  colored(boxAt(0.025, 1.9, 1.35, -2.05, 0.45, -0.12), 0xb9d0db),
-  colored(boxAt(1.15, 1.75, 0.09, 1.42, 0.5, -0.82), 0xeceae4), colored(boxAt(1.0, 1.55, 0.1, 1.42, 0.6, -0.81), 0x6d8fa8),
-  colored(boxAt(2.3, 0.05, 0.38, -0.7, 0.47, -0.5), 0x9aa3a8), colored(boxAt(0.06, 0.47, 0.3, -1.7, 0, -0.5), 0x4a5157), colored(boxAt(0.06, 0.47, 0.3, 0.3, 0, -0.5), 0x4a5157),
-  colored(boxAt(0.07, 3.3, 0.07, 2.55, 0, 0.75), 0x8b9094), colored(boxAt(0.62, 0.62, 0.05, 2.55, 2.75, 0.75), 0x1f6fb4), colored(boxAt(0.4, 0.2, 0.06, 2.55, 3.0, 0.75), 0xffffff), colored(boxAt(0.5, 0.75, 0.05, 2.55, 1.9, 0.75), 0xf2e38a)]);
-const signalGeo = (() => { // a slim galvanised post, a three-lens head with visors facing the traffic, and a pedestrian head below it
-  const post = new THREE.CylinderGeometry(0.06, 0.075, 3.5, 8); post.translate(0, 1.75, 0);
-  const parts = [colored(post, 0x8b9094), colored(boxAt(0.3, 0.92, 0.2, 0, 2.5, 0.16), 0x1e2225), colored(boxAt(0.22, 0.44, 0.16, 0, 1.85, 0.16), 0x1e2225), colored(boxAt(0.16, 0.16, 0.03, 0, 2.08, 0.25), 0xb8402f)];
-  [[3.1, 0xff4634], [2.82, 0x6b5622], [2.54, 0x1c5c38]].forEach(([y, hex]) => { parts.push(colored(boxAt(0.17, 0.17, 0.03, 0, y, 0.27), hex), colored(boxAt(0.22, 0.03, 0.14, 0, y + 0.18, 0.31), 0x1e2225)); });
-  return mergeGeometries(parts);
-})();
+const SHELTER = shelterKit(Lit, LOWQ), shelterGeo = SHELTER.frame, shelterRest = (list, kind) => { const all = [], g = instanced(list, SHELTER.glass, SHELTER.panes, kind, (p) => p.rot); g.castShadow = false; g.renderOrder = 2; g.userData.mirrored = 1; all.push(g); SHELTER.posters.forEach((geo, k) => { const L = list.filter((p) => SHELTER.pick(p) === k); if (L.length) { const m = instanced(L, geo, SHELTER.adMat, kind, (p) => p.rot); m.castShadow = false; m.userData.mirrored = 1; all.push(m); } }); return all; }; // the frame, the panes, the posters: stopkit.js
+import { makeSignals } from './signal-heads.js?v=141';
+import { signalLayout } from './signal-layout.mjs?v=141';
+const signalGeo = makeSignals(colored,boxAt,LOWQ);
 const benchGeo = mergeGeometries([0.12, 0.26, 0.4].map((z) => colored(boxAt(1.8, 0.04, 0.1, 0, 0.43, z - 0.26), 0x8a6446)).concat([0.52, 0.68].map((y) => colored(boxAt(1.8, 0.1, 0.03, 0, y, -0.28), 0x8a6446)), [-0.75, 0.75].flatMap((x) => [colored(boxAt(0.05, 0.45, 0.42, x, 0, -0.06), 0x3b4046), colored(boxAt(0.05, 0.4, 0.04, x, 0.42, -0.28), 0x3b4046)])));
 const bikeGeo = mergeGeometries([colored(boxAt(3.6, 0.06, 0.08, 0, 0.02, 0), 0x6a7075), ...[-1.5, -0.9, -0.3, 0.3, 0.9, 1.5].map((x) => colored(boxAt(0.1, 0.75, 0.14, x, 0, 0), 0x2f8f3a)), colored(boxAt(0.32, 1.5, 0.22, -2.0, 0, 0), 0x2a7d26), colored(boxAt(0.26, 0.3, 0.02, -2.0, 1.05, 0.12), 0xe9efe6)]); // a docking rail with six green docks and the pay post
 const poiGeo = colored(boxAt(1.4, 1.4, 1.4, 0, 1.2), 0xd9475b);
@@ -1773,27 +2096,21 @@ for (let i = 0; i < GE; i++) {
   const x0 = Math.min(gx[ea[i]], gx[eb[i]]), x1 = Math.max(gx[ea[i]], gx[eb[i]]), y0 = Math.min(gy[ea[i]], gy[eb[i]]), y1 = Math.max(gy[ea[i]], gy[eb[i]]);
   for (let cx = Math.floor(x0 / ECELL); cx <= Math.floor(x1 / ECELL); cx++) for (let cy = Math.floor(y0 / ECELL); cy <= Math.floor(y1 / ECELL); cy++) { const k = cx * 100003 + cy; let a = egrid.get(k); if (!a) egrid.set(k, (a = [])); a.push(i); }
 }
-function nearEdges(x, y, r) {
-  const out = [], seen = new Set();
-  for (let cx = Math.floor((x - r) / ECELL); cx <= Math.floor((x + r) / ECELL); cx++) for (let cy = Math.floor((y - r) / ECELL); cy <= Math.floor((y + r) / ECELL); cy++) {
-    const a = egrid.get(cx * 100003 + cy); if (!a) continue;
-    for (const e of a) {
-      if (seen.has(e)) continue; seen.add(e);
-      const ax = gx[ea[e]], ay = gy[ea[e]], bx = gx[eb[e]], by = gy[eb[e]], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-6;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)); const px = ax + dx * t, py = ay + dy * t; const d = Math.hypot(x - px, y - py);
-      if (d <= r) out.push({ e, t, px, py, d, dx: dx / Math.sqrt(L2), dy: dy / Math.sqrt(L2) });
-    }
-  }
-  return out;
-}
+const nearEdges=edgeSearch({gx,gy,ea,eb,egrid,cell:ECELL});
+const centralReserve=isRefuge(nearEdges,ed,ew,RC,ec);
+let linkedRoute=null;
+loadMatches(dataRelease,{gx,gy,ea,eb,ed},shapePoint).then(read=>{linkedRoute=read;});
 const TRAIN_ONLY = new Set([17036, 17038, 17046, 17048, 17050, 17104]); // the railway stations stand in the list of stops too: no bus calls there, so no shelter
-const busStops = M.stops.filter((s) => !TRAIN_ONLY.has(+s[3])).map(([x, y, name, code, addr]) => ({ x, y, name, code, addr, rot: 0 }));
+const busStops = M.stops.filter(s => !TRAIN_ONLY.has(+s[3])).map(surveyStop => {
+  const [x,y,name,code,addr] = surveyStop;
+  return { x, y, name, code, addr, rot:0, surveyStop };
+});
 // the shelter's outline (roof, glass, flag) in its own frame: every point must be on open pavement
 const SHELTER_PTS = [[-2.2, -0.95], [2.2, -0.95], [-2.2, 0.85], [2.65, 0.85], [0, -0.95], [0, 0.85], [0, 0], [-1.1, 0], [1.1, 0]];
 const shelterPts = (x, y, rot) => { const c = Math.cos(rot), sn = Math.sin(rot); return SHELTER_PTS.map(([lx, lz]) => [x + lx * c + lz * sn, y + lx * sn - lz * c]); };
 const placedStops = []; // shelters already standing: two stops of one pole must not put two shelters into each other
 function shelterFits(x, y, rot) {
-  for (const [qx, qy] of shelterPts(x, y, rot)) if (inFootprint(qx, qy) || roadGap(qx, qy) < 0.35 || groundKind(qx, qy) || railGap(qx, qy) < 1.9) return false;
+  for (const [qx, qy] of shelterPts(x, y, rot)) if (ST.onRide(qx,qy,.17) || ST.onLanding(qx,qy,.2) || inFootprint(qx, qy) || roadGap(qx, qy) < 0.35 || groundKind(qx, qy) || railGap(qx, qy) < 1.9) return false;
   for (const q of placedStops) if (Math.hypot(q.x - x, q.y - y) < 5.6) return false;
   return true;
 }
@@ -1838,7 +2155,7 @@ const shownStops = busStops.filter((p) => !p.hidden && placedStops.includes(p));
 let treesAtShelters = 0; const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 for (const st of shownStops) { const cx = Math.floor(st.x / TCELL), cy = Math.floor(st.y / TCELL);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tr of tgrid.get((cx + i) * 100003 + cy + j) || []) if (tr[7] && inShelter(tr[0], tr[1], 0.45)) { tr[7] = tr[8] = 0; tr[4] = 0; if (tr[5]) { tr[5].setMatrixAt(tr[6], zeroM); uploadSpan(tr[5].instanceMatrix, tr[6], tr[6] + 1); } treesAtShelters++; } }
-const freeSpot = (x, y, gapRoad, gapTree) => !inFootprint(x, y) && !groundKind(x, y) && railGap(x, y) >= 2.0 && roadGap(x, y) >= gapRoad && !inShelter(x, y, 0.5) && treeNear(x, y, gapTree) >= gapTree && ST.clear(x, y, 0.25); // open pavement for a post or a bench
+const freeSpot = (x, y, gapRoad, gapTree) => !inFootprint(x, y) && !groundKind(x, y) && railGap(x, y) >= 2.0 && roadGap(x, y) >= gapRoad && !inShelter(x, y, 0.5) && treeNear(x, y, gapTree) >= gapTree && openPaving(x, y, 0.30); // open pavement for a post or a bench
 const stopPoleGeo = mergeGeometries([colored(boxAt(0.07, 3.3, 0.07), 0x8b9094), colored(boxAt(0.62, 0.62, 0.05, 0, 2.75), 0x1f6fb4), colored(boxAt(0.4, 0.2, 0.06, 0, 3.0), 0xffffff), colored(boxAt(0.5, 0.75, 0.05, 0, 1.9), 0xf2e38a)]); // a stop without a shelter: the pole, the flag and the timetable
 const noShelter = new Set(D.furnInfo.poles), poleStops = shownStops.filter((p) => noShelter.has(p.code)).map((p) => { const c = Math.cos(p.rot), sn = Math.sin(p.rot); p.poleOnly = true; return { ...p, x: p.x + 0.55 * sn, y: p.y - 0.55 * c }; }); // OpenStreetMap: shelter=no
 for (const st of busStops) { if (!st.hidden) continue; let q = null; for (let r = 0; r <= 9 && !q; r += 0.75) for (let k = 0; k < 12 && !q; k++) { const x = st.x + Math.cos(k * 0.5236) * r, y = st.y + Math.sin(k * 0.5236) * r; if (roadGap(x, y) < 1.6 && freeSpot(x, y, 0.4, 0.5)) q = [x, y]; } if (q) { const p = { ...st, x: q[0], y: q[1] }; p.rot = stopRot(p); p.found = true; poleStops.push(p); } } // no room for a shelter there: a pole still fits
@@ -1858,31 +2175,58 @@ const stopMeshes = [
   ...streetBatches(poleStops, stopPoleGeo, 'busstop'),
   ...streetBatches(shownStops.filter(p => !p.poleOnly), shelterGeo, 'busstop'),
 ];
-
-// traffic lights are mapped on the road centreline: stand a pole on each curb instead, facing the traffic
-const signalPoles = [];
-let signalIndex = 0;
-for (const p of byK(['traffic_signals'])) {
-  if (++signalIndex % 200 === 0) await tick();
-  const w = p.w || 7, nx = -Math.sin(p.a), ny = Math.cos(p.a);
-  for (const sd of [1, -1]) { let x, y, k = 0; // step outwards until the pole stands off the asphalt (the mapped point may sit on one side of a wide road)
-    do { const d = w / 2 + 0.9 + k * 0.6; x = p.x + nx * d * sd; y = p.y + ny * d * sd; k++; } while ((roadGap(x, y) < 0.5 || !ST.clear(x, y, 0.4)) && k < 16);
-    if (freeSpot(x, y, 0.5, 0.7)) signalPoles.push({ x, y, rot: p.a + (sd > 0 ? Math.PI / 2 : -Math.PI / 2) }); }
+for (const m of stopMeshes.slice()) {
+  if (m.geometry!==shelterGeo) {m.userData.short=true;continue;}
+  const list=m.userData.list;
+  const far=instanced(list,SHELTER.distant,furnMat,'busstop',p=>p.rot);
+  far.userData.distant=true;
+  stopMeshes.push(...shelterRest(list,'busstop'),far);
 }
-streetBatches(signalPoles, signalGeo, 'signal');
-const benches = byK(['bench']).filter((p) => freeSpot(p.x, p.y, 0.6, 0.6)), bikeDocks = byK(['bicycle_rental']).filter((p) => freeSpot(p.x, p.y, 1.2, 0.8) && !inFootprint(p.x + 1.6, p.y) && !inFootprint(p.x - 1.6, p.y));
+
+const sourceSignals=byK(['traffic_signals']);
+const signalPlan = await signalLayout({
+  points:sourceSignals,roads:R.list,
+  street:r=>STREET.has(rcls(r))||rcls(r)==='motorway_link',
+  wide:r=>/^(primary|secondary|tertiary|motorway_link)/.test(rcls(r)),
+  free:(x,y)=>freeSpot(x,y,.5,.7)&&openPaving(x,y,.42),
+  armFree:(x,y)=>!inFootprint(x,y)&&treeNear(x,y,.95)>=.95&&railGap(x,y)>=1.7,
+  tick
+});
+const signalPoles=signalPlan.placed;
+// The Yefet crossing has an amber beacon on its central reserve, separate
+// from the roundabout. Keep the refuge path through the two zebras free.
+for (const d of [3.1,3.8,2.61,4.53,5.35,6.14,7.01]){
+  const a=.683,x=-4437.875+Math.cos(a)*d,y=-5906.5+Math.sin(a)*d;
+  if(!freeSpot(x,y,.57,.92))continue;
+  signalPoles.push({x,y,rot:a-Math.PI/2,beacon:true});
+  break;
+}
+const signalMeshes=[
+  ...streetBatches(signalPoles.filter(p=>!p.beacon&&!p.arm),signalGeo.simple,'signal'),
+  ...streetBatches(signalPoles.filter(p=>p.arm),signalGeo.arm,'signal'),
+  ...streetBatches(signalPoles.filter(p=>p.beacon),signalGeo.beacon,'signal'),
+];
+
+for(const m of signalMeshes)m.userData.short=true;
+const stopDistance=stopRange([...stopMeshes,...signalMeshes],LOWQ);
+stopDistance(camera.position);
+const benches = byK(['bench']).filter((p) => freeSpot(p.x, p.y, 0.6, 0.6) && openPaving(p.x,p.y,.68)), bikeDocks = byK(['bicycle_rental']).filter((p) => freeSpot(p.x, p.y, 1.2, 0.8) && !inFootprint(p.x + 1.6, p.y) && !inFootprint(p.x - 1.6, p.y));
 // benches are drawn by furniture.js; the green Tel-O-Fun docks were taken off the streets after August 2020
 const poiMesh = instanced(byK(['cafe', 'restaurant', 'bar', 'fast_food']), poiGeo, furnMat, 'poi'); poiMesh.visible = false;
 
 // street lamps: glow sprites along streets, lit at dusk and night
-const furnCtx = { ped: (r) => rcls(r) === 'pedestrian' && r.w >= 3 && !(r.flags & 6), world, Lit, lowq: LOWQ, data: parseFurniture(D.furn), info: D.furnInfo, agrid, ACELL, fgrid, BCELL, roads: R.list, street: (r) => STREET.has(rcls(r)), lit: (r) => DRIVE.has(rcls(r)) && rcls(r) !== 'service' && !(r.flags & 4), streets: M.streets, streetsEn: M.streetsEn, signals: signalPoles, stops: shownStops, crossings: byK(['crossing']), areas: D.areas, onGreen, inFootprint, roadGap, groundKind: (x, y) => groundKind(x, y) || (ST.clear(x, y, 0.2) && !BR.lane(x, y) ? null : 'lane'), railGap, treeNear, inShelter }; // nothing stands in a measured parking lane
+const furnCtx = { centralReserve, openPaving, groundClass:ST.at, onRide:ST.onRide, onLanding:ST.onLanding, ped: (r) => rcls(r) === 'pedestrian' && !pavedEdges.has(r.i) && r.w >= 3 && !(r.flags & 6), world, Lit, lowq: LOWQ, data: parseFurniture(D.furn), info: D.furnInfo, agrid, ACELL, fgrid, BCELL, roads: R.list, street: (r) => STREET.has(rcls(r)), lit: (r) => DRIVE.has(rcls(r)) && rcls(r) !== 'service' && !(r.flags & 4), streets: M.streets, streetsEn: M.streetsEn, signals: signalPoles, stops: shownStops, crossings: byK(['crossing']), areas: D.areas, onGreen, inFootprint, roadGap, groundKind: (x, y) => groundKind(x, y) || (openPaving(x, y, 0.28) && !ST.onBoulevard(x,y,.39) && !BR.lane(x, y) ? null : 'lane'), railGap, treeNear, inShelter }; // nothing stands in a measured parking lane
 furnCtx.dropTrees = (x, y, r) => { let n = 0; const cx = Math.floor(x / TCELL), cy = Math.floor(y / TCELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tr of tgrid.get((cx + i) * 100003 + cy + j) || []) if (tr[7] && Math.hypot(tr[0] - x, tr[1] - y) < r) { tr[7] = tr[8] = 0; tr[4] = 0; if (tr[5]) { tr[5].setMatrixAt(tr[6], zeroM); uploadSpan(tr[5].instanceMatrix, tr[6], tr[6] + 1); } n++; } return n; };
 await tick();
-const LAMPS = furnCtx.lamps = await placeLamps(furnCtx, tick, plan?.lamps), lampPos = LAMPS.pos, lampList = LAMPS.list;
+const lampId=lampLayoutId(signalPoles,shownStops);
+const LAMPS = furnCtx.lamps = await placeLamps(furnCtx, tick, lampClearance(plan,lampId)), lampPos = LAMPS.pos, lampList = LAMPS.list; HABIMA.lamps(LAMPS); clearBridgeLamps(LAMPS);
 await tick();
-addLamps(LAMPS, (x, y) => !inFootprint(x, y) && roadGap(x, y) > 0.6 && groundKind(x, y) !== 'water');
+addLamps(LAMPS, (x, y) => openPaving(x,y,.3) && !inFootprint(x, y) && roadGap(x, y) > 0.6 && groundKind(x, y) !== 'water');
+if(playRim)deckLights(LAMPS,playRim,D.areas[3967],(x,y)=>
+  !byRide(x,y,.83)&&openPaving(x,y,.3)&&!inFootprint(x,y)&&!inShelter(x,y,.33)&&
+  roadGap(x,y)>.6&&!groundKind(x,y)&&!furnCtx.sigNear(x,y,.9)&&treeNear(x,y,.5)>=.3);
 await tick();
-BR.masts(LAMPS, 2, (x, y, deck) => !inFootprint(x, y) && !inShelter(x, y, 0.3) && roadGap(x, y) > 0.32 && (deck || groundKind(x, y) !== 'water') && railGap(x, y) > 1.6);
+BR.masts(LAMPS, 2, (x, y, deck) => !ST.onRide(x,y,.26) && !ST.onLanding(x,y,.26) && !inFootprint(x, y) && !inShelter(x, y, 0.3) && roadGap(x, y) > 0.32 && (deck || groundKind(x, y) !== 'water') && railGap(x, y) > 1.6);
 await tick();
 // Index each signal in every 8 m cell touched by its 1 m clearance.
 // Keep insertion order so overlapping signals still move a lamp relative to the same pole.
@@ -1904,18 +2248,25 @@ await tick();
     if (!q) return;
     for (let k = 0; k < 12; k++) {
       const x = q.x + Math.cos(k * 0.5236) * 1.3, y = q.y + Math.sin(k * 0.5236) * 1.3;
-      if (roadGap(x, y) > 0.45 && !inFootprint(x, y) && !inShelter(x, y, 0.3) && !signalAt(x, y, 1)) {
-        lampPos[i * 3] += x - l[0]; lampPos[i * 3 + 2] -= y - l[1]; l[0] = x; l[1] = y;
+      if (roadGap(x, y) > 0.45 && !inFootprint(x, y) && !inShelter(x, y, 0.3) && !signalAt(x, y, 1) && !furnCtx.groundKind(x,y) && railGap(x,y)>1.6) {
+        LAMPS.move(i,x,y);
         break;
       }
     }
   });
 }
 for (let i = 0, p = BLOOM_OUT, n = p.length; BLOOM && i < n; i++) { const a = p[i], b = p[(i + 1) % n], c = [-3015, -3960], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 5; s < L; s += 24) { const x = a[0] + (b[0] - a[0]) * s / L, y = a[1] + (b[1] - a[1]) * s / L, r = Math.hypot(x - c[0], y - c[1]); lampPos.push(x - (x - c[0]) / r * 1.5, 5.6, -(y - (y - c[1]) / r * 1.5)); LAMPS.size.push(6); } } // Bloomfield: lights under the edge of the shell, every evening; no match nights, the site has no fixture list
+if (LEVELS) for (let k = 0; k < lampPos.length / 3; k++) { if (LAMPS.deck && LAMPS.deck.get(k)) continue; const z = level(lampPos[k * 3], -lampPos[k * 3 + 2]); if (z < 0 && z > -3) lampPos[k * 3 + 1] = Math.max(1.02, lampPos[k * 3 + 1] + z); } // on the low side of the shore the glow goes down with its post, as furniture.js does
 await tick();
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,236,190,1)'); g.addColorStop(0.25, 'rgba(255,200,120,.55)'); g.addColorStop(1, 'rgba(255,170,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const lampGeo = new THREE.BufferGeometry(); lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
-const lamps = new THREE.Points(lampGeo, new THREE.PointsMaterial({ map: glowTex, size: 5, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); lampHalo(lamps.material); // night.js
+const emitters=await lampSources(LAMPS,headsOf,level,tick);
+LAMPS.power={value:0};
+const lampGeo=new THREE.BufferGeometry();
+lampGeo.setAttribute('position',new THREE.BufferAttribute(emitters.pos,3));
+lampGeo.setAttribute('aPower',new THREE.BufferAttribute(emitters.power,1,true));
+const lamps = new THREE.Points(lampGeo, new THREE.PointsMaterial({ map: glowTex, size: 5, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); lampHalo(lamps.material); thin(lamps.material, .25, 1.5); // night.js, roof-skin.js
+{ const f = lamps.material.onBeforeCompile; lamps.material.onBeforeCompile = (sh) => { f(sh); // beyond some 800 m a lamp is smaller than its smallest dot: it pales instead, or whole quarters on the horizon burn out white
+  sh.vertexShader = 'attribute float aPower; varying float vFade;\n' + sh.vertexShader.replace(' vHs = ', ' vFade = aPower*clamp(pow(gl_PointSize / 3.2, 1.5), 0.05, 1.0); vHs = ').replace('max(gl_PointSize, 3.2)', 'max(gl_PointSize, 2.6)'); sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('diffuseColor.a *= mix(', 'diffuseColor.a *= vFade * mix('); }; lamps.material.customProgramCacheKey = () => 'halo far'; }
 // the pool of light each street lamp throws on the ground: a soft warm disc under the lamp head, so streets are lit at night instead of black
 let grids;
 { const t0 = performance.now(); const { pos, size, deck } = LAMPS;
@@ -1932,9 +2283,9 @@ let grids;
   LAMPS.stats.msEven = Math.round(performance.now() - t0); } // night.js
 const lampPools = (() => {
   const n = lampPos.length / 3, g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2);
-  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: `varying vec2 vP; varying float vG; void main() { vP = position.xz; vG = length(instanceMatrix[1].xyz); /* the height of a flat disc carries its strength */ gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: POOL.frag }), n);
+  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 }, uLampR: lampU.uLampR }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 vP, vPw; varying float vG; void main() { vP = position.xz; vPw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xz; vG = length(instanceMatrix[1].xyz); /* the height of a flat disc carries its strength */ gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vPw; uniform vec3 uLampR;\n' + POOL.frag.replace('void main() {', 'void main() { vec2 lu = abs((vPw - uLampR.xy) / 288.0 - 0.5); if (uLampR.z > 0.01 && max(lu.x, lu.y) < 0.5) discard; /* round the viewer the ground takes its light from the light map (light.js) */') }), n);
   const d = new THREE.Object3D(); for (let k = 0; k < n; k++) { const q = LAMPS.deck && LAMPS.deck.get(k); if (q) { d.position.set(q[0], q[1], q[2]); d.scale.set(q[3] * POOL.reach, LAMPS.gain[k], q[3] * POOL.reach); } else { d.position.set(lampPos[k * 3], 0.07, lampPos[k * 3 + 2]); d.scale.set(LAMPS.size[k] * POOL.reach, LAMPS.gain[k], LAMPS.size[k] * POOL.reach); } d.updateMatrix(); m.userData.under = true; m.setMatrixAt(k, d.matrix); }
   m.renderOrder = 3; const parts = chunked(m, 420, 2600); return { material: m.material, set visible(v) { for (const p of parts) p.userData.off = !v; } };
 })();
@@ -2000,11 +2351,16 @@ function shapeSub(S, s0, s1) { // polyline along the shape between two distances
 }
 // a GTFS shape laid onto the road graph: sampled every 4 m, each sample moved to the centreline of the road it runs along
 // (heading-aligned, one-way aware, preferring to stay on the same or a connected edge). Same along-route parameter as the raw shape.
-function snapShape(S) {
+function snapShape(S, until = Infinity) { // with a time to end by: nothing yet, and the next call goes on from there
   if (S.snap) return S.snap;
+  if(linkedRoute && !S.row){
+    const reference=linkedRoute(S);
+    if(reference)return S.snap=reference;
+  }
   // the cheapest row of roads over the whole line, not the nearest road at each place: hopping to a road beside it, to one that does not join, or to one on another level costs
-  const pts = [], cum = [], Q = [], F = [], joined = (a, b) => a === b || ea[a] === ea[b] || ea[a] === eb[b] || eb[a] === ea[b] || eb[a] === eb[b]; let cost = [0], prev = [null]; onRamps(1);
-  for (let s = 0; ; s = Math.min(S.len, s + 4)) {
+  const { cum, Q, F } = (S.row ||= { cum: [], Q: [], F: [], cost: [0], prev: [null], s: 0 }), pts = [], joined = (a, b) => a === b || ea[a] === ea[b] || ea[a] === eb[b] || eb[a] === ea[b] || eb[a] === eb[b]; let { cost, prev } = S.row; onRamps(1);
+  for (let s = S.row.s, n = 1; ; s = Math.min(S.len, s + 4), n++) {
+    if (n % 8 === 0 && performance.now() > until) { Object.assign(S.row, { cost, prev, s }); onRamps(0); return null; }
     const p = shapePoint(S, s), a = shapePoint(S, Math.max(0, s - 3)), b = shapePoint(S, Math.min(S.len, s + 3));
     let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; const near = nearEdges(p[0], p[1], 26), C = [];
     for (const q of near) { const dot = q.dx * dx + q.dy * dy, k = q.d + 12 * (1 - Math.abs(dot)) + (ed[q.e] && dot < -0.3 ? 25 : 0); C.push({ e: q.e, x: q.px, y: q.py, k, a: Math.atan2(q.dy, q.dx), z: 0 }); }
@@ -2013,7 +2369,7 @@ function snapShape(S) {
     Q.push(C); F.push(f2); cost = c2; prev = C; cum.push(s); if (s >= S.len) break;
   }
   onRamps(0); for (let i = Q.length - 1, j = cost.indexOf(Math.min(...cost)); i >= 0; i--) { pts[i] = [Q[i][j].x, Q[i][j].y]; j = F[i][j]; }
-  return (S.snap = { pts, cum, len: S.len });
+  S.row = null; return (S.snap = { pts, cum, len: S.len });
 }
 function alignedEdge(x, y, dx, dy) { // the road under a point, for lane geometry
   let best = -1, bs = Infinity;
@@ -2218,15 +2574,23 @@ const busTone = (mt) => { if (!mt.color) return; if (!mt.userData.c0) { mt.userD
   mt.color.copy(mt.userData.c0).multiplyScalar(1 - 0.28 * busNight); if (mt.userData.self) mt.emissive.setScalar(0.11 * busNight); }; // its own livery, faintly: the street light it catches
 const fadeOf = () => new THREE.InstancedBufferAttribute(new Float32Array(MAXB).fill(1), 1); busKitGeo.setAttribute('aFade', fadeOf());
 const busKit = new THREE.InstancedMesh(busKitGeo, fading(new Lit({ vertexColors: true })), MAXB); busKit.count = 0; Object.assign(busKit.userData, { ride: 'x', half: 4.2 }); busKit.castShadow = true; busKit.frustumCulled = false; busGroup.add(busKit);
+const farKitGeo=distantChassis(colored);
+farKitGeo.setAttribute('aFade',fadeOf());
+const farKit=new THREE.InstancedMesh(farKitGeo,busKit.material,MAXB);
+farKit.count=0;
+Object.assign(farKit.userData,{ride:'x',half:4.2});
+farKit.castShadow=true;
+farKit.frustumCulled=false;
+busGroup.add(farKit);
 // A single shared street probe follows the closest detailed vehicle.
 let busShadow, busProbe, probeDistance = Infinity, ribs;
-const probeMatrix = new THREE.Matrix4(), busMaps = new Map();
+const probeMatrix = new THREE.Matrix4(), carProbeMatrix = new THREE.Matrix4(), busMaps = new Map();
 function opMesh(op, style, detail, doors = 0, rear = false) {
   const key = style ? [style[1],detail,doors,rear].join('/') : LIVERY[op] ? op : '_generic';
   let m = opMeshes.get(key); if (m) return m;
   const L = LIVERY[op] || GENERIC, small = LOWQ || PHONE.matches;
   const model = detail && !rear ? coachModel(small, colored) : null;
-  const geo = rear ? trailerGeometry(colored) : model ? model.geo : busBodyGeo.clone();
+  const geo = rear ? trailerGeometry(colored,!detail) : model ? model.geo : busBodyGeo.clone();
   geo.setAttribute('aFade', fadeOf());
   const face = (name, original, kind = name) => {
     const mapKey = [style?.[1],detail,name,kind === 'side' && rear, name === 'right' && doors].join('/');
@@ -2238,7 +2602,7 @@ function opMesh(op, style, detail, doors = 0, rear = false) {
     roofMat, floorMat, face('right', () => sideTexture(L,true),'side'), face('left', () => sideTexture(L,false),'side')];
   if (detail) {
     busProbe ??= reflections(small);
-    for (const i of [0,1,4,5]) if (materials[i] !== floorMat) busProbe.finish(materials[i], i === 0, busU.uBusN, SUN_DIR);
+    for (const i of [0,1,4,5]) if (materials[i] !== floorMat) busProbe.finish(materials[i], i === 0, busU.uBusN, SUN_DIR,skyU);
   }
   if (model || rear) {
     const hardware = new Lit({ vertexColors:true, roughness:.43, metalness:.24 });
@@ -2251,15 +2615,16 @@ function opMesh(op, style, detail, doors = 0, rear = false) {
   for (const mt of m.material) busTone(mt);
   m.count = 0; m.castShadow = true; m.frustumCulled = false; m.userData = { kind: 'bus', ride: 'x', half: 4.2, slots: new Int32Array(MAXB) }; busGroup.add(m); opMeshes.set(key, m); return m;
 }
-// LED sign atlas: 2 columns x 64 rows of 1024x32 px slots; the shader samples it as a dot matrix and scrolls long destinations
-const NUM_PX_FN = 0; const SLOT_H = 40, SIGN_DOTS_X = 110, SIGN_DOTS_Y = 20, PX_PER_DOT = SLOT_H / SIGN_DOTS_Y, NUM_DOTS = 36, SIGN_ROWS = Math.floor(2048 / SLOT_H), NUM_PX = NUM_DOTS * (SLOT_H / SIGN_DOTS_Y);
+// Two columns of 1024 x 40 slots. Keep three dots dark between the line and its scrolling destination.
+const NUM_PX_FN = 0; const SLOT_H = 40, SIGN_DOTS_X = 110, SIGN_DOTS_Y = 20, PX_PER_DOT = SLOT_H / SIGN_DOTS_Y, NUM_DOTS = 36, DEST_DOT = NUM_DOTS + 3, SIGN_ROWS = Math.floor(2048 / SLOT_H), NUM_PX = NUM_DOTS * (SLOT_H / SIGN_DOTS_Y);
 const atlasCanvas = document.createElement('canvas'); atlasCanvas.width = 2048; atlasCanvas.height = 2048;
 const atlasCtx = atlasCanvas.getContext('2d'); atlasCtx.fillStyle = '#000'; atlasCtx.fillRect(0, 0, 2048, 2048);
 const atlasTex = new THREE.CanvasTexture(atlasCanvas); atlasTex.minFilter = atlasTex.magFilter = THREE.NearestFilter; atlasTex.generateMipmaps = false;
 const signSlots = new Map(), freeSlots = []; for (let i = SIGN_ROWS * 2 - 1; i >= 1; i--) freeSlots.push(i); // slot 0 stays blank
 let atlasDirty = false, atlasUploaded = 0;
-function signSlot(r) {
-  const en = r.toEn && Math.floor(performance.now() / 4500) % 2 === 1, destTxt = en ? r.toEn : (r.to || '');
+function signSlot(r, now) {
+  const en = r.toEn && r.toEn !== r.to && Math.floor(now / SIGN_PERIOD) % 2 === 1;
+  const destTxt = en ? r.toEn : (r.to || '');
   const key = `${r.line}|${destTxt}`; let sl = signSlots.get(r.id);
   if (!sl) { const i = freeSlots.pop(); if (i == null) return null; sl = { i, key: '', w: 0, seen: 0 }; signSlots.set(r.id, sl); }
   sl.seen = clock;
@@ -2268,9 +2633,11 @@ function signSlot(r) {
     c.fillStyle = '#000'; c.fillRect(x0, y0, 1024, SLOT_H); c.fillStyle = '#fff'; c.textBaseline = 'middle';
     c.font = '700 34px Heebo, Arial, sans-serif'; c.direction = 'ltr'; c.textAlign = 'center'; c.fillText(r.line === '?' ? '' : r.line, x0 + NUM_DOTS * PX_PER_DOT / 2, y0 + SLOT_H / 2 + 1, NUM_DOTS * PX_PER_DOT - 2);
     const dest = destTxt; c.font = '700 30px Heebo, Arial, sans-serif'; c.direction = en ? 'ltr' : 'rtl'; c.textAlign = 'right';
-    const tw = Math.min(1024 - NUM_PX - 4, Math.ceil(c.measureText(dest).width) + 4); c.fillText(dest, x0 + NUM_PX + tw, y0 + SLOT_H / 2 + 1, 960);
+    const tw = Math.min(3 * (SIGN_DOTS_X - DEST_DOT) * PX_PER_DOT, Math.ceil(c.measureText(dest).width) + 4);
+    c.fillText(dest, x0 + NUM_PX + tw - 2, y0 + SLOT_H / 2 + 1, Math.max(1, tw - 4));
     sl.w = tw; atlasDirty = true;
   }
+  sl.shift = signOffset(sl.w, (SIGN_DOTS_X - DEST_DOT) * PX_PER_DOT, en, now);
   return sl;
 }
 const signGeo = (() => {
@@ -2278,10 +2645,10 @@ const signGeo = (() => {
   const side = new THREE.PlaneGeometry(1.5, 0.27); side.translate(3.2, 2.48, 1.285);
   return mergeGeometries([front, side]);
 })();
-const signAttr = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3), 3); signGeo.setAttribute('aSign', signAttr);
+const signAttr = new THREE.InstancedBufferAttribute(new Float32Array(400 * 4), 4); signGeo.setAttribute('aSign', signAttr);
 const signMat = new THREE.ShaderMaterial({
-  uniforms: { uAtlas: { value: atlasTex }, uTime: { value: 0 } },
-  vertexShader: `attribute vec3 aSign; varying vec2 vUv; varying vec3 vSign;
+  uniforms: { uAtlas: { value: atlasTex } },
+  vertexShader: `attribute vec4 aSign; varying vec2 vUv; varying vec4 vSign;
     void main() { vUv = uv; vSign = aSign;
       vec3 p = position;
       // A negative slot width selects the narrower display of the detailed bodies.
@@ -2290,17 +2657,17 @@ const signMat = new THREE.ShaderMaterial({
         if (p.x > 6.) { p.z *= .54; p.y = 2.774 + (p.y - 2.82)*.8; } // between the two badges
       }
       gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`,
-  fragmentShader: `uniform sampler2D uAtlas; uniform float uTime; varying vec2 vUv; varying vec3 vSign;
+  fragmentShader: `uniform sampler2D uAtlas; varying vec2 vUv; varying vec4 vSign;
     const float DX = ${SIGN_DOTS_X}.0, DY = ${SIGN_DOTS_Y}.0, NUM = ${NUM_DOTS}.0, PX = ${PX_PER_DOT.toFixed(5)}, SH = ${SLOT_H}.0, NP = ${NUM_DOTS * PX_PER_DOT}.0;
+    float atlasX(float x) {
+      if (x < NUM) return x * PX;
+      if (x < ${DEST_DOT}.0) return -1.;
+      float offset = (x - ${DEST_DOT}.0) * PX + vSign.w;
+      return offset < 0. || offset > vSign.z ? -1. : NP + offset;
+    }
     void main() {
       vec2 dot = vec2(floor(vUv.x * DX), floor((1.0 - vUv.y) * DY));
-      float px;
-      if (dot.x < NUM) px = (dot.x + 0.5) * PX;
-      else {
-        float vis = (DX - NUM) * PX, w = vSign.z, local = (dot.x - NUM + 0.5) * PX;
-        if (w <= vis) { px = NP + local - (vis - w); if (px < NP) px = -1.0; } // right-aligned, Hebrew reads from the right
-        else { float off = mod(uTime * 26.0, w + vis); px = NP + local + w - off; if (px < NP || px > NP + w) px = -1.0; }
-      }
+      float px = atlasX(dot.x + .5);
       float lit = 0.0;
       if (px >= 0.0) { vec2 a = vec2((vSign.x * 1024.0 + px) / 2048.0, 1.0 - (vSign.y * SH + (dot.y + 0.5) * PX) / 2048.0); lit = step(0.45, texture2D(uAtlas, a).r); }
       vec2 f = fract(vec2(vUv.x * DX, (1.0 - vUv.y) * DY)) - 0.5; float round = smoothstep(0.48, 0.32, length(f));
@@ -2308,18 +2675,14 @@ const signMat = new THREE.ShaderMaterial({
       // from further away single LEDs are smaller than a pixel and the dot grid turns to noise: blend to the filtered glyphs, drawn solid and brighter
       float far = smoothstep(0.3, 0.75, max(fwidth(vUv.x * DX), fwidth(vUv.y * DY)));
       if (far > 0.0) {
-        float cxd = vUv.x * DX, pxs;
-        if (cxd < NUM) pxs = cxd * PX;
-        else { float vis = (DX - NUM) * PX, w = vSign.z, local = (cxd - NUM) * PX;
-          if (w <= vis) { pxs = NP + local - (vis - w); if (pxs < NP) pxs = -1.0; }
-          else { float off = mod(uTime * 26.0, w + vis); pxs = NP + local + w - off; if (pxs < NP || pxs > NP + w) pxs = -1.0; } }
+        float pxs = atlasX(vUv.x * DX);
         float ls = 0.0; if (pxs >= 0.0) { vec2 a2 = vec2((vSign.x * 1024.0 + pxs) / 2048.0, 1.0 - (vSign.y * SH + (1.0 - vUv.y) * DY * PX) / 2048.0); ls = smoothstep(0.18, 0.5, texture2D(uAtlas, a2).r); }
         led = mix(led, mix(vec3(0.05, 0.04, 0.03), vec3(1.0, 0.7, 0.16) * 1.9, ls), far);
       }
       gl_FragColor = vec4(led + vec3(0.015), 1.0);
     }`,
 });
-const signMesh = new THREE.InstancedMesh(signGeo, signMat, 400); signMesh.count = 0; Object.assign(signMesh.userData, { ride: 'x', half: 4.2 }); signMesh.frustumCulled = false; busGroup.add(signMesh);
+gfxMoves(signMat); const signMesh = new THREE.InstancedMesh(signGeo, signMat, 400); signMesh.count = 0; Object.assign(signMesh.userData, { ride: 'x', half: 4.2 }); signMesh.frustumCulled = false; busGroup.add(signMesh);
 // Red Line light rail (Tevel): three-car tram on its track, translucent where the track runs underground
 await tick();
 // ---- light rail: a five-section low-floor tram, 33 m. Each section is its own piece, so the train bends through curves.
@@ -2402,7 +2765,7 @@ function tramSet(ghost) {
   for (const kind of ['cab', 'short', 'mid']) {
     const n = kind === 'mid' ? 80 : 160, front = kind === 'cab' ? mk(tramEnd(false), tramEnd(true)) : dark;
     const m = new THREE.InstancedMesh(tramGeometry(kind), [front, dark, roof, dark, mk(tramSide(kind, true, false), tramSide(kind, true, true)), mk(tramSide(kind, false, false), tramSide(kind, false, true)), kitMat], n); setTimeout(() => Object.assign(m.userData, { ride: 'x', half: 2 }));
-    m.count = 0; m.castShadow = !ghost; m.frustumCulled = false; m.userData = { kind: 'bus', slots: new Int32Array(n) }; busGroup.add(m); set[kind] = m;
+    m.count = 0; m.castShadow = !ghost; m.frustumCulled = false; m.userData = { kind: 'bus', slots: new Int32Array(n) }; busGroup.add(m); set[kind] = m; for (const q of m.material) SINKS.mark(q, 'SK_OFF'); /* rails do not go down with the road */
   }
   return set;
 }
@@ -2427,15 +2790,23 @@ const lblCtx = lblCanvas.getContext('2d');
 const lblTex = new THREE.CanvasTexture(lblCanvas); lblTex.colorSpace = THREE.SRGBColorSpace; lblTex.generateMipmaps = false; lblTex.minFilter = THREE.LinearFilter;
 const lblSlots = new Map(); let lblNext = 0, lblDirty = false; const lblKeyOf = [];
 function lblSlot(text, color) {
-  const key = `${text}|${color}`; let sl = lblSlots.get(key); if (sl) return sl;
-  const i = lblNext++ % (LBL_COLS * LBL_ROWS); if (lblKeyOf[i]) lblSlots.delete(lblKeyOf[i]); lblKeyOf[i] = key;
+  const key = `${text}|${color}`; let sl = lblSlots.get(key);
+  if (sl) { sl.used=frame; return sl; }
+  // Never overwrite a UV assigned to another visible route in this draw.
+  const count=LBL_COLS*LBL_ROWS;
+  let i=lblNext++ % count;
+  for (let n=0; lblSlots.get(lblKeyOf[i])?.used===frame; n++) {
+    if (n+1===count) return null;
+    i=lblNext++ % count;
+  }
+  if (lblKeyOf[i]) lblSlots.delete(lblKeyOf[i]); lblKeyOf[i] = key;
   const x0 = (i % LBL_COLS) * LBL_W, y0 = Math.floor(i / LBL_COLS) * LBL_H, c = lblCtx;
   c.clearRect(x0, y0, LBL_W, LBL_H); c.font = '700 30px Heebo, Arial, sans-serif';
   const bw = Math.min(LBL_W - 4, Math.max(44, Math.ceil(c.measureText(text).width) + 22));
   c.beginPath(); c.roundRect(x0 + 2, y0 + 3, bw, LBL_H - 6, 9); c.fillStyle = color; c.fill(); c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.stroke();
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillText(text, x0 + 2 + bw / 2, y0 + LBL_H / 2 + 1, bw - 8);
   const W = lblCanvas.width, H = lblCanvas.height;
-  sl = { u0: x0 / W, u1: (x0 + bw + 4) / W, v0: 1 - (y0 + LBL_H) / H, v1: 1 - y0 / H, w: bw + 4 }; lblSlots.set(key, sl); lblDirty = true; return sl;
+  sl = { u0: x0 / W, u1: (x0 + bw + 4) / W, v0: 1 - (y0 + LBL_H) / H, v1: 1 - y0 / H, w: bw + 4, used:frame }; lblSlots.set(key, sl); lblDirty = true; return sl;
 }
 const MAXL = 700;
 const lblGeo = new THREE.InstancedBufferGeometry(); { const pl = new THREE.PlaneGeometry(1, 1); pl.translate(0, 0.5, 0); lblGeo.index = pl.index; lblGeo.setAttribute('position', pl.attributes.position); lblGeo.setAttribute('uv', pl.attributes.uv); }
@@ -2445,37 +2816,51 @@ const lblMat = new THREE.ShaderMaterial({
   uniforms: { uTex: { value: lblTex }, uRes: { value: new THREE.Vector2(1, 1) } }, transparent: true, depthTest: false, depthWrite: false,
   vertexShader: `attribute vec3 iPos; attribute vec4 iUv; attribute vec2 iSize; attribute float iA; uniform vec2 uRes; varying vec2 vUv; varying float vA;
     void main() { vec4 c = projectionMatrix * viewMatrix * vec4(iPos, 1.0); c.xy += position.xy * iSize * 2.0 / uRes * c.w; vUv = vec2(mix(iUv.x, iUv.z, uv.x), mix(iUv.y, iUv.w, uv.y)); vA = iA; gl_Position = c; }`,
-  fragmentShader: `uniform sampler2D uTex; varying vec2 vUv; varying float vA; void main() { vec4 t = texture2D(uTex, vUv); if (t.a * vA < 0.02) discard; gl_FragColor = vec4(t.rgb, t.a * vA); }`,
+  fragmentShader: `uniform sampler2D uTex; varying vec2 vUv; varying float vA; void main() { vec4 t = texture2D(uTex, vUv); if (t.a * vA < 0.02) discard; gl_FragColor = vec4(t.rgb, t.a * vA);${lively(0.4)} }`,
 });
-const lblMesh = new THREE.Mesh(lblGeo, lblMat); lblMesh.frustumCulled = false; lblMesh.renderOrder = 20; scene.add(lblMesh);
-let lblRects = []; let showLabels = true, lineFilter = null; const v3 = new THREE.Vector3();
-function updateLabels() {
-  const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight; lblMat.uniforms.uRes.value.set(W, H);
-  const camD = camera.position.distanceTo(controls.target); lblRects = []; /* labels float above the deck the vehicle is on */ let n = 0;
-  if (!showLabels || cockpitOn || !busGroup.visible || (camD > 7000 && !lineFilter)) { lblGeo.instanceCount = 0; return; } // from the driver's seat the signs on the buses themselves do the job
-  const cand = [];
-  for (let i = 0; i < busMesh.count; i++) {
-    const sl = busSlots[i]; if (!sl || !sl.r.line || sl.r.line === '?') continue;
-    v3.set(sl.s.x, (sl.r.rail || sl.r.train ? 5.4 : 4.4) + busLevel(sl.r, sl.s.x, sl.s.y, sl.s.yaw), -sl.s.y); const d = v3.distanceTo(camera.position); if (camera.position.y < 25 && d > 240 && sl.r.id !== follow && !lineFilter) continue; /* down in the street, only the vehicles one could see */ v3.project(camera);
-    if (v3.z > 1 || v3.x < -1.1 || v3.x > 1.1 || v3.y < -1.1 || v3.y > 1.1) continue;
-    const sel = sl.r.id === follow, dim = lineFilter && !lineFilter.has(String(sl.r.lineRef));
-    cand.push({ sl, d: sel ? -1 : dim ? d + 1e6 : d, sx: (v3.x + 1) / 2 * W, sy: (1 - v3.y) / 2 * H, sel, dim });
+const lblMesh = new THREE.Mesh(lblGeo, lblMat);
+lblMesh.name = 'Route labels'; lblMesh.frustumCulled = false; lblMesh.renderOrder = 20; scene.add(lblMesh);
+const lblRects = [], v3 = new THREE.Vector3();
+let showLabels = $('t-labels').checked, lineFilter = null;
+
+// The canvas fills the viewport. Cache the other controls' CSS rectangles
+// instead of forcing layout after every update of the bus clock or panel.
+const lblControls = ['panel','search','mapbtns','info','hint','help'].map($);
+let lblBounds, lblDir;
+const lblObserver = new ResizeObserver(() => { lblBounds = null; });
+for (const el of [...lblControls,renderer.domElement]) lblObserver.observe(el);
+const labelLayout = createLabelLayout({
+  grid:bgrid, cell:BCELL, limit:MAXL, tileHeight:LBL_H,
+  anchor:(p,i,sl) => vehicleAnchor(p,i,sl,tramSolid.mid,HILL.hillAt,rideLevel,sink.depth),
+  covered:p => BR.H.near(p.x,-p.z) && level(p.x,-p.z)+HILL.hillAt(p.x,-p.z)>p.y,
+  tile:r => lblSlot((r.train ? (isEn() ? 'Train ' : 'רכבת ') : '')+r.line,r.rail ? TRAM_RED : opColor(r.op)),
+});
+function updateLabels(now) {
+  const res = renderer.getSize(lblMat.uniforms.uRes.value);
+  if (!lblBounds || lblDir !== document.documentElement.dir) {
+    lblDir = document.documentElement.dir;
+    lblBounds = lblControls.filter(el => !el.hidden)
+      .map(el => el.getBoundingClientRect()).filter(b => b.width && b.height);
   }
-  cand.sort((a, b) => a.d - b.d);
-  const grid = new Map(), CS = 48; const hit = (x0, y0, x1, y1) => { for (let gx = Math.floor(x0 / CS); gx <= Math.floor(x1 / CS); gx++) for (let gy = Math.floor(y0 / CS); gy <= Math.floor(y1 / CS); gy++) for (const r of grid.get(gx * 1000 + gy) || []) if (x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1]) return true; return false; };
-  for (const c of cand) {
-    if (n >= MAXL) break;
-    const color = c.sl.r.rail ? '#d7192d' : opColor(c.sl.r.op), slot = lblSlot((c.sl.r.train ? (isEn() ? 'Train ' : 'רכבת ') : '') + c.sl.r.line, color);
-    const sc = c.sel ? 0.7 : 0.5, w = slot.w * sc, h = LBL_H * sc;
-    const x0 = c.sx - w / 2, y1 = c.sy, y0 = y1 - h, x1 = x0 + w;
-    if (!c.sel && hit(x0, y0, x1, y1)) continue;
-    for (let gx = Math.floor(x0 / CS); gx <= Math.floor(x1 / CS); gx++) for (let gy = Math.floor(y0 / CS); gy <= Math.floor(y1 / CS); gy++) { const k = gx * 1000 + gy; let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push([x0, y0, x1, y1]); }
-    const fade = c.dim ? 0.3 : lineFilter ? 1 : Math.max(0, Math.min(1, 1 - (c.d - 3500) / 2500)); // a selected line keeps its labels at any distance
-    lPos.setXYZ(n, c.sl.s.x, (c.sl.r.rail || c.sl.r.train ? 5.4 : 4.4), -c.sl.s.y); lUv.setXYZW(n, slot.u0, slot.v0, slot.u1, slot.v1); lSize.setXY(n, w, h); lA.setX(n, c.sel ? 1 : fade);
-    lblRects.push([x0, y0, x1, y1, c.sl]); n++;
+  // updateBuses refreshed the view matrix. Following can move it again.
+  if (follow != null) camera.updateMatrixWorld();
+  const labels = labelLayout({camera, width:res.x, height:res.y, small:LOWQ || PHONE.matches, now,
+    rides:busGroup.visible && !cockpitOn ? busSlots : null,
+    selectedOnly:!showLabels,
+    follow, filter:lineFilter, controls:lblBounds});
+  lblRects.length = 0;
+  const n = lblGeo.instanceCount = labels.length;
+  lblMesh.visible = n > 0;
+  if (!n) return;
+  for (let i=0; i<n; i++) {
+    const q=labels[i], slot=q.slot;
+    // The projected rectangle and the shader share exactly one raised anchor.
+    lPos.setXYZ(i,q.x,q.y,q.z);
+    lUv.setXYZW(i,slot.u0,slot.v0,slot.u1,slot.v1);
+    lSize.setXY(i,q.w,q.h); lA.setX(i,q.alpha);
+    lblRects.push([q.left,q.top,q.right,q.bottom,q.sl]);
   }
-  lblGeo.instanceCount = n;
-  uploadPrefix(lPos, n); uploadPrefix(lUv, n); uploadPrefix(lSize, n); uploadPrefix(lA, n);
+  uploadPrefix(lPos,n); uploadPrefix(lUv,n); uploadPrefix(lSize,n); uploadPrefix(lA,n);
   if (lblDirty) { lblTex.needsUpdate = true; lblDirty = false; }
 }
 // headlights and tail lights at dusk and night (glow sprites at the front and rear corners of each bus)
@@ -2497,8 +2882,14 @@ function endLights(x, y, yaw, bx, by, byaw, head, tail) { // the lamps of a long
   if (nLights + 2 > HL_MAX) return; const zf = rideLevel(x, y, yaw), zb = rideLevel(bx, by, byaw);
   for (const sd of [1, -1]) { const i = nLights * 3; headArr[i] = x + Math.cos(yaw) * 0.15 + Math.sin(yaw) * 0.75 * sd; headArr[i + 1] = head ? 1.65 + zf : -1000; headArr[i + 2] = -(y + Math.sin(yaw) * 0.15 - Math.cos(yaw) * 0.75 * sd); tailArr[i] = bx - Math.cos(byaw) * 0.15 + Math.sin(byaw) * 0.75 * sd; tailArr[i + 1] = tail ? 1.65 + zb : -1000; tailArr[i + 2] = -(by - Math.sin(byaw) * 0.15 - Math.cos(byaw) * 0.75 * sd); nLights++; }
 }
-const liveRides = new Map(), routeCache = new Map();
-const TRN = createTrains({ J: D.trains, rails: M.rails, stops: TR.stops, routes: ROUTES, world, Lit, lowq: LOWQ, glowMats: tramGlowMats, night: () => nightF, ends: (ref) => routeCache.get(ref)?.ends });
+import {routeSupplement,operatorFallback,dateOfService} from './route-supplement.mjs?v=141';
+const liveRides = new Map();
+const routeCache=routeSupplement(async(refs,date)=>{
+  const query=new URLSearchParams({limit:'1000',line_refs:refs.join(','),date_from:date,date_to:date});
+  const response=await fetch(API+'/gtfs_routes/list?'+query,{signal:AbortSignal.timeout(12000)});
+  return response.ok?response.json():null;
+});
+const TRN = createTrains({ J: D.trains, rails: M.rails, stops: TR.stops, routes: ROUTES, world, Lit, lowq: LOWQ, glowMats: tramGlowMats, night: () => nightF, ends: (ref) => replayMode ? undefined : routeCache.get(ref)?.ends });
 const API = 'https://open-bus-stride-api.hasadna.org.il';
 const [LON0, LAT0] = M.origin, [KX, KY] = M.k;
 // ------------------------------------------------------------------ photographic ground: Google Photorealistic 3D Tiles through Cesium ion
@@ -2554,6 +2945,7 @@ function laneGeom(e) { // lanes in the bus's direction, lane width, and offset o
   const per = Math.max(1, Math.floor(L / 2)), lw = w / 2 / per; return { perDir: per, laneW: lw, right: w / 2 - lw / 2 };
 }
 await tick();
+let luna;
 // ------------------------------------------------------------------ places: marinas, beaches, tiled roofs, the park lakes, the big wheel
 {
   const o3 = new THREE.Object3D(), flat = (g, c) => colored(g.index ? g.toNonIndexed() : g, c);
@@ -2616,17 +3008,20 @@ await tick();
   // ---- tiled hip roofs on small pre-1931 houses (Neve Tzedek, Jaffa, the Templer houses of Sarona)
   const tile = new THREE.Color();
   tiledRoofs = roofPages(world, stream,
-    grain(new Lit({ vertexColors: true, side: THREE.DoubleSide }), LAYER.tiles, 3.0, 0.8),
-    tileRoof, BR.sinkSteps); let nRoofs = 0, nCand = 0;
+    tiled(new Lit({ vertexColors: true, side: THREE.DoubleSide }), matU, MAT_GLSL),
+    tileRoof, BR.sinkSteps,!LOWQ); let nRoofs = 0, nCand = 0;
   await tick();
   const addHip = (b, minFill) => {
-    if (!b.pts || b.lm || b.vols || b.roofed || b.pts.length > 16 || b.h > 16 || b.h < 3) return;
-    const A = Math.abs(signedArea(b.pts)); if (A < 30 || A > 900) return;
-    const X = axisOf(b.pts), du = X.u1 - X.u0, dv = X.v1 - X.v0; if (A / (du * dv) < minFill) return; // only near-rectangles
-    let { ux, uy, u0, u1, v0, v1 } = X; if (dv > du) { [ux, uy] = [-uy, ux]; [u0, u1, v0, v1] = [v0, v1, -X.u1, -X.u0]; }
-    const hv = (v1 - v0) / 2, um = (u0 + u1) / 2, vm = (v0 + v1) / 2, rise = Math.min(3.0, hv * 0.55);
+    if (!b.pts || b.lm || b.vols || b.roofed || b.roofForm === 'flat' || b.onRoad || b.hidden ||
+        b.pts.length > 48 || b.h > (b.roofForm ? 22 : 16) || b.h < 3) return;
+    const A = Math.abs(signedArea(b.pts)); if (A < 24 || A > (b.roofForm ? 1800 : 1100)) return;
+    // The longest walls give a stable axis even for a near-square
+    // footprint. Point covariance was biased toward corners with a notch.
+    const axis=b.box || boxOf(b.pts);
+    if (axis.fill < (b.roofForm ? .42 : minFill-.07) || axis.hv < 1.05 || b.br) return;
+    const rise = Math.min(3.0,axis.hv*(b.roofForm==='skillion' ? .30 : .50));
     { const o = b.i * 4; if (roofC[o + 3] !== 255) tile.setRGB(roofC[o] / 255, roofC[o + 1] / 255, roofC[o + 2] / 255, THREE.SRGBColorSpace); else tile.setHSL(0.035 + hash(b.i + 0.3) * 0.02, 0.5 + hash(b.i + 0.6) * 0.12, 0.42 + hash(b.i + 0.9) * 0.1); }
-    tiledRoofs.add(b.pts, { x: X.cx + um * ux - vm * uy, y: X.cy + um * uy + vm * ux, ux, uy, hu: (u1 - u0) / 2, hv }, b.h - 0.05, rise, [tile.r, tile.g, tile.b]);
+    tiledRoofs.add(b.pts, { ...axis, form:b.roofForm }, b.h - 0.05, rise, [tile.r, tile.g, tile.b],b.hl);
     b.roofed = true; nRoofs++;
   };
   for (const [x, y] of D.roofs) { // buildings OpenStreetMap tags with a pitched roof
@@ -2638,55 +3033,136 @@ await tick();
     if (!b.onRoad && (roofC[b.i * 4 + 3] === 1 || (roofC[b.i * 4 + 3] === 255 && b.style === 1 && hash(b.i) < 0.85))) addHip(b, 0.6); // and every roof that is tiled in the aerial photograph
   }
   await tick();
-  const treeNearSafe = (x, y) => { for (let dx = -12; dx <= 12; dx += 6) for (let dy = -12; dy <= 12; dy += 6) if (underBuilding(x + dx, y + dy)) return true; return false; }; // room for the wheel's footprint
-  // ---- the big wheel at Luna Park
-  const lp = D.areas.find((a) => a.n === 'לונה פארק');
-  if (lp) { const I = ringInfo(lp.r[0]); for (let k = 0; k < 80 && (underBuilding(I.cx, I.cy) || treeNearSafe(I.cx, I.cy)); k++) { I.cx += (hash(k) - 0.5) * 30; I.cy += (hash(k + 0.5) - 0.5) * 30; }
-    const R = 23, cy = R + 5, steel = new Lit({ color: 0xe6e8ea }), G = new THREE.Group(); G.position.set(I.cx, 0, -I.cy); G.rotation.y = 0.5;
-    const add = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; G.add(o); return o; };
-    add(new THREE.TorusGeometry(R, 0.45, 6, 48), steel).position.y = cy; add(new THREE.TorusGeometry(R * 0.55, 0.25, 6, 36), steel).position.y = cy;
-    for (let i = 0; i < 12; i++) { const s = add(new THREE.CylinderGeometry(0.16, 0.16, R * 2, 5), steel); s.position.y = cy; s.rotation.z = (i / 12) * Math.PI; }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const leg = add(new THREE.CylinderGeometry(0.4, 0.55, cy * 1.06, 6), steel); leg.position.set(sx * 6.5, cy / 2, sz * 2.2); leg.rotation.z = -sx * 0.25; }
-    const cols = [0xe2574c, 0xf2c744, 0x2f7fc8, 0x4fb06a];
-    for (let i = 0; i < 20; i++) { const a2 = (i / 20) * Math.PI * 2, gd = add(new THREE.BoxGeometry(1.9, 1.9, 1.5), new Lit({ color: cols[i % 4] })); gd.position.set(Math.cos(a2) * R, cy + Math.sin(a2) * R - 1.4, 0); }
-    world.add(G); }
+  luna=await buildPark({world,Lit,low:LOWQ,routes:ridePaths,buildings:B.list,hillAt:HILL.hillAt,roads:R.list,inside:inFootprint,
+    treeGap:(x,y)=>treeNear(x,y,3),yieldBatch:tick});
+  M.counts.parkPiers=luna.supports;
   M.counts.boats = sails.length + motors.length + rows.length; M.counts.umbrellas = umbs.length; M.counts.lifeguardHuts = huts.length; M.counts.tiledRoofs = nRoofs; M.counts.tiledRoofCandidates = nCand;
   Object.defineProperty(M.counts, 'roofSamples', { enumerable:true, get:tiledRoofs.samples });
 }
 await tick();
-const near = await createNear({ yieldBatch: tick, world, tgrid, TCELL, lamps: [], lowq: LOWQ, Lit, treeOk: (tr) => showGen || tr[3] !== 0 }); // detailed trees and lamp posts around the viewer only
+const near = await createNear({ camera, ground:HILL.hillAt, gather: !LOWQ && gfxWanted, yieldBatch: tick, world, tgrid, TCELL, lamps: [], lowq: LOWQ, Lit, treeOk: (tr) => showGen || tr[3] !== 0 }); // detailed trees and lamp posts around the viewer only
 await tick();
-const grounds = await createGrounds({ yieldBatch: tick, rails: M.rails, standing: (list) => standingCoaches({ world, Lit, lowq: LOWQ }, list), world, Lit, grain, stone: LAYER.concrete, surface, flatLayer, lowq: LOWQ, J: D.grounds, planting: D.planting, tiles: D.gnd, areas: D.areas, paths: R.list.filter((r) => !DRIVE.has(rcls(r)) && r.pts), roadGap, railGap, inFootprint, treeNear, water: (x, y) => groundKind(x, y) === 'water',
+// Both grass layers query the same cached fixtures at render time.
+// Tall dry tufts can lean up to .70 m from the root in the largest
+// batch. Keep their tips clear of the painted cycleway as well.
+const tuftClear = (x,y)=>furniture.tuftClear(x,y) && !ST.onRide(x,y,.71);
+const grounds = await createGrounds({ tuftClear, yieldBatch: tick, rails: M.rails, standing: (list) => standingCoaches({ world, Lit, lowq: LOWQ }, list), world, Lit, grain, stone: LAYER.concrete, surface, flatLayer, lowq: LOWQ, J: D.grounds, planting: D.planting, tiles: D.gnd, areas: D.areas, paths: R.list.filter((r) => !DRIVE.has(rcls(r)) && r.pts), roadGap, railGap, inFootprint, treeNear, water: (x, y) => groundKind(x, y) === 'water',
   deck: (x, y) => { let h = 0; for (const b of fgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)) || []) { let c = false; for (let i = 0, j = b.pts.length - 1; i < b.pts.length; j = i++) { const [a, e] = b.pts[i], [f, g] = b.pts[j]; if ((e > y) !== (g > y) && x < (f - a) * (y - e) / (g - e) + a) c = !c; } if (c) h = Math.max(h, b.h); } return h; },
   furn: (x, y, r, k) => { const c = furniture.cell; for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((y - r) / c); j <= Math.floor((y + r) / c); j++) for (const it of furniture.build(i, j).placements) if (it[0] === k && Math.hypot(it[1] - x, it[2] - y) < r) return true; return false; } }); // sports grounds, cemeteries, stations, depots, yards, power lines
 await tick();
-const planting = createPlanting({ world, leafMat: near.leafMat, lowq: LOWQ, D: D.planting, areas: D.areas, paths: R.list.filter((r) => !DRIVE.has(rcls(r))), free: (x, y) => !inFootprint(x, y) && roadGap(x, y) > 3, grassy: (x, y) => ST.at(x, y) === 6 || !ST.covers(x, y) }); // hedges, flower beds, grass blades
-const waters = createWater({ world, Lit, lowq: LOWQ, areas: D.areas, kinds: D.pools });
+const pathFree=await gardenPaths(R.list.filter(r=>WALK.has(rcls(r))||rcls(r)==='cycleway'),tick,
+  r=>rcls(r)==='cycleway' && ST.bikes.has(r.i));
+// openPaving uses the visible cycle paint after its kerb correction.
+// Keep pedestrian paths and unpainted cycleways clear as well.
+renewShelters=shelterGround(shownStops,roadGap,(x,y,r)=>
+  openPaving(x,y,r) && pathFree.withoutRedrawn(x,y,r) && treeNear(x,y,2)>.98+r &&
+  !inFootprint(x,y) && !groundKind(x,y) && railGap(x,y)>1.9+r);
+const planting = createPlanting({ world, leafMat: near.leafMat, leafDepth: near.leafDepth, plants: near.plants, lowq: LOWQ, D: D.planting, areas: D.areas, pathFree, free: (x, y) => !craftFloor(x,y,.15) && !onApron(x,y,.82) && !inFootprint(x, y) && roadGap(x, y) > 3 && !HABIMA.covers(x, y), grassy: (x, y) => (!ST.covers(x, y) || [[0, 0], [.75, .75], [-.75, .75], [.75, -.75], [-.75, -.75]].every(([u, v]) => ST.at(x + u, y + v) === 6)) && tuftClear(x,y), pave: (x, y, r) => openPaving(x,y,r) && roadGap(x,y)>r && !inFootprint(x,y) }); // hedges, flower beds, grass blades
+{
+  const here=(x,y)=>(x>-836&&x<-704&&y>-14&&y<28)||(x>381&&x<547&&y>3813&&y<3860);
+  const poles=lampList.filter(q=>here(q[0],q[1]));
+  for(const p of signalPoles)if(here(p.x,p.y))poles.push([p.x,p.y]);
+  plantBeds(planting,(x,y,r)=>treeNear(x,y,r)>=r && !inShelter(x,y,r) &&
+    !poles.some(p=>(p[0]-x)**2+(p[1]-y)**2<r*r));
+}
+{
+  const nearby=lampList.filter(([x,y])=>x< -2050&&x> -2300&&y>0&&y<540);
+  parkBluffs({world,Lit,grain,LAYER,lowq:LOWQ,areas:D.areas,planting,SURF,surface,flatLayer,
+    level,pathFree,openPaving,treeNear,roadGap,inside:inFootprint,freePole:(x,y)=>!nearby.some(([u,v])=>(x-u)**2+(y-v)**2<1.7)});
+}
+{
+  const nearby=lampList.filter(([x,y])=>x>980&&x<1225&&y>1600&&y<1710);
+  const poles=signalPoles.filter(p=>p.x>980&&p.x<1225&&p.y>1600&&p.y<1710);
+  stationRefuges({world,Lit,planting,SURF,surface,flatLayer,pathFree,treeNear,roadGap,
+    freePole:(x,y)=>!nearby.some(([u,v])=>(x-u)**2+(y-v)**2<1.12)&&
+      !poles.some(p=>(p.x-x)**2+(p.y-y)**2<1.02)});
+}
+const waters = createWater({ world, Lit, lowq: LOWQ, areas: D.areas, kinds: D.pools, raised:new Set([spiegelPool,...kauDeck.map(d=>d.pool)]) });
 await tick();
 const kirya = await createKirya({ stream, sink: BR.sinkSteps, yieldBatch: tick, world, Lit, grain, LAYER, surface, flatLayer, lowq: LOWQ, glow: glowTex, list: B.list, rails: M.rails, inside: inFootprint, roadGap, railGap, treeGap: (x, y) => treeNear(x, y, 4) });
 await tick();
-const bridgeStats = await BR.build({ stream, yieldBatch: tick, world, Lit, grain, LAYER, surface, SURF, lowq: LOWQ, inside: inFootprint, roadGap }); furnCtx.solid = (x, y) => kirya.solid(x, y) || grounds.kept(x, y); furnCtx.huts = HUTS; await tick();
+rabinSquare({world,Lit,SURF,surface,flatLayer,lowq:LOWQ,treeNear,roadGap});
+airfield({world,Lit,SURF,surface,flatLayer,areas:D.areas});
+buildEshkol({world,Lit,grain,LAYER,hillAt:HILL.hillAt,lowq:LOWQ,SURF,surface});
+spoilBanks({world,Lit,areas:D.areas,treeNear,pathFree,inside:inFootprint,roadGap,SURF,surface,lowq:LOWQ});
+controlDetail({world,Lit,seat:HILL.seatOwned,grain,lowq:LOWQ},B.list[controlId]);
+const bridgeStats = await BR.build({ stream, yieldBatch: tick, world, Lit, grain, LAYER, surface, SURF, lowq: LOWQ, inside: inFootprint, roadGap }); furnCtx.solid = (x, y) => kirya.solid(x, y) || grounds.kept(x, y) || HABIMA.covers(x, y) || !!furnCtx.stands?.(x, y); furnCtx.huts = HUTS; furnCtx.cls = ST.at; furnCtx.shopAt = (() => { const G = new Map(); for (const q of FRONTS.placed) { const k = Math.floor(q.x / 12) * 100003 + Math.floor(q.y / 12); (G.get(k) || G.set(k, []).get(k)).push(q); } return (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((Math.floor(x / 12) + i) * 100003 + Math.floor(y / 12) + j) || []) if (Math.hypot(q.x - x, q.y - y) < r + (q.w || 3) / 2) return true; return false; }; })(); furnCtx.path = (r) => /^(footway|pedestrian|path)$/.test(rcls(r)); furnCtx.door = (x, y) => { try { return doorNear(x, y); } catch { return 99; } }; furnCtx.nearCross = (() => { const G = new Map(); for (const p of furnCtx.crossings) { const k = Math.floor(p.x / 10) * 100003 + Math.floor(p.y / 10); (G.get(k) || G.set(k, []).get(k)).push(p); } return (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((Math.floor(x / 10) + i) * 100003 + Math.floor(y / 10) + j) || []) if (Math.hypot(p.x - x, p.y - y) < r + p.w / 2 && Math.abs((p.x - x) * Math.cos(p.a) + (p.y - y) * Math.sin(p.a)) < r) return true; return false; }; })(); await tick();
 await tick();
+furnCtx.allenby = allenbySite({R,rcls,names:M.streets,gap:roadGap,inside:inFootprint});
 const furniture = await createFurniture(furnCtx, tick); // everything that stands in the street, around the viewer only
 await tick();
-await buildFixes({ yieldBatch: tick, world, Lit, lowq: LOWQ, gap: roadGap }, FIX); // sun roofs, tents and building sites
+await buildFixes({ yieldBatch: tick, world, Lit, lowq: LOWQ, gap: roadGap, onRide:ST.onRide }, FIX); // sun roofs, tents and building sites
 await tick();
-const coast = await buildCoast({ yieldBatch: tick, D, prep: COAST, levels: LEVELS, list: B.list, treeGap: (x, y) => treeNear(x, y, 4), SH: SHORE, seaU, skyU, world, Lit, grain, LAYER, surface, flatLayer, lowq: LOWQ, roadGap, inside: inFootprint, groundKind, pathGap: (() => { const G = new Map(), C = 20; for (const r of R.list) if (WALK.has(rcls(r))) for (let i = 0; i + 1 < r.pts.length; i++) { const [a, b] = r.pts[i], [c, d] = r.pts[i + 1]; if (a > -900) continue; for (let x = Math.floor((Math.min(a, c) - 3) / C); x <= Math.floor((Math.max(a, c) + 3) / C); x++) for (let y = Math.floor((Math.min(b, d) - 3) / C); y <= Math.floor((Math.max(b, d) + 3) / C); y++) { const k = x * 100003 + y; if (!G.has(k)) G.set(k, []); G.get(k).push([a, b, c, d]); } } return (x, y) => { let m = 99; for (const [a, b, c, d] of G.get(Math.floor(x / C) * 100003 + Math.floor(y / C)) || []) { const e = c - a, f = d - b, t = Math.max(0, Math.min(1, ((x - a) * e + (y - b) * f) / (e * e + f * f || 1))); m = Math.min(m, Math.hypot(x - a - e * t, y - b - f * t)); } return m; }; })() });
+const coast = await buildCoast({ terrain:HILL.hillAt, pathFree, yieldBatch: tick, D, prep: COAST, levels: LEVELS, list: B.list, treeGap: (x, y) => treeNear(x, y, 4), SH: SHORE, seaU, skyU, world, Lit, grain, LAYER, surface, flatLayer, lowq: LOWQ, roadGap, inside: inFootprint, groundKind, pathGap: (() => { const G = new Map(), C = 20; for (const r of R.list) if (WALK.has(rcls(r))) for (let i = 0; i + 1 < r.pts.length; i++) { const [a, b] = r.pts[i], [c, d] = r.pts[i + 1]; if (a > -900) continue; for (let x = Math.floor((Math.min(a, c) - 3) / C); x <= Math.floor((Math.max(a, c) + 3) / C); x++) for (let y = Math.floor((Math.min(b, d) - 3) / C); y <= Math.floor((Math.max(b, d) + 3) / C); y++) { const k = x * 100003 + y; if (!G.has(k)) G.set(k, []); G.get(k).push([a, b, c, d, pavedEdges.has(r.i)]); } } return (x, y, gate=false) => { let m = 99; for (const [a, b, c, d, boundary] of G.get(Math.floor(x / C) * 100003 + Math.floor(y / C)) || []) { if(gate && boundary)continue; const e = c - a, f = d - b, t = Math.max(0, Math.min(1, ((x - a) * e + (y - b) * f) / (e * e + f * f || 1))); m = Math.min(m, Math.hypot(x - a - e * t, y - b - f * t)); } return m; }; })() });
+if (coast.counts?.shore?.spots) plantLate([...coast.counts.shore.spots, ...PALMS], { getTile, tgrid, TCELL, KIND, FAR, treeMat, world });
+const farTrees = await farPics.then((pictures) => pictures && createFarTrees({ Lit, KIND, pictures, sunDir: SUN_DIR, gather: !LOWQ && gfxWanted, low: LOWQ, solid: FAR_ROUGH.round }));
+if (farTrees) { let n = 0; for (const t of tiles.values()) { if (++n % 40 === 0) await tick(); farTrees.dress(t, world); } }
+const JAFFA = LOWQ ? null : buildStairs({ world, Lit, grain, LAYER, roads: R.list, cls: rcls, inside: inFootprint, gap: roadGap, green: onGreen, tree: treeNear });
 await tick();
-const shops = createShops({ world, Lit, lowq: LOWQ, placed: FRONTS.placed }), gates = createGates({ world, Lit, grain, lowq: LOWQ, glow: lampGlow, list: GATES, names: M.names, tree: treeNear });
+const shops = createShops({ world, Lit, lowq: LOWQ, placed: HABIMA.shops(FRONTS.placed) }), gates = createGates({ world, Lit, grain, lowq: LOWQ, glow: lampGlow, list: GATES, names: M.names, tree: treeNear });
 await tick();
+const clubLight=new Lit({vertexColors:true,roughness:.48,emissive:0xffb470,emissiveIntensity:0});
+function installCourt() {
+  const options={list:B.list,lowq:LOWQ,Kit:TowerKit};
+  const mats=[grain(new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.62})),
+    new Lit({vertexColors:true,transparent:true,opacity:.54,depthWrite:false,
+      side:THREE.DoubleSide,roughness:.105,metalness:.13,envMapIntensity:1.22}),
+    waters.poolFinish];
+  const install=(name,geometry,materials=mats,shadows=1)=>geometry.forEach((g,i)=>{
+    if(!g.attributes.position.count)return;
+    const o=new THREE.Mesh(g,materials[i]);
+    o.raycast=()=>{};
+    o.castShadow=i<shadows;
+    o.receiveShadow=true;
+    o.name=name;
+    world.add(o);
+  });
+  const apron=new THREE.Mesh(boathouseApron(TowerKit),grain(new Lit({vertexColors:true,roughness:.78})));
+  apron.raycast=()=>{};
+  apron.receiveShadow=true;
+  flatLayer(apron,.096);
+  world.add(apron);
+  install('Daniel Rowing Centre',shellHouse({...options,seat:HILL.seatOwned}),[
+    mats[0], grain(new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.54,metalness:.29})),mats[1],clubLight
+  ],2);
+  install('Namal Tel Aviv',portDetails({...options,roofC}),[
+    portFinish(new Lit({vertexColors:true,roughness:.49,metalness:.3}),LOWQ),
+    new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.59,metalness:.22}),
+    new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.106,metalness:.17,envMapIntensity:1.16})
+  ],2);
+  install('HaYarkon / HaRav Kook',buildCourt(options).map(k=>k.geometry()));
+  install('Kaufmann / coastal hotels',hotelDetails({...options,areas:D.areas,seat:HILL.seatOwned}),[
+    terraceFinish(grain(new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.62})),LOWQ),mats[1],mats[2]]);
+  mats[1].userData.mirror=true;
+  install('Spiegel Garden / Hilton',spiegelDetails({...options,areas:D.areas,terrain:HILL.hillAt}),[
+    terraceFinish(grain(new Lit({vertexColors:true,side:THREE.DoubleSide,roughness:.62})),LOWQ),mats[1],mats[2]]);
+  mats[2]=waters.basinFinish;
+  install('Beit Tsuri / KKL',ramatDetails({...options,frameOf,terrain:HILL.hillAt,seat:HILL.seatOwned}));
+}
+installCourt();
 const towers = createTowers({ world, Lit, grain, lowq: LOWQ, tab: twTab, list: twList, canvasTex });
 await tick();
-const civic = await createCivic({ yieldBatch: tick, world, Lit, grain, lowq: LOWQ, canvasTex, open: (x, y) => roadGap(x, y) > 0.6 && railGap(x, y) > 1.8 });
+const potted = []; // shrubs of planters and terraces: known.js
+const civic = await createCivic({ list: B.list, plant: (...q) => potted.push(q), yieldBatch: tick, skip: HABIMA.REPLACED, world, Lit, grain, lowq: LOWQ, canvasTex, open: (x, y) => roadGap(x, y) > 0.6 && railGap(x, y) > 1.8 });
+const known = buildKnown({ world, Lit, surface, flat: flatLayer, lowq: LOWQ, canvasTex, plants: near.plants, leafMat: near.leafMat, leafDepth: near.leafDepth, potted, list: B.list });
 await tick();
-const kinds = await createKinds({ yieldBatch: tick, world, Lit, grain, lowq: LOWQ, chunks, roofC, tab: twTab, list: B.list, gap: roadGap, inside: inFootprint }, KD), kindsNear = createTowers({ world, Lit, grain, lowq: LOWQ, tab: twTab, list: KD.done, canvasTex }); // roof plant, hall roofs, sails, doors; solid fins and mullions near the viewer
+const habima = await HABIMA.create({ world, Lit, terrain:HILL.hillAt, lowq: LOWQ, canvasTex, gap: roadGap, pause: tick, sky: skyU, taken: (x, y) => furniture.taken(x, y, .45) || roadGap(x, y) < .4 }); await tick();
+const floods = createFloodlights({ world, list: B.list, roads: R.list, street: (r) => STREET.has(rcls(r)), river: coast.river, edges: coast.edges, lowq: LOWQ }); coast.hour = () => hourNow(); coast.trees = () => tgrid; { const was = habima.still; habima.still = (...a) => { was.apply(habima, a); coast.still(...a); }; } // bathers and guests of the beach bars come with the guests of the square
+const roofPlant = [];
+const kinds = await createKinds({ rooms: roofPlant, yieldBatch: tick, world, Lit, grain, lowq: LOWQ, chunks, roofC, tab: twTab, list: B.list, gap: roadGap, inside: inFootprint }, KD), kindsNear = createTowers({ world, Lit, grain, lowq: LOWQ, tab: twTab, list: KD.done, canvasTex }); // roof plant, hall roofs, sails, doors; solid fins and mullions near the viewer
 await tick();
-const facades = createFacades({ world, Lit, grain, lowq: LOWQ, inside: inFootprint, street: (x, y) => roadGap(x, y) < 3, blocked: (x, y) => inFootprint(x, y) || roadGap(x, y) < 0.35 || railGap(x, y) < 2.2,
+const facades = createFacades({ camera, openPaving, ground:HILL.hillAt, world, Lit, grain, lowq: LOWQ, inside: inFootprint, street: (x, y) => roadGap(x, y) < 3, blocked: (x, y) => inFootprint(x, y) || roadGap(x, y) < 0.35 || railGap(x, y) < 2.2,
   cells(x, y, r) { const S = new Set(); for (let i = Math.floor((x - r) / BCELL); i <= Math.floor((x + r) / BCELL); i++) for (let j = Math.floor((y - r) / BCELL); j <= Math.floor((y + r) / BCELL); j++) for (const b of fgrid.get(i * 100003 + j) || []) if (!b.hidden) S.add(b); return [...S]; } }); // solid balconies, frames, awnings on the houses around the viewer
+const relief = createRelief({ world, camera, Lit, grain, glow: lampGlow, lowq: LOWQ, list: B.list, items: facades.skyline });
 const cellsNear = (x, y, r) => { const S = new Set(); for (let i = Math.floor((x - r) / BCELL); i <= Math.floor((x + r) / BCELL); i++) for (let j = Math.floor((y - r) / BCELL); j <= Math.floor((y + r) / BCELL); j++) for (const b of fgrid.get(i * 100003 + j) || []) S.add(b); return [...S]; };
 await tick();
-const entrances = createEntrances({ world, Lit, grain, surface, flat: flatLayer, lowq: LOWQ, data: ENT, list: B.list, tiled: (b) => !rkTile(b), cells: cellsNear, inside: inFootprint, pave: (x, y, m) => ST.clear(x, y, m), gap: roadGap, wet: (x, y) => !!groundKind(x, y), rail: railGap, tree: treeNear, green: onGreen, wall: (b) => wallColour(b.style, (b.seed || 0) / 255, b.paint).map((v) => Math.pow(v, 2)),
+const entrances = createEntrances({ cls: ST.at,
+  plotGround: (x,y) => ST.covers(x,y) ? ST.at(x,y) : null,
+  plotWalkFree: (x,y,r) => pathFree(x,y,r) && !ST.onRide(x,y,r) && !ST.onLanding(x,y,r),
+  loadedTiles: () => ST.count().tiles, wallNear: furnCtx.wallNear, plants: near.plants, leafMat: near.leafMat, leafDepth: near.leafDepth, world, Lit, grain, surface, flat: flatLayer, lowq: LOWQ, data: ENT, list: B.list, tiled: () => true /* pergolas, dishes and aerials: rooftops.js */, cells: cellsNear, inside: inFootprint, pave: (x, y, m) => ST.clear(x, y, m), gap: roadGap, wet: (x, y) => !!groundKind(x, y), rail: railGap, tree: treeNear, green: onGreen, wall: (b) => wallColour(b.style, (b.seed || 0) / 255, b.paint).map((v) => Math.pow(v, 2)),
   stop: (x, y, r) => shownStops.some((s) => Math.abs(s.x - x) < r && Math.hypot(s.x - x, s.y - y) < r) }); // doors, number plates, pillars' lobbies, front yards
+const rooftops = await createRooftops({ roofShade, world, Lit, grain, lowq: LOWQ, chunked, list: B.list, readings:roofReadings, heaters: roofFixtures.heaters, rooms: roofFixtures.rooms, plant: roofPlant, pitched: new Set((KD.roofs || []).map((r) => r.b)), tick, tiled: (b) => !rkTile(b), wall: (b) => wallColour(b.style, (b.seed || 0) / 255, b.paint).map((v) => Math.pow(v, 2)) });
+Object.assign(M.counts, { heaters: rooftops.stat.heaters, stairHouses: rooftops.stat.rooms });
 const localDetail = D.entj.keys && neighborhood(D.entj.keys,
   key => fetchLayer('near-' + key, dataRelease).then(r => r.json()),
   entrances.replaceDetails,
@@ -2701,9 +3177,9 @@ const localDetail = D.entj.keys && neighborhood(D.entj.keys,
 localDetail?.update(controls.target.x, -controls.target.z, camera.position.distanceTo(controls.target));
 
 await tick();
-function treeNear(x, y, rad) { // distance to the nearest tree trunk within rad (rad <= TCELL)
+function treeNear(x, y, rad, skip=null) { // distance to the nearest tree trunk within rad (rad <= TCELL)
   let bd = rad; const cx = Math.floor(x / TCELL), cy = Math.floor(y / TCELL);
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tr of tgrid.get((cx + i) * 100003 + cy + j) || []) { if (tr[7] === 0) continue; /* not drawn */ const d = Math.hypot(tr[0] - x, tr[1] - y); if (d < bd) bd = d; }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const tr of tgrid.get((cx + i) * 100003 + cy + j) || []) { if (tr[7] === 0 || tr===skip) continue; /* not drawn */ const d = Math.hypot(tr[0] - x, tr[1] - y); if (d < bd) bd = d; }
   return bd;
 }
 const BODY = [[6, 1.3], [6, -1.3], [-6, 1.3], [-6, -1.3], [0, 1.3], [0, -1.3], [3, 1.3], [3, -1.3], [-3, 1.3], [-3, -1.3]]; // outline sample points of a 12 x 2.6 m bus
@@ -2808,6 +3284,7 @@ function poseFor(a, update) {
 const goesUp = (r) => { if (r.upK === undefined && r.rt) r.upK = r.rt.st.some((i) => /קומה [67]/.test(TR.stops[i][3])); return !!r.upK; }; // its line calls at the upper floors of the central bus station
 const onWay = (r) => { const t = r.rt; if (t && t.lev === undefined) t.lev = t.sh >= 0 ? lineLevel(snapShape(SHAPES[t.sh]).pts, goesUp(r)) : null; onRamps(goesUp(r) ? 2 : 1, t ? t.lev : null); }; // the levels of the line's own route decide which of several decks above each other a bus is on
 const busLevel = (r, x, y, yaw) => { onWay(r); const z = rideLevel(x, y, yaw); onRamps(0); return z; };
+const fleetFrustum=fleetView();
 let busFrameNo = 0;
 // Match upper-floor bus paths to the actual ramp ribbon. The road graph
 // may instead have snapped them to a parallel street underneath it.
@@ -2857,10 +3334,30 @@ function alignRamp(r, path, fixed) {
     path[i].y += y * scale;
   }
 }
-const DRV = createDrivers({ hinge: followHinge, ramp: alignRamp, long: (r) => !!(fleetStyle(r.opRef) && articulatedDoors(r.veh)), agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
-  seen: (x, y) => camera.position.distanceTo(controls.target) < 2500 && Math.hypot(x - camera.position.x, -y - camera.position.z) < 1500, cars: () => (life && life.traffic ? life.traffic.cars : []), go: (x, y, w) => (life && life.traffic && life.traffic.goFor ? life.traffic.goFor(x, y, w) : true) });
-let stepMs = 6; // milliseconds a frame for new paths and lines; a simulation takes all it needs
-function* driven() { for (const r of liveRides.values()) if (r.p.length > 1) { if (r.opSeen !== r.op || r.rtSeen !== r.rt) { r.opSeen = r.op; r.rtSeen = r.rt; r.byRail = TRN.isRail(r); } if (r.byRail && TRN.classify(r)) continue; if (r.op === 'תבל' && r.rt) r.rail = true; yield r; } }
+const DRV = createDrivers({ hinge: followHinge, ramp: alignRamp, tramTracks: M.rails, long: (r) => !!(fleetStyle(r.opRef) && articulatedDoors(r.veh)), agrid, ACELL, gx, gy, ea, eb, ed, ec, ew, elanes, classes: RC, nearEdges, bodyFits, axis: roadAxis, trunk: trunkGap, treeNear, depth: roadDepth, solid: underBuilding, lev: rideLevel, level: (r, x, y, yaw) => busLevel(r, x, y, yaw), shapes: SHAPES, under: underground, snap: snapShape, route, zebras: byK(['crossing']), legs(r) { if (!r.noShape || (r.legs && r.legs[0] && r.legs[0].shape)) { r.noShape = true; r.legs = r.match = r.cand = r.sp = null; } prepareRide(r); return r.legs; },
+  focused: (r) => r.id===follow,
+  distance2: (x,y) => (camera.position.x-x)**2+(camera.position.z+y)**2,
+  seen: (x, y) => camera.position.distanceToSquared(controls.target) < 2500*2500 && (x-camera.position.x)**2+(y+camera.position.z)**2 < (camera.position.y<25 ? 600*600 : 1500*1500), /* down in the street a bus farther off is behind houses: it plans every fifth picture */ cars: () => (life && life.traffic ? life.traffic.cars : []), go: (x, y, w) => (life && life.traffic && life.traffic.goFor ? life.traffic.goFor(x, y, w) : true) });
+let stepMs = 4; // milliseconds a frame for new paths and lines; a simulation takes all it needs
+// Keep the iteration order of liveRides. Rail classification is defined
+// by operator, route and report count. All three change on ingestion or
+// deferred route lookup, never during camera or animation frames.
+const driveList=[],railList=[];
+let driveDirty=true;
+function driven() {
+  if(!driveDirty)return driveList;
+  driveList.length=railList.length=0;
+  for(const r of liveRides.values()){
+    const rail=TRN.isRail(r);
+    if(rail)railList.push(r); // also retain trains with just one report
+    if(r.p.length<2)continue;
+    if(rail && TRN.classify(r))continue;
+    if(r.op==='תבל' && r.rt)r.rail=true;
+    driveList.push(r);
+  }
+  driveDirty=false;
+  return driveList;
+}
 function setBusFade(geo, index, alpha) {
   const attr = geo.attributes.aFade;
   if (attr.array[index] === alpha) return;
@@ -2883,8 +3380,10 @@ function drawTrailer(joint, yaw, r, style, detail, slot, alpha) {
     ribs.count = 0; ribs.frustumCulled = false; ribs.userData.ride = 'x'; ribs.userData.half = .1;
     busGroup.add(ribs);
   }
-  for (let i=0; i<ribCount; i++) {
-    positionRib(dummy,joint,yaw,(i+.5)/ribCount);
+  const segments=detail?ribCount:4;
+  for (let i=0; i<segments; i++) {
+    positionRib(dummy,joint,yaw,(i+.5)/segments);
+    if(!detail){dummy.scale.x=1.55;dummy.updateMatrix();}
     ribs.setMatrixAt(ribs.count,dummy.matrix);
     setBusFade(ribs.geometry,ribs.count++,alpha);
   }
@@ -2892,27 +3391,64 @@ function drawTrailer(joint, yaw, r, style, detail, slot, alpha) {
   dummy.rotation.set(0,joint.angle,0); dummy.updateMatrix();
   putBody(opMesh(r.op,style,detail,joint.doors === 5 ? 2 : 1,true),slot,alpha,r.roll);
 }
+const busTimeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+let lastBusSecond, lastBusCount, lastBusEnglish;
 function updateBuses() {
+  const signNow = performance.now();
   busFrameNo++;
-  const live = [], railPoses = []; // drivers.js: every bus and tram has a driver; its place on its own line only ever grows
-  for (const q of DRV.step(busMesh.visible ? driven() : [], clock, frameDt, stepMs)) { const { r, d, s } = q, p = DRV.display(d,frameDt); if (d.hide) continue; r.why = d.why || 'drive';
-    if (d.rail) { s.under = d.under; railPoses.push({ r, d, s, x: p[0], y: p[1], yaw: p[2], sc: 1, hl: 16.5, train: true }); } else if (live.length < MAXB) live.push({ r, s, pose: p, sc: 1 }); }
+  fleetFrustum.begin(camera);
+  const railPoses=[];
+  const fleet=DRV.step(busMesh.visible ? driven() : [], clock, frameDt, stepMs < 1e6 && scriptMs > 12 ? 2 : stepMs);
   probeDistance = Infinity;
   if (ribs) ribs.count = 0;
-  let n = 0, ns = 0, kits = 0; for (const m of opMeshes.values()) m.count = 0;
-  nLights = 0; const lightsOn = nightF > 0.3;
+  let n = 0, ns = 0, kits = 0, distant=0; for (const m of opMeshes.values()) m.count = 0;
+  nLights = 0; const lightsOn = drivingLights > .012;
+  headPts.material.opacity=tailPts.material.opacity=drivingLights;
   if (lightsOn) { const cd = camera.position.distanceTo(controls.target); headPts.material.size = Math.min(9, Math.max(2.4, cd * 0.012)); tailPts.material.size = headPts.material.size * 0.66; }
   const tx = controls.target.x, ty = -controls.target.z, signR = camera.position.distanceTo(controls.target) < 1200 ? 650 : 0;
-  for (const a of live) {
-    if (!a.pose) continue; const r = a.r, [x, y, syaw] = a.pose, sc = a.sc;
-    { const o = r.drawn, d = o ? (x-o[0])*Math.cos(syaw)+(y-o[1])*Math.sin(syaw) : 0; // the wheels roll what the bus has moved
-      r.roll = ((r.roll || 0) + (Math.abs(d) < 5 ? d : 0)/.5) % (2*Math.PI); }
-    a.s.x = x; a.s.y = y; r.fx = x; r.fy = y; a.s.yaw = syaw; r.drawn = [x, y, syaw, clock]; r.drawnN = busFrameNo;
+  // Advance every presentation, including off-screen hinges. Only upload
+  // models which contribute to the camera, a shadow or nearby reflections.
+  const lowSun=SUN_DIR.y<.34;
+  for(const a of fleet){
+    const {r,d,s}=a;
+    const pose=DRV.display(d,frameDt);
+    if(d.hide)continue;
+    r.why=d.why || 'drive';
+    const x=pose[0], y=pose[1], syaw=pose[2], sc=1;
+    if(d.rail){
+      s.under=d.under;
+      railPoses.push({r,d,s,x,y,yaw:syaw,sc,hl:16.5,train:true});
+      continue;
+    }
+    if(n>=MAXB)continue;
+    const o=r.drawn;
+    if(!o){
+      r.drawn=[x,y,syaw,clock];
+      r.roll=r.roll||0;
+    }else{
+      if(o[0]!==x || o[1]!==y){
+        const delta=(x-o[0])*Math.cos(syaw)+(y-o[1])*Math.sin(syaw);
+        if(Math.abs(delta)<5)r.roll=(r.roll+delta/.5)%(2*Math.PI);
+        o[0]=x; o[1]=y;
+      }
+      o[2]=syaw; o[3]=clock;
+    }
+    s.x=r.fx=x; s.y=r.fy=y; s.yaw=syaw;
+    r.drawnN=busFrameNo;
+    const joint=r.joint=d.long ? busPose(r,x,y,syaw,busFrameNo) : null;
+    if(r.id!==follow && !fleetFrustum.visible(x,y,lowSun)){
+      busSlots[n++]=(a.slot??={r,s});continue;
+    }
+    const style=fleetStyle(r.opRef);
     dummy.position.set(x, 0.12, -y); dummy.rotation.set(0, syaw, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); onWay(r);
-    const style = fleetStyle(r.opRef);
-    const joint = style && busPose(r,x,y,syaw,busFrameNo) || null; r.joint = joint;
     const distance = camera.position.distanceTo(dummy.position);
     const detail = !!style && distance < (LOWQ || PHONE.matches ? 55 : 115);
+    // Preserve the ride and its slot for following, but omit its opaque exterior from the interior lens.
+    const lens = distance < 18 ? coachAlpha(x,y,syaw,joint,camera.position,rideLevel(x,y,syaw)-sink.depth) : 1;
+    const opacity = a.s.alpha * lens;
+    if (lens === 0 || (followView === 'driver' && r.id === follow && !a.s.under)) {
+      onRamps(0); busSlots[n++] = (a.slot??={r,s:a.s}); continue;
+    }
     if (lightsOn) addLights(x,y,syaw,12*sc,joint);
     if (joint) {
       dummy.position.set(joint.frontX,.12,-joint.frontY);
@@ -2921,17 +3457,27 @@ function updateBuses() {
     if (detail && distance < probeDistance) {
       probeMatrix.copy(dummy.matrix); probeDistance = distance;
     }
-    putBody(opMesh(r.op,style,detail,joint ? Math.min(3,joint.doors-1) : 0),n,a.s.alpha,r.roll);
-    if (!detail) {
-      busKit.setMatrixAt(kits, dummy.matrix);
-      setBusFade(busKitGeo, kits++, a.s.alpha);
+    const doors=joint ? Math.min(3,joint.doors-1) : 0;
+    let body=r.shell;
+    if(!body || r.shellPaint!==style || r.shellDoors!==doors || r.shellDetail!==detail || r.shellOp!==r.op){
+      body=r.shell=opMesh(r.op,style,detail,doors);
+      r.shellPaint=style;r.shellDoors=doors;r.shellDetail=detail;r.shellOp=r.op;
     }
-    if (signR && a.s.alpha > 0.9 && ns < 400 && Math.hypot(x - tx, y - ty) < signR) { const sl = signSlot(r); if (sl) { signMesh.setMatrixAt(ns, dummy.matrix); signAttr.setXYZ(ns, sl.i % 2, Math.floor(sl.i / 2), detail ? -Math.max(.01, sl.w) : sl.w); ns++; } }
-    if (joint) drawTrailer(joint,syaw,r,style,detail,n,a.s.alpha);
-    onRamps(0); busSlots[n] = { r, s: a.s }; n++;
+    putBody(body,n,opacity,r.roll);
+    if (!detail && distance>(LOWQ?165:355)) {
+      attachedCoach(farKit,distant,body);
+      setBusFade(farKitGeo,distant++,opacity);
+    } else if (!detail) {
+      attachedCoach(busKit,kits,body);
+      setBusFade(busKitGeo, kits++, opacity);
+    }
+    if (signR && opacity > 0.9 && ns < 400 && Math.hypot(x - tx, y - ty) < signR) { const sl = signSlot(r, signNow); if (sl) { attachedCoach(signMesh,ns,body); signAttr.setXYZW(ns, sl.i % 2, Math.floor(sl.i / 2), detail ? -Math.max(.01, sl.w) : sl.w, sl.shift); ns++; } }
+    if (joint) drawTrailer(joint,syaw,r,style,detail,n,opacity);
+    onRamps(0); busSlots[n] = (a.slot??={r,s:a.s}); n++;
   }
   if (ribs) uploadInstances(ribs);
   busKit.count = kits; uploadInstances(busKit);
+  farKit.count=distant;uploadInstances(farKit);
   for (const m of tramMeshes) m.count = 0;
   for (const { r, d, s, x, y, yaw, sc } of railPoses) {
     if (!trainClear(x, y, yaw)) continue; // under or through a building: not drawn
@@ -2945,17 +3491,24 @@ function updateBuses() {
       m.setMatrixAt(m.count, dummy.matrix); m.userData.slots[m.count++] = n; }
     busSlots[n] = { r, s }; n++;
   }
-  n = TRN.update(busMesh.visible ? liveRides.values() : [], clock, frameDt, busSlots, n, lightsOn ? endLights : null);
+  n = TRN.update(busMesh.visible ? railList : [], clock, frameDt, busSlots, n, lightsOn ? endLights : null);
   headPts.visible = tailPts.visible = lightsOn && nLights > 0; headGeo.setDrawRange(0, nLights); tailGeo.setDrawRange(0, nLights); uploadPrefix(headGeo.attributes.position, nLights); uploadPrefix(tailGeo.attributes.position, nLights);
   for (const m of tramMeshes) uploadInstances(m);
   busMesh.count = n; busSlots.length = n; /* nobody finds a vehicle of an earlier frame */ for (const m of opMeshes.values()) uploadInstances(m);
   signMesh.count = ns; uploadInstances(signMesh, signAttr);
   for (const [id, sl] of signSlots) if (clock - sl.seen > 5) { signSlots.delete(id); freeSlots.push(sl.i); }
   if (atlasDirty && performance.now() - atlasUploaded > 250) { atlasTex.needsUpdate = true; atlasDirty = false; atlasUploaded = performance.now(); }
-  signMat.uniforms.uTime.value = performance.now() / 1000; facadeUniforms.uTime.value = (performance.now() / 1000) % 1000;
+  facadeUniforms.uTime.value = (performance.now() / 1000) % 1000;
   if (!liveOk) return;
-  $('bus-clock').textContent = new Date(clock * 1000).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  $('bus-count').textContent = t('onMap', { n: nf(n) });
+  const sec=Math.floor(clock), en=isEn();
+  if(sec!==lastBusSecond){
+    $('bus-clock').textContent=busTimeFormat.format(sec*1000);
+    lastBusSecond=sec;
+  }
+  if(n!==lastBusCount || en!==lastBusEnglish){
+    $('bus-count').textContent=t('onMap',{n:nf(n)});
+    lastBusCount=n; lastBusEnglish=en;
+  }
 }
 const BB = { S: 32.022, W: 34.728, N: 32.152, E: 34.86 };
 async function getJSON(url, tries = 3) { // 25 s timeout per request, retried
@@ -2976,8 +3529,8 @@ async function pollLive() {
   if (!liveNewest) {
     if (!liveOk) { $('bus-note').textContent = t('stFind'); liveStage = 'stFind'; }
     const snaps = await getJSON(`${API}/siri_snapshots/list?limit=6&order_by=id%20desc`);
-    const sn = snaps.find((x) => x.etl_status === 'loaded') || snaps[0];
-    const [Y, Mo, Dd, h, mi] = sn.snapshot_id.split('/').map(Number), st = Date.UTC(Y, Mo - 1, Dd, h, mi);
+    const st = snapshotTime(snaps);
+    if (st === null) throw new Error('noSnapshot');
     from = new Date(st - 5 * 60e3); to = new Date(st + 2 * 60e3);
   } else from = new Date((liveNewest - 150) * 1000);
   rows = [];
@@ -2990,14 +3543,15 @@ async function pollLive() {
   }
   if (!replayMode) ingestRows(rows, Date.now() / 1000); // a collision-audit replay owns the rides
 }
-function ingestRows(rows, nowS) { // SIRI rows -> rides (shared by the live poll and the collision-audit replay)
+function ingestRows(rows, nowS) {
+  driveDirty=true; // SIRI rows -> rides (shared by the live poll and the collision-audit replay)
   const times = [];
   for (const w of rows) {
     const t = Math.floor(Date.parse(w.recorded_at_time) / 1000);
     if (!(t > nowS - 3600 && t < nowS + 60)) continue; // some records carry bogus future timestamps
     times.push(t);
     let r = liveRides.get(w.siri_ride__id);
-    if (!r) { r = { id: w.siri_ride__id, lineRef: w.siri_route__line_ref, line: '?', op: `operator ${w.siri_route__operator_ref}`, to: '', veh: w.siri_ride__vehicle_ref, opRef: w.siri_route__operator_ref, p: [] }; const meta = routeMeta(r.lineRef); if (meta) Object.assign(r, meta); liveRides.set(r.id, r); }
+    if (!r) { r = { id: w.siri_ride__id, lineRef: w.siri_route__line_ref, line: '?', op: `operator ${w.siri_route__operator_ref}`, to: '', veh: w.siri_ride__vehicle_ref, opRef: w.siri_route__operator_ref, p: [] }; const meta = routeMeta(r.lineRef); Object.assign(r,meta||operatorFallback(r.opRef,TR.agencies,OP_EN)); liveRides.set(r.id, r); }
     if (!r.p.some((p) => p.t === t)) {
       const pt = { t, x: (w.lon - LON0) * KX, y: (w.lat - LAT0) * KY, b: w.bearing || 0, v: w.velocity || 0 };
       if (!r.p.length || t > r.p[r.p.length - 1].t) r.p.push(pt); else { r.p.push(pt); r.p.sort((a, b) => a.t - b.t); r.legs = null; r.match = null; r.cand = null; }
@@ -3006,18 +3560,26 @@ function ingestRows(rows, nowS) { // SIRI rows -> rides (shared by the live poll
   const now = nowS;
   if (times.length) { times.sort((a, b) => a - b); const newest = times[Math.floor(times.length * 0.98)]; liveNewest = Math.max(liveNewest, newest); lagWant = Math.max(90, now - liveNewest + 120); if (!lagSet) clock = 0; /* the delay was a guess until now: the clock may go back this once, before any vehicle is drawn, or it would stand still until the guess is made up for */ if (!lagSet || Math.abs(lagWant - liveLag) > 400) { liveLag = lagWant; lagSet = true; } }
   for (const [id, r] of liveRides) if (r.p[r.p.length - 1].t < now - 1800) liveRides.delete(id);
-  // line numbers and operators: looked up in the background, buses show as soon as positions arrive
-  const missing = [...new Set([...liveRides.values()].filter((r) => !r.rt || (r.train && !r.to)).map((r) => r.lineRef))].filter((l) => !routeCache.has(l));
-  (async () => {
-    for (let i = 0; i < missing.length; i += 80) {
-      const day = new Date().toISOString().slice(0, 10);
-      const gq = new URLSearchParams({ limit: '1000', line_refs: missing.slice(i, i + 80).join(','), date_from: day, date_to: day });
-      const routes = await fetch(`${API}/gtfs_routes/list?${gq}`).then((r) => r.json()).catch(() => []);
-      routes.forEach((g) => routeCache.set(g.line_ref, { line: /^(nan|null|none|undefined|)$/i.test(String(g.route_short_name ?? '').trim()) ? '?' : g.route_short_name, /* the feed sends NaN for a line without a number */ op: g.agency_name, to: (g.route_long_name || '').split('<->').pop().split('-')[0], ends: (g.route_long_name || '').split('<->').map((q) => q.slice(0, q.lastIndexOf('-')).trim()) }));
-      for (const r of liveRides.values()) { const m = !r.rt && routeCache.get(r.lineRef); if (m) { Object.assign(r, m); r.set = null; } }
-    }
-  })();
-  for (const r of liveRides.values()) { const m = !r.rt && routeCache.get(r.lineRef); if (m) { Object.assign(r, m); r.set = null; } }
+  // The local feed supplies the operator even if an unpublished route's
+  // number and headsign have not arrived. A replay uses only local data.
+  if(!replayMode){
+    const refs=[];
+    for(const r of liveRides.values())if(!r.rt || (r.train && !r.to))refs.push(r.lineRef);
+    const fill=()=>{
+      if(replayMode)return;
+      for(const r of liveRides.values()){
+        if(r.rt)continue;
+        const fields=routeCache.get(r.lineRef);
+        if(!fields || r.supplement===fields)continue;
+        Object.assign(r,fields);
+        if(fields.op)r.opEn=OP_EN[fields.op]||'';
+        r.supplement=fields;r.set=null;
+        driveDirty=true;
+      }
+    };
+    routeCache.refresh(refs,dateOfService(nowS*1000),fill);
+    fill();
+  }
   return times;
 }
 function setStatus(ok, err) {
@@ -3026,8 +3588,8 @@ function setStatus(ok, err) {
   if (!ok) toastDone = false; // a later failure shows the pill again
   const badge = $('bus-badge'); badge.textContent = ok ? t('live') : t('offline'); badge.classList.toggle('live', ok);
   $('bus-retry').hidden = ok;
-  $('bus-note').textContent = ok ? t('noteOk', { m: Math.round(liveLag / 60) }) : t('noteErr', { e: err });
-  if (!ok) { $('bus-clock').textContent = '--:--'; $('bus-count').textContent = ''; }
+  $('bus-note').textContent = ok ? t('noteOk', { m: Math.round(liveLag / 60) }) : err === 'noSnapshot' ? t(err) : t('noteErr', { e: err });
+  if (!ok) { lastBusCount=lastBusSecond=undefined; $('bus-clock').textContent = '--:--'; $('bus-count').textContent = ''; }
 }
 let polling = false;
 let replayMode = false;
@@ -3046,7 +3608,7 @@ function updateToast() {
   const secs = Math.round((performance.now() - liveT0) / 1000);
   if (liveErr) {
     el.classList.add('err'); $('toast-spin').hidden = true; $('toast-retry').hidden = false;
-    $('toast-text').textContent = t('loadFail'); $('toast-sub').textContent = liveErr;
+    $('toast-text').textContent = t('loadFail'); $('toast-sub').textContent = liveErr === 'noSnapshot' ? t(liveErr) : liveErr;
     badge.textContent = t('offline'); badge.classList.remove('loading');
     return;
   }
@@ -3067,8 +3629,13 @@ function updateToast() {
 refreshLive(); setInterval(refreshLive, 60e3);
 
 // ------------------------------------------------------------------ time of day
+import { cityHour, daylight, easeWeather, smooth, weatherState, visibility as fogRange, surfaceWeather } from './daylight.mjs?v=141';
+// Fixed day uses the same ephemeris as the clock. A spring morning
+// lights the inland façades of the hotels and casts shadows toward the sea.
+const daySample=Date.UTC(2026,2,22,7,10);
+const dayHour=cityHour(daySample);
 const TOD = {
-  day: { top: 0x3f7fc6, sky: 0xc3d6e2, fog: 0xd3e2ea, hemi: [0xe2e8f0, 0xc9baa0, 0.74], sun: [0xffeccb, LOWQ ? 3.3 : 4.8], dir: [-0.45, 0.75, 0.48], night: 0, lamps: 0 },
+  day: { top: 0x3778bf, sky: 0xaccbdf, fog: 0xc3d7e7, hemi: [0xcadaf3, 0xc9baa0, 0.84], sun: !LOWQ && gfxWanted ? [0xfff0da, 5] : [0xffeccb, LOWQ ? 3.3 : 4.8], dir: daylight(daySample).dir, night: 0, lamps: 0 },
   dusk: { top: 0x3f5c98, sky: 0xe6c3a3, fog: 0xd3b9a6, hemi: [0xf0d8c8, 0x7a6f74, 0.75], sun: [0xffb27a, LOWQ ? 1.5 : 2.6], dir: [-0.9, 0.22, -0.3], night: 0.45, lamps: 0.6 },
   night: { top: 0x080d1a, sky: 0x262e46, /* the town lights its own sky: photograph of 25 February 2026 */ fog: 0x0f1a2c, hemi: [0x75799a, 0x6a5642, 1.5], sun: [0x8fa8d8, 0.4], dir: [0.4, 0.8, -0.3], night: 1, lamps: 1 },
 };
@@ -3076,44 +3643,95 @@ let todKey = 'now', nightF = 0, cloudF = 0; const WX_CLOUD = () => 0.28 + 0.72 *
 const cA = new THREE.Color(), cB = new THREE.Color();
 const lerpHex = (a, b, f) => cA.set(a).lerp(cB.set(b), f).getHex();
 function mixTod(a, b, f) { return { top: lerpHex(a.top, b.top, f), sky: lerpHex(a.sky, b.sky, f), fog: lerpHex(a.fog, b.fog, f), hemi: [lerpHex(a.hemi[0], b.hemi[0], f), lerpHex(a.hemi[1], b.hemi[1], f), a.hemi[2] + (b.hemi[2] - a.hemi[2]) * f], sun: [lerpHex(a.sun[0], b.sun[0], f), a.sun[1] + (b.sun[1] - a.sun[1]) * f], dir: a.dir.map((v, i) => v + (b.dir[i] - v) * f), night: a.night + (b.night - a.night) * f, lamps: a.lamps + (b.lamps - a.lamps) * f }; }
-function sunPos(d, lat, lon) { // solar azimuth (from north, clockwise) and elevation, radians
-  const rad = Math.PI / 180, n = d.getTime() / 86400000 + 2440587.5 - 2451545.0;
-  const L = (280.46 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * rad, lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, eps = (23.439 - 0.0000004 * n) * rad;
-  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
-  const H = (((18.697374558 + 24.06570982441908 * n) % 24) * 15 + lon) * rad - ra;
-  const el = Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(H));
-  const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(lat * rad) - Math.sin(lat * rad) * Math.cos(H));
-  return { az: (az + 2 * Math.PI) % (2 * Math.PI), el };
+// A single solar and weather state drives the sky, the lamps, the
+// irradiance map, the cars, the road materials and the driver's cab.
+const climate = weatherState();
+let forecast={...climate}, changedWeather=false, lastLight=0, lastEnv=-Infinity, skyDirty=false;
+let envCloud=0, envDay=0, drivingLights=0;
+let phoneSkyPower=1,phoneDirectPower=1;
+function streetBounce(){
+  // Phones use one hemispherical light with no environment map. Supply
+  // diffuse daylight between buildings, losing it gradually above roofs.
+  const fill=(1-nightF)*(1-.88*smooth(18,148,camera.position.y));
+  hemi.intensity=phoneSkyPower*(1+.54*fill);
+  sun.intensity=phoneDirectPower*(1-.086*fill);
 }
-function applyTod(T) {
-  const sunI = T.sun[1] * (1 - 0.55 * cloudF);
-  const grey = new THREE.Color(0x9aa4ab), kc = cloudF * 0.45 * (1 - T.night);
-  scene.background = new THREE.Color(T.sky).lerp(grey, kc); scene.fog = new THREE.Fog(scene.background.getHex(), 3000, 14000 - cloudF * 5000);
-  skyU.uHor.value.copy(scene.background); skyU.uTop.value.set(T.top).lerp(grey, kc * 1.4); skyU.uSunCol.value.set(T.sun[0]).multiplyScalar(1 - 0.8 * cloudF); skyU.uNight.value = T.night; skyU.uSun.value.set(...T.dir);
-  hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2] * (LOWQ ? 1 : 0.42); skyU.uCloud.value = WX_CLOUD(); updateEnv();
-  sun.color.set(T.sun[0]); sun.intensity = sunI; SUN_DIR.set(...T.dir).normalize();
-  facadeUniforms.uNight.value = T.night; facadeUniforms.uSky.value.set(T.sky); nightF = T.night; photoTint(T);
+function applyTod(T, refresh=false) {
+  const overcast=smooth(.15,1,cloudF);
+  const twilight=1-T.night;
+  const sunI=T.sun[1]*(1-.91*overcast);
+  const grey=new THREE.Color(0x98a5b1).multiplyScalar(.86-.25*climate.rain);
+  const kc=overcast*twilight;
+  if(!scene.background?.isColor)scene.background=new THREE.Color();
+  scene.background.set(T.sky).lerp(grey,kc*.81);
+  if(!scene.fog?.isFog)scene.fog=new THREE.Fog(T.fog,3000,14000);
+  scene.fog.color.set(T.fog).lerp(grey,kc*.84);
+  fogRange(scene.fog,climate);
+  skyU.uHor.value.copy(scene.background);
+  skyU.uTop.value.set(T.top).lerp(grey,kc*.93);
+  skyU.uSunCol.value.set(T.sun[0]).multiplyScalar((1-.97*overcast)*(T.disc??(T.night===1?.045:1)));
+  skyU.uNight.value=T.night; skyU.uSun.value.set(...T.dir).normalize();
+  hemi.color.set(T.hemi[0]).lerp(cA.set(0xdce6f2),kc*.5);
+  hemi.groundColor.set(T.hemi[1]).lerp(cA.set(0x878888),kc*.62);
+  hemi.intensity=T.hemi[2]*(LOWQ?1:.42)*(1+overcast*.42);
+  skyU.uCloud.value=WX_CLOUD();
+  sun.color.set(T.sun[0]).lerp(cA.set(0xe7eef3),kc*.62);sun.intensity=sunI;
+  SUN_DIR.set(...T.dir).normalize();
+  facadeUniforms.uNight.value=T.night;
+  facadeUniforms.uSky.value.copy(scene.background);
+  nightF=T.night;
+  if(LOWQ){phoneSkyPower=hemi.intensity;phoneDirectPower=sunI;streetBounce();}
+  drivingLights=Math.max(T.lamps,climate.rain*.82,overcast*.09);
+  photoTint(T);
+  // Refilter the sky only when the radiance actually changed. This runs
+  // outside weather interpolation so a shower cannot allocate a PMREM per tick.
+  const t=performance.now();
+  if(refresh || !envRT || (!changedWeather && skyDirty) ||
+    (t-lastEnv>60000 && (Math.abs(T.night-envDay)>.009||Math.abs(envCloud-cloudF)>.04||t-lastEnv>300000))){
+    updateEnv();lastEnv=t;envDay=T.night;envCloud=cloudF;skyDirty=false;
+  }
   { // how late it is: all evening the city is lit, by one in the morning most rooms are dark, and they come back before dawn
-    const h = todKey === 'now' ? (new Date().getUTCHours() + new Date().getUTCMinutes() / 60 + 2.5) % 24 : 20, hh = h < 12 ? h + 24 : h; // close enough to Israel time in both seasons
+    const h=todKey==='now'?cityHour():20, hh=h<12?h+24:h;
     facadeUniforms.uLate.value = Math.max(0, Math.min(1, (hh - 21.5) / 3.5)) * (1 - Math.max(0, Math.min(1, (hh - 28.5) / 1.5)) * 0.6); }
   for (const ts of towerSigns) { const want = T.night > 0.45 ? ts.night : ts.day; if (ts.mat.map !== want) { ts.mat.map = want; ts.mat.needsUpdate = true; } }
-  lamps.visible = T.lamps > 0.02; lamps.material.opacity = T.lamps; lampPools.visible = T.lamps > 0.02; lampPools.material.uniforms.uK.value = T.lamps * 0.34;
-  for (const m of tramGlowMats) m.emissiveIntensity = T.night; // the saloon lights show through the glazing after dark
+  lamps.visible = T.lamps > 0.02; lamps.material.opacity = LAMPS.power.value = T.lamps; lampPools.visible = T.lamps > 0.02; lampPools.material.uniforms.uK.value = T.lamps * 0.34;
+  SHELTER.night(T.night); for (const m of tramGlowMats) m.emissiveIntensity = T.night; // the saloon lights show through the glazing after dark
   busNight = busU.uBusN.value = T.night; for (const m of [...opMeshes.values(), ...Object.values(tramSolid)]) for (const mt of m.material) busTone(mt); busTone(busKit.material);
 }
-function nowTod() { // blend presets by the real sun over Tel Aviv
-  const { az, el } = sunPos(new Date(), 32.08, 34.78), deg = el * 180 / Math.PI;
-  let T = deg > 10 ? TOD.day : deg > -6 ? mixTod(TOD.dusk, TOD.day, (deg + 6) / 16) : mixTod(TOD.night, TOD.dusk, Math.max(0, (deg + 14) / 8));
-  const e = Math.max(el, 0.18); T = { ...T, dir: deg > -2 ? [Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e)] : T.dir };
+function nowTod(ms=Date.now()) {
+  const q=daylight(ms);
+  const T=mixTod(mixTod(TOD.night,TOD.dusk,q.twilight),TOD.day,q.day);
+  const light=TOD.dusk.sun[1]+(TOD.day.sun[1]-TOD.dusk.sun[1])*q.day;
+  T.sun=[lerpHex(T.sun[0],0xffd5a8,.45*(1-smooth(14,38,q.deg))*q.day),
+    light*q.direct+TOD.night.sun[1]*q.moon];
+  T.disc=q.direct+.045*q.moon;T.dir=q.dir;T.night=q.night;T.lamps=q.lamps;
   return T;
 }
+function lightTick(dt,t) {
+  if(changedWeather) {
+    const before=climate.cloud, beforeRain=climate.rain;
+    changedWeather=easeWeather(climate,forecast,dt);
+    cloudF=climate.cloud; raining=climate.rain>.015; rain.visible=raining;
+    if(before!==cloudF||beforeRain!==climate.rain)skyDirty=true;
+    rainU.uWind.value.set(climate.windX,climate.windZ);
+    surfaceWeather.uWet.value=climate.wet;
+    surfaceWeather.uDrops.value=climate.rain;
+    seaU.swellWind.value.set(climate.windX,climate.windZ);
+  }
+  surfaceWeather.uRainTime.value=t*.001;
+  surfaceWeather.uWetLight.value.copy(skyU.uHor.value);
+  if(t-lastLight>=(changedWeather?90:1000) || (skyDirty&&!changedWeather)){
+    if(todKey==='now'||changedWeather||skyDirty) applyTod(todKey==='now'?nowTod():TOD[todKey]);
+    lastLight=t;
+  }
+}
 function setTod(k) {
-  todKey = k; applyTod(k === 'now' ? nowTod() : TOD[k]);
+  todKey=k;applyTod(k==='now'?nowTod():TOD[k],true);
   document.querySelectorAll('#tod button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === k)));
 }
 document.querySelectorAll('#tod button').forEach((b) => b.addEventListener('click', () => setTod(b.dataset.v)));
 setTod(TOD[URLH.t] ? URLH.t : 'now');
-setInterval(() => { if (todKey === 'now') setTod('now'); }, 60e3);
+
 
 await tick();
 // ------------------------------------------------------------------ UI
@@ -3130,14 +3748,15 @@ $('t-age').addEventListener('change', (e) => { facadeUniforms.uAge.value = e.tar
 $('t-est').addEventListener('change', (e) => (facadeUniforms.uEst.value = e.target.checked ? 1 : 0));
 let showTrees = true, showGen = true;
 $('t-trees').addEventListener('change', (e) => (showTrees = e.target.checked));
-$('t-gen').addEventListener('change', (e) => (showGen = e.target.checked));
+$('t-gen').addEventListener('change', (e) => { showGen = e.target.checked; near.reset(); });
 $('t-buses').addEventListener('change', (e) => { busMesh.visible = busGroup.visible = e.target.checked; });
 $('t-labels').addEventListener('change', (e) => (showLabels = e.target.checked));
 $('t-pois').addEventListener('change', (e) => (poiMesh.visible = e.target.checked));
-const setPanelMin = (m) => { $('panel').classList.toggle('min', m); $('collapse').textContent = m ? '+' : '–'; $('collapse').setAttribute('aria-label', m ? 'Expand panel' : 'Collapse panel'); };
+const setPanelMin = (m) => { $('panel').classList.toggle('min', m); $('collapse').textContent = m ? '+' : '–'; $('collapse').setAttribute('aria-label', m ? 'Expand panel' : 'Collapse panel'); $('panel-more').setAttribute('aria-expanded', String(!m)); };
 $('collapse').addEventListener('click', () => setPanelMin(!$('panel').classList.contains('min')));
 // phones: the panel starts as a menu button; a selection folds it away again and brings its own close button
-const PHONE = matchMedia('(max-width: 760px)'); if (PHONE.matches) setPanelMin(true);
+const PHONE = matchMedia('(max-width: 760px)'); setPanelMin(true); // everywhere: the city first, the controls on request
+$('panel-more').addEventListener('click', () => { setPanelMin(false); $('collapse').focus({ preventScroll: true }); });
 new MutationObserver(() => { const el = $('info'), on = !el.hidden; document.body.classList.toggle('has-info', on);
   if (on && !$('info-x')) { const b = document.createElement('button'); b.id = 'info-x'; b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', isEn() ? 'Close' : 'סגירה'); el.prepend(b); }
   if (on && follow && !$('info-c')) { const b = document.createElement('button'); b.id = 'info-c'; b.type = 'button'; b.title = isEn() ? 'Back to the vehicle' : 'חזרה לכלי הרכב'; b.setAttribute('aria-label', b.title); b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>'; ($('info-x') || el.firstChild).after(b); }
@@ -3148,9 +3767,21 @@ renderer.domElement.addEventListener('pointerdown', () => { if (PHONE.matches &&
 let fly = null;
 function flyTo(x, y, dist = 650, opts = {}) { // smooth camera move to a point on the ground, keeping the viewing angle
   const to = new THREE.Vector3(x, 0, -y), off = camera.position.clone().sub(controls.target);
-  if (opts.az != null) { const pol = Math.acos(Math.max(-1, Math.min(1, off.y / off.length()))); off.set(Math.sin(pol) * Math.sin(opts.az), Math.cos(pol), Math.sin(pol) * Math.cos(opts.az)); }
+  if (opts.az != null) { const pol = opts.pol ?? Math.acos(Math.max(-1, Math.min(1, off.y / off.length()))); off.set(Math.sin(pol) * Math.sin(opts.az), Math.cos(pol), Math.sin(pol) * Math.cos(opts.az)); }
   off.setLength(dist); const far = controls.target.distanceTo(to);
   fly = { t0: performance.now(), fromT: controls.target.clone(), toT: to, fromP: camera.position.clone(), toP: to.clone().add(off), dur: Math.max(900, Math.min(2400, 800 + far * 0.6)), arc: Math.min(500, far * 0.18) };
+}
+// ---- arriving somewhere: from a side that sees it, low enough to know it again (find.js)
+const flyToPlace = (pl, turn = 0) => flyTo(pl.p[0], pl.p[1], placeDistance(pl, camera.aspect), { az: pl.v[1] + turn, pol: pl.v[2] });
+const topAt = (x, y, own) => { let h = 0; for (const b of fgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)) || []) { if (b === own || !b.pts || x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue; const p = b.pts; let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } if (c) h = Math.max(h, b.h + (b.hl ?? HILL.hillAt(x, y))); } return h; };
+function flyToSee(x, y, o = {}) { // o.b: a house, o.along: the way a street runs
+  const b = o.b; let front = o.front || null;
+  if (b) { let bd = 40; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, dx = Math.cos(a), dy = Math.sin(a); for (let s = 4; s < bd; s += 2) if (roadGap(x + dx * s, y + dy * s) <= 0) { bd = s; front = [dx, dy]; break; } } } // the street side of a house
+  const size = b ? Math.hypot(b.bb[2] - b.bb[0], b.bb[3] - b.bb[1]) : 0, dist = viewDistance(b, camera.aspect, o.dist);
+  const v = goodView({ x, y, z: b ? Math.max(3, b.h * .24) : 2, ground: HILL.hillAt(x, y), span: Math.min(.13 * dist, size * .36), dist, sun: [SUN_DIR.x, -SUN_DIR.z], along: o.along, front, own: b, blocks: topAt });
+  // Look over a bus pulled up at the kerb. This follows the same tested
+  // line of sight at a steeper angle, with a shorter horizontal reach.
+  flyTo(x, y, dist, { az: v.az, pol: o.stop ? Math.min(.78, v.pol) : v.pol });
 }
 
 // ------------------------------------------------------------------ picking
@@ -3168,14 +3799,14 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ray.setFromCamera(mouse, camera);
   { const px = e.clientX - rc.left, py = e.clientY - rc.top; for (let i = lblRects.length - 1; i >= 0; i--) { const [x0, y0, x1, y1, sl] = lblRects[i]; if (px >= x0 - 3 && px <= x1 + 3 && py >= y0 - 3 && py <= y1 + 3) { startFollow(sl.r, sl.s); return; } } }
   const near = [...tiles.values()].filter((t) => t.meshes.length || t.treeMeshes.length);
-  const targets = [...opMeshes.values(), ...tramMeshes, ...TRN.meshes(), ...stopMeshes, ...near.flatMap((t) => t.meshes), ...near.flatMap((t) => t.treeMeshes.filter((m) => m.visible)), ...roadMeshes];
-  const hit = ray.intersectObjects(targets, false)[0];
+  const targets = [...opMeshes.values(), ...tramMeshes, ...TRN.meshes(), ...stopMeshes, ...near.flatMap((t) => t.meshes.filter(m=>m.visible)), ...near.flatMap((t) => t.treeMeshes.filter((m) => m.visible)), ...roadMeshes];
+  for (const m of [...roadMeshes]) for (const o of m.children) if (o.userData.hill) targets.push(o); const hit = horizon.pick(ray, HILL.throughHill(ray, () => ray.intersectObjects(targets, false)[0]));
   if (!hit) { stopFollow(); return show(''); }
   const k = hit.object.userData.kind;
   if (k !== 'bus') stopFollow();
   if (k === 'busstop') {
-    const st = hit.object.userData.list[hit.instanceId]; const ti = TR_BY_CODE.get(Number(st.code));
-    if (ti != null) showStop(ti, false); else openPanel(() => `<div class="t" dir="auto">${esc(st.name || t('busStop'))}</div>${st.code ? row(t('stopCode'), st.code) : ''}${st.addr ? row(t('address'), esc(st.addr)) : ''}`);
+    const st = hit.object.userData.list[hit.instanceId]; const ti = stopDirectory().byModel.get(st);
+    if (ti != null) showStop(ti, false, st); else openPanel(() => `<div class="t" dir="auto">${esc(st.name || t('busStop'))}</div>${st.code ? row(t('stopCode'), st.code) : ''}${st.addr ? row(t('address'), esc(st.addr)) : ''}`);
   } else if (k === 'bus') {
     const sl = busSlots[hit.object.userData.slots[hit.instanceId]]; if (!sl) return show('');
     startFollow(sl.r, sl.s);
@@ -3188,8 +3819,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     if (!r) return show('');
     openPanel(() => { const nm = stName(r.name); return `<div class="t" dir="auto">${esc(nm || t('unnamed'))}</div>${row(t('type'), rcls(r))}${DRIVE.has(rcls(r)) ? row(t('lanes'), r.lanes || '–') + row(t('direction'), r.flags & 1 ? t('oneway') : t('twoway')) : ''}${row(t('width'), `${r.w.toFixed(1)} ${t('m')}`)}`; });
   } else if (k === 'tree') {
-    const ud = hit.object.userData, src = ud.list[hit.instanceId]?.[3];
-    openPanel(() => `<div class="t">${t('species')[ud.sp]}</div>${row(t('source'), src === 1 ? t('treeSurvey') : src === 2 ? t('srcOsm') : t('treeRule'))}`);
+    const ud = hit.object.userData, tr=ud.list[hit.instanceId];
+    if(!tr)return;
+    const src=tr[3];
+    openPanel(() => `<div class="t">${t('species')[tr[2]]}</div>${row(t('source'), src === 1 ? t('treeSurvey') : src === 2 ? t('srcOsm') : src===7 ? t('treeCrown') : src===4||src===6 ? t('treeAerial') : t('treeRule'))}`);
   }
 });
 
@@ -3217,9 +3850,13 @@ const busLocal = (x, y, yaw, f, r, up) => { const dx = Math.cos(yaw), dy = Math.
 function followLevel(x, y, yaw) { const f = follow != null && liveRides.get(follow); return f ? busLevel(f, x, y, yaw) : rideLevel(x, y, yaw); }
 function busInfo(r, s) {
   let next = '';
-  if (r.rt && s.sAlong != null) {
+  const calls = tripCalls(r.rt), first = currentCall(calls, s.sAlong, r.drv?.dwell > 0);
+  if (first) {
     const v = Math.max(s.kmh, r.train ? 45 : 12) / 3.6, items = [];
-    for (let j = 0; j < r.rt.st.length && items.length < 5; j++) { const d = r.rt.sd[j] - s.sAlong; if (d > 15) items.push(`<div class="lrow"><span class="ds" dir="auto">${esc(trStopName(r.rt.st[j]))}</span><span class="eta">${d / v < 45 ? t('nowS') : t('mins', { m: Math.max(1, Math.round(d / v / 60)) })}</span></div>`); }
+    for (let j = first.i; j < calls.st.length && items.length < 5; ++j) {
+      const eta = first.at && j === first.i ? t('atStop') : etaTxt((calls.sd[j] - s.sAlong) / v);
+      items.push(`<div class="lrow stop-call"><span class="ds" dir="auto">${esc(trStopName(calls.st[j]))}</span><span class="eta">${eta}</span></div>`);
+    }
     if (items.length) next = `<div class="mini" style="margin-top:4px">${t('nextStops')}</div>${items.join('')}`;
   }
   return `<div class="t" dir="auto">${r.rail ? t('lightRail') : `${t(r.train ? 'train' : 'line')} ${esc(r.line)} · ${esc(opTxt(r))}`}</div>${r.train && r.from ? row(t('from'), esc((isEn() && r.fromEn) || r.from)) : ''}${r.to ? row(t('towards'), esc(destTxt(r))) : ''}${row(t('speed'), `${s.kmh} ${t('kmh')}`)}${r.rail || r.train ? '' : row(t('vehicle'), esc(r.veh))}${row(t('lastGps'), t('sAgo', { s: Math.max(0, Math.round(clock - s.last)) }))}${s.under ? `<div class="mini">${t('underground')}</div>` : ''}${next}<div class="seg" style="margin-top:4px">${r.rt && !r.train ? `<button data-line="${r.rt.a}|${r.rt.s}">${t('lineView')}</button>` : ''}<button data-act="view">${t('viewDriver')}</button><button data-act="unfollow">${t('stopFollow')}</button></div>`;
@@ -3232,33 +3869,47 @@ function startFollow(r, s) {
   panelFn = null; clearHighlight(); show(busInfo(r, s));
 }
 function stopFollow() { setFollowFree(false); follow = null; followPrev = null; followView = 'front'; applyCockpit(false); }
-// driver's view: the camera sits at the driver's eye, just ahead of the windscreen, and looks down the road; drag to look around
+// driver's view: the camera sits inside the front section behind the windscreen, and looks down the road; drag to look around
+let cab = null, busCab = false;
 let followView = 'front', cockpitOn = false, drvYaw = null, lookYaw = 0, lookPitch = 0, looking = false, lookX = 0, lookY = 0;
 function applyCockpit(on) {
   if (on === cockpitOn) return; cockpitOn = on;
   $('cockpit').hidden = !on; document.body.classList.toggle('driver', on); controls.enabled = !on;
-  camera.fov = on ? 66 : 38; camera.near = on ? 0.35 : 1.5; camera.updateProjectionMatrix();
-  if (on) { setFollowFree(false); fly = null; orbiting = false; drvYaw = null; lookYaw = lookPitch = 0; $('ck-exit').textContent = t('viewOut'); $('ck-hint').textContent = t('ckHint'); $('ck-nextl').textContent = t('nextStop'); }
-  else { followSide = null; looking = false; }
+  camera.fov = on ? (camera.aspect < .8 ? 85 : 68) : 38; camera.near = on ? 0.23 : 1.5; camera.updateProjectionMatrix();
+  if (on) { cab?.reset(); $('ck-line').textContent = ''; setFollowFree(false); fly = null; orbiting = false; drvYaw = null; lookYaw = lookPitch = 0; $('ck-exit').textContent = t('viewOut'); $('ck-hint').textContent = t('ckHint'); $('ck-nextl').textContent = t('nextStop'); }
+  else { followSide = null; looking = busCab = false; }
 }
 function setFollowView(v) { if (!follow) return; followView = v; if (v !== 'driver') applyCockpit(false); }
 $('ck-exit').addEventListener('click', () => setFollowView('front'));
 renderer.domElement.addEventListener('pointerdown', (e) => { if (cockpitOn) { looking = true; lookX = e.clientX; lookY = e.clientY; } });
-addEventListener('pointermove', (e) => { if (!cockpitOn || !looking) return; lookYaw = Math.max(-2.3, Math.min(2.3, lookYaw - (e.clientX - lookX) * 0.005)); lookPitch = Math.max(-0.45, Math.min(0.55, lookPitch - (e.clientY - lookY) * 0.003)); lookX = e.clientX; lookY = e.clientY; });
+addEventListener('pointermove', (e) => { if (!cockpitOn || !looking) return; lookYaw = Math.max(-Math.PI, Math.min(Math.PI, lookYaw - (e.clientX - lookX) * (PHONE.matches ? .011 : .005))); lookPitch = Math.max(-0.45, Math.min(0.55, lookPitch - (e.clientY - lookY) * 0.003)); lookX = e.clientX; lookY = e.clientY; });
 addEventListener('pointerup', () => { looking = false; });
+addEventListener('pointercancel', () => { looking = false; });
 function driverTick(sl) {
   const { x, y, yaw } = sl.s, r = sl.r, rail = r.rail || r.op === 'תבל';
   let d = yaw - (drvYaw ?? yaw); d = Math.atan2(Math.sin(d), Math.cos(d)); drvYaw = (drvYaw ?? yaw) + d * (1 - Math.exp(-frameDt * 7));
   if (!looking) { const k = Math.exp(-frameDt * 1.8); lookYaw *= k; lookPitch *= k; } // the view drifts back to the road
-  const P = busLocal(x, y, drvYaw, r.train ? sl.s.hl + 0.4 : rail ? 16.9 : 6.3, rail || r.train ? 0 : -0.7, rail || r.train ? 2.75 : 2.2), a = drvYaw + lookYaw, cp = Math.cos(lookPitch);
-  camera.position.copy(P); controls.target.set(P.x + Math.cos(a) * cp * 40, P.y - 2.2 + Math.sin(lookPitch) * 40, P.z - Math.sin(a) * cp * 40); camera.lookAt(controls.target);
+  busCab = !rail && !r.train;
+  const pitch = lookPitch - (busCab ? .242 : .055), a = drvYaw + lookYaw, cp = Math.cos(pitch);
+  if (busCab && !cab) cab = createCab(LOWQ);
+  if (busCab) cab.update({yaw: lookYaw, pitch, turn: d, speed: sl.s.kmh, night: nightF, rain: climate.rain, seated:life?.seated,
+    time: performance.now()/1000, dt: frameDt, joint: r.joint, sun: SUN_DIR, heading: drvYaw, cloud: cloudF});
+  const P = busLocal(x, y, drvYaw, r.train ? sl.s.hl + .4 : rail ? 16.9 : 4.71, busCab ? cab.eye.position.z : 0, busCab ? cab.eye.position.y : 2.75);
+  if (busCab) {
+    const floor=followLevel(P.x,-P.z,drvYaw);
+    // Match the rigid body's asphalt offset. Elevated ramps and decks have their own surface.
+    P.y += floor-followLevel(x,y,drvYaw) - (BR.above(P.x,-P.z)||floor>2.5?0:sink.depth);
+  }
+  camera.position.copy(P); controls.target.set(P.x + Math.cos(a) * cp * 40, P.y + Math.sin(pitch) * 40, P.z - Math.sin(a) * cp * 40); camera.lookAt(controls.target);
   followPrev = new THREE.Vector3(x, followLevel(x, y, yaw), -y);
-  $('ck-wheel').style.transform = `rotate(${(-d * 520).toFixed(1)}deg)`; // the wheel turns with the bus
-  if (frame % 12 === 0) {
-    $('ck-speed').firstChild.textContent = sl.s.kmh; $('ck-speed').lastChild.textContent = t('kmh');
+  if ($('ck-speed').firstChild.textContent !== String(Math.round(sl.s.kmh)) || frame % 6 === 0 || !$('ck-line').textContent) {
+    $('ck-speed').firstChild.textContent = Math.round(sl.s.kmh); $('ck-speed').lastChild.textContent = t('kmh');
     $('ck-line').textContent = rail ? 'R' : r.line; $('ck-line').style.background = rail ? '#c0392b' : opColor(r.op);
-    let nx = ''; if (r.rt && sl.s.sAlong != null) for (let j = 0; j < r.rt.st.length; j++) if (r.rt.sd[j] - sl.s.sAlong > 15) { nx = trStopName(r.rt.st[j]); break; }
-    $('ck-next').textContent = nx || destTxt(r) || ''; $('ck-nextl').textContent = nx ? t('nextStop') : t('towards');
+    const calls = tripCalls(r.rt), next = currentCall(calls, sl.s.sAlong, r.drv?.dwell > 0);
+    const label = next ? trStopName(calls.st[next.i]) : destTxt(r) || '';
+    const caption = next ? t(next.at ? 'atStop' : 'nextStop') : t('towards');
+    if ($('ck-next').textContent !== label) $('ck-next').textContent = label;
+    if ($('ck-nextl').textContent !== caption) $('ck-nextl').textContent = caption;
   }
 }
 addEventListener('keydown', (e) => {
@@ -3291,7 +3942,7 @@ controls.touches.TWO = null; // two-finger gestures are handled here, not by the
 controls.zoomToCursor = true; // wheel and trackpad pinch zoom towards the pointer
 {
   const el = renderer.domElement, pts = new Map(), gRay = new THREE.Raycaster(), gPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), nd = new THREE.Vector2(), P = new THREE.Vector3(), G1 = new THREE.Vector3(), off = new THREE.Vector3(), sph = new THREE.Spherical(), UP = new THREE.Vector3(0, 1, 0);
-  const groundAt = (cx, cy, out) => { const rc = el.getBoundingClientRect(); nd.set(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1); camera.updateMatrixWorld(); gRay.setFromCamera(nd, camera); const hit = gRay.ray.intersectPlane(gPlane, out); return hit && hit.distanceTo(camera.position) < 20000 ? hit : null; };
+  const groundAt = (cx, cy, out) => { const rc = el.getBoundingClientRect(); nd.set(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1); camera.updateMatrixWorld(); gRay.setFromCamera(nd, camera); const hit = HILL.throughHill(gRay, () => gRay.ray.intersectPlane(gPlane, out), (h) => h); return hit && hit.distanceTo(camera.position) < 20000 ? hit : null; };
   const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(b.x - a.x, b.y - a.y) || 1, ang: Math.atan2(b.y - a.y, b.x - a.x), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ay: a.y, by: b.y }; };
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const zoomAbout = (pivot, k, ms) => { const d = camera.position.distanceTo(controls.target) / k; if (d < controls.minDistance || d > controls.maxDistance) return; // k > 1 zooms in
@@ -3381,15 +4032,19 @@ function followTick() {
 
 
 // ------------------------------------------------------------------ names in the current language
-function stName(i) { return i ? (isEn() && M.streetsEn[i - 1]) || M.streets[i - 1] : ''; }
-function addrTxt(a) { if (!a || !isEn()) return a || ''; return a.split(', ').map((part) => { const m = part.match(/^(.*\S)\s+(\d+\S*)$/); if (m) { const en = M.streetEnByHe[m[1]]; return en ? `${en} ${m[2]}` : part; } return part; }).join(', '); }
+function stName(i) { return i ? (isEn() ? englishStreet(M.streets[i - 1], M.streetsEn[i - 1]) : M.streets[i - 1]) : ''; }
+function addrTxt(a) { if (!a || !isEn()) return a || ''; return a.split(', ').map((part) => { const m = part.match(/^(.*\S)\s+(\d+\S*)$/); if (m) { const en = englishStreet(m[1], M.streetEnByHe[m[1]]); return en ? `${en} ${m[2]}` : part; } return part; }).join(', '); }
 function opTxt(r) { return isEn() ? (r.opEn || OP_EN[r.op] || r.op) : r.op; }
 function destTxt(r) { return isEn() ? (r.toEn || r.to) : r.to; }
-function trStopName(i) { const st = TR.stops[i]; return (isEn() && st[4]) || st[3]; }
+function trStopName(i) { const st = TR.stops[i]; return isEn() ? stopEnglish(st) : st[3]; }
 function agencyName(a) { const ag = TR.agencies[a] || {}; return isEn() ? (ag.en || OP_EN[ag.he] || ag.he || '') : (ag.he || ''); }
-const TR_BY_CODE = new Map(TR.stops.map((st, i) => [Number(st[2]), i]));
-const ROUTE_SD = new Map();
-function sdOf(rt, ti) { let m = ROUTE_SD.get(rt); if (!m) { m = new Map(); rt.st.forEach((x, j) => { if (!m.has(x)) m.set(x, rt.sd[j]); }); ROUTE_SD.set(rt, m); } return m.get(ti); }
+const platformIds = stopGroups(TR.stops);
+let shelterLinks;
+function stopDirectory() {
+  // Build only on the first platform lookup, after all placements.
+  return shelterLinks ??= linkShelters(TR, SHAPES, M.stops,
+    [...shownStops.filter(p => !p.poleOnly), ...poleStops], platformIds);
+}
 const railStop = (i) => { const q = TR.stops[i][5]; return !!q.length && q.every((id) => ROUTES[id] && ROUTES[id].t === 2); }; // a railway station
 const etaTxt = (sec) => (sec < 45 ? t('nowS') : t('mins', { m: Math.max(1, Math.round(sec / 60)) }));
 function notify(msg, ms = 2200) {
@@ -3399,38 +4054,54 @@ function notify(msg, ms = 2200) {
 
 // ------------------------------------------------------------------ highlights: selected building outline, pulsing ring at a point
 let hl = null;
-function clearHighlight() { if (hl) { scene.remove(hl); hl.geometry.dispose(); hl = null; } }
+function clearHighlight() { if (hl) { scene.remove(hl); hl.geometry.dispose(); hl.material.dispose(); hl = null; } }
 function highlightBuilding(b) {
   clearHighlight(); const pos = [], P = b.pts, h = Math.max(2.2, b.h) + 0.3;
   for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length]; pos.push(a[0], h, -a[1], c[0], h, -c[1], a[0], 0.3, -a[1], c[0], 0.3, -c[1], a[0], 0.3, -a[1], a[0], h, -a[1]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   hl = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true })); hl.renderOrder = 30; scene.add(hl);
 }
-function ringAt(x, y) {
-  clearHighlight(); const g = new THREE.RingGeometry(5, 7.5, 40); g.rotateX(-Math.PI / 2);
+function ringAt(x, y, stop = false) {
+  clearHighlight(); const g = new THREE.RingGeometry(stop ? 3.25 : 5, stop ? 4 : 7.5, 40); g.rotateX(-Math.PI / 2);
   hl = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true, opacity: 0.9, side: THREE.DoubleSide })); hl.position.set(x, 0.4, -y); hl.renderOrder = 30; hl.userData.pulse = true; scene.add(hl);
 }
 
 // ------------------------------------------------------------------ panels: building, stop arrivals, line view
-function showBuilding(b) {
+function showBuilding(b, selectedAddress = null) {
   highlightBuilding(b);
   openPanel(() => {
     const name = b.name ? M.names[b.name - 1] : '', addrHe = ADDR[b.i] ? M.addresses[ADDR[b.i] - 1] : '', addr = addrTxt(addrHe);
-    const streetHe = addrHe ? addrHe.split(',')[0].replace(/\s+\d+\S*$/, '') : nearestStreet(b.cx, b.cy), street = isEn() ? (M.streetEnByHe[streetHe] || streetHe) : streetHe;
-    const src = b.flags & 32 ? t('srcManual') : b.flags & 8 ? (b.flags & 16 ? t('srcOsmEst') : t('srcOsm')) : (b.flags & 16 ? t('srcEst') : t('srcSurvey'));
-    const title = name && name !== '<Null>' ? name : (b.lm && b.lm !== 'Port hangar' ? b.lm : '') || addr || (street ? t('buildingOn', { s: street }) : t('styles')[b.style]);
-    return `<div class="t" dir="auto">${esc(title)}</div>${addr && title !== addr ? row(t('address'), esc(addr)) : ''}${street ? row(t('street'), esc(street)) : ''}${row(t('type'), KIND_LABEL[b.kind] && b.look ? KIND_LABEL[b.kind][LANG === 'he' ? 1 : 0] : b.flags & 2 ? t('publicB') : t('styles')[b.style])}${row(t('year'), b.year || '–')}${row(t('floors'), b.fullF || b.floors)}${row(t('height'), `${(b.fullH || b.h).toFixed(1)} ${t('m')}`)}${row(t('hsrc'), src, b.flags & 16 ? 'est' : '')}${b.flags & 1 ? row(t('ground'), t('pilotis')) : ''}`;
+    const streetHe = (selectedAddress?.he || addrHe) ? (selectedAddress?.he || addrHe.split(',')[0]).replace(/\s+\d+\S*$/, '') : nearestStreet(b.cx, b.cy), street = isEn() ? englishStreet(streetHe, M.streetEnByHe[streetHe]) : streetHe;
+    const evidence=buildingEvidence(b,sampledRoofs,!isEn());
+    const details=`<details class="evidence"><summary>${isEn()?'Outline, façade and roof sources':'מקורות למתאר, לחזית ולגג'}</summary>${evidence.map(([key,value])=>row(key,esc(value))).join('')}</details>`;
+    const src = b.heightTag === 'osm' ? t('srcMapped') : b.heightTag === 'dsm' ? t('srcDsm') : b.flags & 32 ? t('srcManual') : b.flags & 8 ? (b.flags & 16 ? t('srcOsmEst') : t('srcOsm')) : (b.flags & 16 ? t('srcEst') : t('srcSurvey'));
+    const title = selectedAddress ? (isEn() ? selectedAddress.en : selectedAddress.he) : name && name !== '<Null>' ? name : (b.lm && b.lm !== 'Port hangar' ? b.lm : '') || addr || (street ? t('buildingOn', { s: street }) : t('styles')[b.style]);
+    return `<div class="t" dir="auto">${esc(title)}</div>${addr && title !== addr ? row(t('address'), esc(addr)) : ''}${street ? row(t('street'), esc(street)) : ''}${row(t('type'), KIND_LABEL[b.kind] && b.look ? KIND_LABEL[b.kind][LANG === 'he' ? 1 : 0] : b.flags & 2 ? t('publicB') : t('styles')[b.era ?? b.style])}${row(t('year'), b.year || '–')}${row(t('floors'), (b.fullF || b.floors)+(b.levelTag?' · OSM':''))}${row(t('height'), `${(b.fullH || b.h).toFixed(1)} ${t('m')}`)}${row(t('hsrc'), src, b.flags & 16 ? 'est' : '')}${b.flags & 1 ? row(t('ground'), t('pilotis')) : ''}${details}`;
   });
 }
-function showStop(ti, flyThere = true) {
-  const st = TR.stops[ti]; if (flyThere) flyTo(st[0], st[1], 280); ringAt(st[0], st[1]);
+function showStop(ti, flyThere = true, picked = null) {
+  const ids = platformIds[ti], st = TR.stops[ti], p = picked || stopDirectory().target.get(ids[0]);
+  const x = p?.x ?? st[0], y = p?.y ?? st[1];
+  if (flyThere) flyToSee(x, y, p ? { dist:44, stop:true, front:[Math.sin(p.rot), -Math.cos(p.rot)] } : {});
+  ringAt(x, y, !!p);
   openPanel(() => {
-    const lines = [...new Set(st[5].map((rid) => ROUTES[rid] && ROUTES[rid].s).filter(Boolean))].sort((a, b) => (parseInt(a) || 0) - (parseInt(b) || 0));
+    const lines = [...new Set(ids.flatMap(id => TR.stops[id][5]).map((rid) => ROUTES[rid] && ROUTES[rid].s).filter(Boolean))].sort((a, b) => (parseInt(a) || 0) - (parseInt(b) || 0));
     const arr = [];
-    if (liveOk) for (let i = 0; i < busMesh.count; i++) { const sl = busSlots[i], rt = sl.r.rt; if (!rt || sl.s.sAlong == null) continue; const sd = sdOf(rt, ti); if (sd == null) continue; const d = sd - sl.s.sAlong; if (d < 10 || d > (sl.r.train ? 25000 : 9000)) continue; arr.push({ sl, eta: d / (Math.max(sl.s.kmh, sl.r.train ? 45 : 12) / 3.6) }); }
+    if (liveOk) for (let i = 0; i < busMesh.count; i++) {
+      const sl = busSlots[i];
+      const rt = sl.r.rt;
+      if (sl.s.sAlong == null || !rt?.st) continue;
+      let d = Infinity;
+      for (const id of ids) if (rt.st.includes(id)) {
+        const remaining = remainingToStop(tripCalls(rt), id, sl.s.sAlong, sl.r.drv?.dwell > 0);
+        if (remaining != null) d = Math.min(d, remaining);
+      }
+      if (d > (sl.r.train ? 25000 : 9000)) continue;
+      arr.push({ sl, eta: d / (Math.max(sl.s.kmh, sl.r.train ? 45 : 12) / 3.6) });
+    }
     arr.sort((a, b) => a.eta - b.eta);
-    const rows = arr.slice(0, 8).map(({ sl, eta }) => `<div class="lrow"><span class="ln" style="background:${sl.r.rail ? '#d7192d' : opColor(sl.r.op)}">${esc(sl.r.line)}</span><span class="ds" dir="auto">${esc(destTxt(sl.r))}</span><span class="eta">${etaTxt(eta)}</span><button data-follow="${sl.r.id}">${t('follow')}</button></div>`).join('');
-    return `<div class="t" dir="auto">${esc(trStopName(ti))}</div>${row(t('stopCode'), st[2])}${railStop(ti) ? row(t('type'), t('stTrain')) : row(t('linesHere'), lines.join(', ') || '–')}<div class="mini" style="margin-top:4px">${t('arriving')}</div>${rows || `<div class="mini">${liveOk ? t(railStop(ti) ? 'noTrains' : 'noneNow') : t('offline2')}</div>`}`;
+    const rows = arr.slice(0, 8).map(({ sl, eta }) => `<div class="lrow stop-call"><span class="ln" style="background:${sl.r.rail ? '#d7192d' : opColor(sl.r.op)}">${esc(sl.r.line)}</span><span class="ds" dir="auto">${esc(destTxt(sl.r))}</span><span class="eta">${etaTxt(eta)}</span><button data-follow="${sl.r.id}">${t('follow')}</button></div>`).join('');
+    return `<div class="t" dir="auto">${esc(trStopName(ti))}</div>${row(t('stopCode'), st[2])}${railStop(ti) ? row(t('type'), t('stTrain')) : row(t('linesHere'), lines.length ? `<bdi dir="ltr">${lines.map(n => /[^0-9]/.test(n) ? '<span dir="ltr">' + esc(n) + '</span>' : esc(n)).join(', ')}</bdi>` : '–')}<div class="mini" style="margin-top:4px">${t('arriving')}</div>${rows || `<div class="mini">${liveOk ? t(railStop(ti) ? 'noTrains' : 'noneNow') : t('offline2')}</div>`}`;
   }, 3000);
 }
 const LINE_GROUPS = new Map();
@@ -3454,8 +4125,9 @@ function showLine(k) {
     const live = []; for (let i = 0; i < busMesh.count; i++) { const sl = busSlots[i]; if (lineFilter && lineFilter.has(String(sl.r.lineRef))) live.push(sl); }
     const byRef = new Map(); for (const sl of live) { if (sl.s.sAlong == null) continue; let a = byRef.get(sl.r.lineRef); if (!a) byRef.set(sl.r.lineRef, (a = [])); a.push(sl); }
     const bunched = new Set(); for (const a of byRef.values()) { a.sort((p, q) => p.s.sAlong - q.s.sAlong); for (let i = 1; i < a.length; i++) if (a[i].s.sAlong - a[i - 1].s.sAlong < 250) { bunched.add(a[i].r.id); bunched.add(a[i - 1].r.id); } }
-    const rows = live.slice(0, 16).map((sl) => `<div class="lrow"><span class="ln" style="background:${color}">${esc(sl.r.line)}</span><span class="ds" dir="auto">${esc(t('dirTo', { d: destTxt(sl.r) }))}${bunched.has(sl.r.id) ? ` · <b style="color:var(--warn)">${t('bunched')}</b>` : ''}</span><span class="eta">${sl.s.kmh} ${t('kmh')}</span><button data-follow="${sl.r.id}">${t('follow')}</button></div>`).join('');
-    const dirs = g.refs.map((rid) => ROUTES[rid]).map((rt) => `<div class="mini" dir="auto">${esc(t('dirTo', { d: isEn() ? (rt.de || rt.d) : rt.d }))} · ${t('stopsCount', { n: rt.st.length })}</div>`).join('');
+    const rows = live.slice(0, 16).map((sl) => `<div class="lrow stop-call"><span class="ln" style="background:${color}">${esc(sl.r.line)}</span><span class="ds" dir="auto">${esc(t('dirTo', { d: destTxt(sl.r) }))}${bunched.has(sl.r.id) ? ` · <b style="color:var(--warn)">${t('bunched')}</b>` : ''}</span><span class="eta">${sl.s.kmh} ${t('kmh')}</span><button data-follow="${sl.r.id}">${t('follow')}</button></div>`).join('');
+    const dirs = lineDestinations(g.refs, ROUTES, isEn()).map(({ name, count }) =>
+      `<div class="mini" dir="auto">${esc(t('dirTo', { d: name }))} · ${count === 1 ? t('stopCountOne') : t('stopsCount', { n: count })}</div>`).join('');
     return `<div class="t" dir="auto"><span class="ln" style="background:${color};color:#fff;border-radius:5px;padding:0 6px;margin-inline-end:6px">${esc(g.s)}</span>${esc(agencyName(g.a))}</div>${dirs}<div class="mini" style="margin-top:6px">${t('liveOnLine')}</div>${rows || `<div class="mini">${t('noneOnLine')}</div>`}<div class="mini" style="margin-top:4px">${t('routeNote')}</div><div class="seg" style="margin-top:4px"><button data-act="close">${t('close')}</button></div>`;
   }, 2500);
 }
@@ -3469,17 +4141,19 @@ $('info').addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------------ search: lines, stops, addresses, streets, places (Hebrew and English)
-const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
-function norm(x) { return String(x || '').toLowerCase().normalize('NFKD').replace(/[֑-ׇ̀-ͯ]/g, '').replace(/[ךםןףץ]/g, (c) => FINALS[c]).replace(/["'`׳״’‘.\-–,()/\\]/g, ' ').replace(/(^| )שד( |$)/g, '$1שדרות$2').replace(/\s+/g, ' ').trim(); }
-
-let IDX = null;
+let IDX = null, addresses;
 function buildIndex() {
   const E = [];
-  for (const g of LINE_GROUPS.values()) { const ag = TR.agencies[g.a] || {}, rt = ROUTES[g.refs[0]], agEn = ag.en || OP_EN[ag.he] || ag.he || ''; E.push({ k: 'line', g: g.k, he: `קו ${g.s} · ${ag.he || ''}`, en: `Line ${g.s} · ${agEn}`, sh: `${rt.o} ↔ ${rt.d}`, se: `${rt.o} ↔ ${rt.de || rt.d}`, keys: [norm(g.s), norm(`קו ${g.s}`), norm(`line ${g.s}`), norm(`${ag.he} ${g.s}`), norm(`${agEn} ${g.s}`)], ic: g.s, col: rt.t === 0 ? '#d7192d' : opColor(ag.he) }); }
-  TR.stops.forEach((st, i) => E.push({ k: 'stop', ti: i, he: st[3], en: st[4] || st[3], sh: `תחנה ${st[2]}`, se: `Stop ${st[2]}`, keys: [norm(st[3]), norm(st[4]), String(st[2])], ic: 'ת' }));
-  for (const [x, y, si, hn] of M.addrPts) { const st = M.addrStreets[si], he = `${st} ${hn}`, enSt = M.streetEnByHe[st], en = enSt ? `${enSt} ${hn}` : he; E.push({ k: 'addr', p: [x, y], he, en, keys: [norm(he), norm(en)], ic: '#' }); }
-  const sp = new Map(); for (const r of R.list) { if (!r.name || !r.pts) continue; let len = 0; for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); const cur = sp.get(r.name); if (!cur || cur.len < len) sp.set(r.name, { len, p: r.pts[Math.floor(r.pts.length / 2)] }); }
-  for (const [ni, v] of sp) { if (Math.abs(v.p[0]) > M.half[0] || Math.abs(v.p[1]) > M.half[1]) continue; const he = M.streets[ni - 1], en = M.streetsEn[ni - 1] || he; E.push({ k: 'street', p: v.p, he, en, keys: [norm(he), norm(en)], ic: '═' }); }
+  for (const g of LINE_GROUPS.values()) { const ag = TR.agencies[g.a] || {}, rt = ROUTES[g.refs[0]], agEn = ag.en || OP_EN[ag.he] || ag.he || ''; E.push({ k: 'line', g: g.k, he: `קו ${g.s} · ${ag.he || ''}`, en: `Line ${g.s} · ${agEn}`, keys: [norm(g.s), norm(`קו ${g.s}`), norm(`line ${g.s}`), norm(`${ag.he} ${g.s}`), norm(`${agEn} ${g.s}`)], ic: g.s, col: rt.t === 0 ? '#d7192d' : opColor(ag.he) }); }
+  TR.stops.forEach((st, i) => {
+    if (platformIds[i][0] !== i) return;
+    const en = stopEnglish(st);
+    E.push({ k: 'stop', ti: i, he: st[3], en, sh: `תחנה ${st[2]}`, se: `Stop ${st[2]}`, keys: withBare([norm(st[3]), norm(en), String(st[2]), ...stopAliases(st, en).map(norm)]), ic: 'ת' });
+  });
+  addresses = addressBook(M);
+  const sp = new Map(); for (const r of R.list) { if (!r.name || !r.pts) continue; let len = 0; for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); const cur = sp.get(r.name); if (!cur || cur.len < len) { const i = Math.floor(r.pts.length / 2), a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; sp.set(r.name, { len, p: r.pts[i], along: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }); } }
+  for (const [ni, v] of sp) { if (Math.abs(v.p[0]) > M.half[0] || Math.abs(v.p[1]) > M.half[1]) continue; const he = M.streets[ni - 1], en = englishStreet(he, M.streetsEn[ni - 1]); E.push({ k: 'street', p: v.p, along: v.along, he, en, keys: withBare([norm(he), norm(en)]), ic: '═' }); }
+  for (const pl of PLACES) E.push({ k: 'place', star: pl, p: pl.p, he: pl.he, en: pl.en, keys: withBare([pl.he, pl.en, ...pl.also].map(norm)), ic: '★' });
   for (const b of B.list) if (b.name) { const nm = M.names[b.name - 1]; if (nm && nm !== '<Null>') E.push({ k: 'place', b, he: nm, en: nm, keys: [norm(nm)], ic: '★' }); }
   for (const h of M.hoods) E.push({ k: 'place', p: [h[0], h[1]], hood: true, he: h[2], en: h[3] || h[2], keys: [norm(h[2]), norm(h[3])], ic: '◎' });
   for (const pt of POINTS) if (pt.name && /cafe|restaurant|bar|fast_food|rail_station|pt_station|bicycle_rental/.test(pt.k)) { const nm = M.poiNames[pt.name - 1]; if (nm) E.push({ k: 'place', p: [pt.x, pt.y], he: nm, en: nm, keys: [norm(nm)], ic: '•' }); }
@@ -3487,21 +4161,17 @@ function buildIndex() {
   IDX = E;
 }
 function searchIdx(q) {
-  const n = norm(q); if (!n) return [];
+  const want = searchQuery(q); if (!want) return [];
   if (!IDX) buildIndex();
-  const toks = n.split(' '), digits = /^\d+[א-ת]?$/.test(n), out = [], trains = [];
+  const out = [], trains = [];
   for (let i = 0; i < busMesh.count; i++) { const r = busSlots[i].r; if (r.train) trains.push({ k: 'line', train: r.id, he: `רכבת ${r.line}`, en: `Train ${r.line}`, sh: r.to ? `${r.from} ← ${r.to}`.trim() : `מתחנת ${r.from}`, se: r.to ? `${r.fromEn} → ${r.toEn}` : `From ${r.fromEn}`, keys: [norm(r.line), norm(`רכבת ${r.line}`), norm(`train ${r.line}`), norm(`רכבת ${r.to}`), norm(`train ${r.toEn}`), norm('רכבת ישראל'), norm('Israel Railways')], ic: '🚆', col: opColor(r.op) }); }
-  for (const e of [...trains, ...IDX]) {
+  for (const group of [trains, IDX]) for (const e of group) {
     let best = 0;
-    for (const k of e.keys) { if (!k) continue; let sc = 0; if (k === n) sc = 100; else if (k.startsWith(n)) sc = 80 - Math.min(20, (k.length - n.length) * 0.5); else if (toks.every((tk) => k.split(' ').some((w) => w.startsWith(tk)))) sc = 60; else if (n.length > 2 && k.includes(n)) sc = 35; if (sc > best) best = sc; }
-    if (!best) continue;
-    if (e.k === 'line') best += digits ? 25 : 4; if (e.k === 'stop' && digits && n.length >= 4) best += 22; if (e.hood) best += 8; if (e.k === 'street') best += 4;
-    out.push([best, e]);
+    for (const k of e.keys) best = Math.max(best, want.score(k, e.k));
+    if (best) out.push([weigh(e, best, want), e]);
   }
-  out.sort((a, b) => b[0] - a[0]);
-  const lim = { line: 5, stop: 4, addr: 5, street: 3, place: 4 }, cnt = {}, res = [];
-  for (const [, e] of out) { cnt[e.k] = (cnt[e.k] || 0) + 1; if (cnt[e.k] > lim[e.k]) continue; res.push(e); if (res.length >= 14) break; }
-  const order = ['line', 'stop', 'addr', 'street', 'place']; return res.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
+  addressHits(addresses, want, out);
+  return arrange(out);
 }
 let RES = [], resSel = -1;
 const GROUP = { line: 'gLines', stop: 'gStops', addr: 'gAddr', street: 'gStreets', place: 'gPlaces' };
@@ -3514,8 +4184,10 @@ function renderResults() {
   let html = '', last = '';
   RES.forEach((e, i) => {
     if (e.k !== last) { html += `<div class="res-h">${t(GROUP[e.k])}</div>`; last = e.k; }
-    const label = isEn() ? e.en : e.he, sub = e.k === 'line' || e.k === 'stop' ? (isEn() ? e.se : e.sh) : '';
-    html += `<div class="res" role="option" data-i="${i}" aria-selected="${i === resSel}"><span class="ic" style="${e.col ? `background:${e.col}` : ''}">${esc(e.ic)}</span><span class="tx"><b dir="auto">${esc(label)}</b>${sub ? `<span dir="auto">${esc(sub)}</span>` : ''}</span></div>`;
+    const label = isEn() ? e.en : e.he;
+    const sub = e.k === 'line' && e.g ? lineSubtitle(LINE_GROUPS.get(e.g).refs, ROUTES, TR.stops, isEn(), t('towards'))
+      : e.k === 'line' || e.k === 'stop' ? (isEn() ? e.se : e.sh) : '';
+    html += `<div class="res" role="option" data-i="${i}" aria-selected="${i === resSel}"><span class="ic" style="${e.col ? `background:${e.col}` : ''}">${esc(e.ic)}</span><span class="tx"><b dir="auto"${e.k === 'stop' ? ' class="stop-name"' : ''}>${esc(label)}</b>${sub ? `<span dir="auto">${esc(sub)}</span>` : ''}</span></div>`;
   });
   box.innerHTML = html || `<div class="res-h">${t('noRes')}</div>`; box.hidden = false;
 }
@@ -3524,22 +4196,28 @@ function pickResult(e) {
   if (e.train) { const sl = busSlots.slice(0, busMesh.count).find((q) => q.r.id === e.train); if (sl) startFollow(sl.r, sl.s); }
   else if (e.k === 'line') showLine(e.g);
   else if (e.k === 'stop') showStop(e.ti);
-  else if (e.b) { flyTo(e.b.cx, e.b.cy, Math.max(320, e.b.h * 3.2)); showBuilding(e.b); }
-  else if (e.k === 'addr') { const b = buildingAt(e.p[0], e.p[1]); flyTo(e.p[0], e.p[1], b ? Math.max(320, b.h * 3.2) : 320); if (b) showBuilding(b); else { show(''); ringAt(e.p[0], e.p[1]); } }
-  else if (e.p) { show(''); flyTo(e.p[0], e.p[1], e.hood ? 1500 : 520); ringAt(e.p[0], e.p[1]); }
+  else if (e.star) { show(''); flyToPlace(e.star); notify(isEn() ? e.en : e.he, 3500); }
+  else if (e.b) { flyToSee(e.b.cx, e.b.cy, { b: e.b }); showBuilding(e.b); }
+  else if (e.k === 'addr') { const b = buildingAt(e.p[0], e.p[1]); flyToSee(e.p[0], e.p[1], { b }); if (b) showBuilding(b, e); else { show(''); ringAt(e.p[0], e.p[1]); } }
+  else if (e.p) { show(''); if (e.hood) flyToSee(e.p[0], e.p[1], { dist: 620 }); else flyToSee(e.p[0], e.p[1], { along: e.along, dist: e.along ? 130 : 90 }); ringAt(e.p[0], e.p[1]); }
 }
-let searchT = 0;
-$('q').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(renderResults, 70); });
+const searchEvents = searchInput(renderResults, () => { $('results').hidden = true; });
+$('q').addEventListener('input', searchEvents.queue);
 $('q').addEventListener('focus', renderResults);
-$('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('q')) $('results').hidden = true; }, 180));
+$('q').addEventListener('blur', () => {
+  searchEvents.stop();
+  setTimeout(() => { if (document.activeElement !== $('q')) $('results').hidden = true; }, 180);
+});
 $('q').addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!RES.length) return; resSel = (resSel + (e.key === 'ArrowDown' ? 1 : -1) + RES.length) % RES.length; $('results').querySelectorAll('.res').forEach((el) => el.setAttribute('aria-selected', String(Number(el.dataset.i) === resSel))); }
-  else if (e.key === 'Enter') { if (RES[resSel]) pickResult(RES[resSel]); }
+  if (e.isComposing) return;
+  if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') searchEvents.flush();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!RES.length) return; resSel = (resSel + (e.key === 'ArrowDown' ? 1 : -1) + RES.length) % RES.length; $('results').querySelectorAll('.res').forEach((el) => el.setAttribute('aria-selected', String(Number(el.dataset.i) === resSel))); $('results').querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (RES[resSel]) pickResult(RES[resSel]); }
   else if (e.key === 'Escape') { $('q').value = ''; $('results').hidden = true; $('q').blur(); }
 });
 $('results').addEventListener('mousedown', (e) => {
-  e.preventDefault(); const r = e.target.closest('.res'); if (r) return pickResult(RES[Number(r.dataset.i)]);
-  const pb = e.target.closest('button[data-place]'); if (pb) { const pl = M.places[Number(pb.dataset.place)]; $('results').hidden = true; $('q').blur(); stopFollow(); show(''); flyTo(pl.p[0], pl.p[1], 700); return; }
+  e.preventDefault(); if ($('results').hidden) return; const r = e.target.closest('.res'); if (r) return pickResult(RES[Number(r.dataset.i)]);
+  const pb = e.target.closest('button[data-place]'); if (pb) { const pl = M.places[Number(pb.dataset.place)]; $('results').hidden = true; $('q').blur(); stopFollow(); show(''); flyToPlace(placeOf(pl.p)); return; }
   const sb = e.target.closest('button[data-sign]'); if (sb) { const b = B.list[M.signs[0].b]; $('results').hidden = true; $('q').blur(); stopFollow(); flyTo(b.cx, b.cy, 900); showBuilding(b); }
 });
 
@@ -3552,7 +4230,7 @@ function updateHoods() {
   for (const i of hoodOrder) {
     const h = M.hoods[i], el = hoodEls[i];
     if (!vis) { el.style.display = 'none'; continue; }
-    v3.set(h[0], 25, -h[1]).project(camera);
+    v3.set(h[0], 25 + HILL.hillAt(h[0], h[1]), -h[1]).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 0.98 || Math.abs(v3.y) > 0.98) { el.style.display = 'none'; continue; }
     const x = (v3.x + 1) / 2 * W, y = (1 - v3.y) / 2 * H;
     if (occ.some(([ox, oy]) => Math.abs(ox - x) < 120 && Math.abs(oy - y) < 26)) { el.style.display = 'none'; continue; }
@@ -3584,29 +4262,30 @@ let WX = null, raining = false;
 // Rain: streaks that belong to the air, not to the screen. Every drop has a fixed place in the world and falls with the
 // wind; the shader only wraps it into a box around the camera, so moving or turning the view never drags the rain along.
 // Two boxes: fine streaks close by and longer, fainter ones further off.
-const rainU = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2(1.5, 0.5) }, uDim: { value: 1 } };
+const rainU = { uOpacity:{value:0},uGround:{value:0},uDrift:{value:new THREE.Vector2()},uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector2(1.5, 0.5) }, uDim: { value: 1 } };
 function rainLayer(n, box, streak, alpha) {
   const pos = new Float32Array(n * 6), end = new Float32Array(n * 2), rnd = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(), k = Math.random(); pos.set([x, y, z, x, y, z], i * 6); end[i * 2 + 1] = 1; rnd[i * 2] = rnd[i * 2 + 1] = k; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(end, 1)); g.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   const m = new THREE.ShaderMaterial({ uniforms: { ...rainU, uBox: { value: new THREE.Vector3(...box) }, uStreak: { value: streak }, uAlpha: { value: alpha } }, transparent: true, depthWrite: false,
-    vertexShader: `attribute float aEnd, aRnd; uniform float uT, uStreak; uniform vec3 uCam, uBox; uniform vec2 uWind; varying float vA;
+    vertexShader: `attribute float aEnd, aRnd; uniform float uT, uStreak; uniform vec3 uCam, uBox; uniform vec2 uWind,uDrift; uniform float uGround; varying float vA;
       void main() { vec3 vel = vec3(uWind.x, -(8.0 + 3.0 * aRnd), uWind.y);
-        vec3 w = uCam + mod(position * uBox + vel * uT - uCam, uBox) - 0.5 * uBox; // the drop's own place in the world, wrapped around the viewer
+        vec3 w = uCam + mod(position * uBox + vec3(uDrift.x,vel.y*uT,uDrift.y) - uCam, uBox) - 0.5 * uBox; // the drop's own place in the world, wrapped around the viewer
         vec3 e = abs(w - uCam) / (0.5 * uBox); float edge = 1.0 - smoothstep(0.7, 1.0, max(e.x, max(e.y, e.z))); // no pop where it wraps
-        w -= vel * uStreak * aEnd; if (w.y < 0.0) w.y = 0.0; // the streak a falling drop leaves; nothing below the ground
+        w -= vel * uStreak * aEnd; edge *= smoothstep(.03,.28,w.y-uGround)*smoothstep(.85,2.4,distance(uCam,w)); // the streak a falling drop leaves; nothing below the ground
         vA = edge * (0.55 + 0.45 * aRnd) * (1.0 - 0.6 * aEnd);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-    fragmentShader: `uniform float uAlpha, uDim; varying float vA; void main() { gl_FragColor = vec4(vec3(0.78, 0.84, 0.9) * uDim, vA * uAlpha); }` });
+    fragmentShader: `uniform float uAlpha, uDim,uOpacity; varying float vA; void main() { gl_FragColor = vec4(vec3(0.78, 0.84, 0.9) * uDim, vA * uAlpha*uOpacity);${lively(1, 0.05)} }` });
   const o = new THREE.LineSegments(g, m); o.frustumCulled = false; o.renderOrder = 9; return o;
 }
 const rain = new THREE.Group(); rain.visible = false; scene.add(rain);
-rain.add(rainLayer(LOWQ ? 2500 : 6000, [44, 34, 44], 0.045, 0.5), rainLayer(LOWQ ? 2500 : 7000, [300, 180, 300], 0.14, 0.3));
+rain.add(rainLayer(LOWQ ? 2500 : 6000, [44, 34, 44], 0.022, 0.34), rainLayer(LOWQ ? 2500 : 7000, [300, 180, 300], 0.078, 0.19));
 function wxText(code) { const m = t('wx'); let best = 0; for (const k of Object.keys(m).map(Number).sort((a, b) => a - b)) if (code >= k) best = k; return m[best]; }
 function renderWeather() { const el = $('weather'); el.textContent = WX ? `${Math.round(WX.temperature_2m)}° · ${wxText(WX.weather_code)} · ${t('wind', { v: Math.round(WX.wind_speed_10m) })}` : ''; }
-function applyWeather() { const on = $('t-weather').checked && WX; cloudF = on ? Math.max(0, (WX.cloud_cover - 40) / 60) : 0; raining = !!(on && (WX.precipitation > 0 || [51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99].includes(WX.weather_code))); rain.visible = raining;
-  if (WX) { const sp = Math.min(6, (WX.wind_speed_10m || 0) / 3.6 * 0.6), dir = ((WX.wind_direction_10m ?? 250) + 180) * Math.PI / 180; rainU.uWind.value.set(Math.sin(dir) * sp, -Math.cos(dir) * sp); } // the wind blows from its bearing; map north is -z
-  setTod(todKey); }
+function applyWeather(){
+  forecast=weatherState($('t-weather').checked?WX:null);
+  changedWeather=true;
+}
 async function loadWeather() { try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=32.08&longitude=34.78&current=temperature_2m,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code'); WX = (await r.json()).current || null; } catch { WX = null; } renderWeather(); applyWeather(); }
 $('t-weather').addEventListener('change', applyWeather);
 loadWeather(); setInterval(loadWeather, 10 * 60e3);
@@ -3618,9 +4297,9 @@ $('b-locate').addEventListener('click', () => {
   navigator.geolocation.getCurrentPosition((pos) => {
     const x = (pos.coords.longitude - LON0) * KX, y = (pos.coords.latitude - LAT0) * KY;
     if (Math.abs(x) > M.half[0] || Math.abs(y) > M.half[1]) return notify(t('outside'));
-    stopFollow(); flyTo(x, y, 380); const near = TR.stops.map((st, i) => [Math.hypot(st[0] - x, st[1] - y), i]).sort((a, b) => a[0] - b[0]).slice(0, 4);
+    stopFollow(); flyTo(x, y, 380); const near = TR.stops.map((st, i) => [Math.hypot(st[0] - x, st[1] - y), i]).filter(([, i]) => platformIds[i][0] === i).sort((a, b) => a[0] - b[0]).slice(0, 4);
     setTimeout(() => ringAt(x, y), 50);
-    openPanel(() => `<div class="t">${t('youHere')}</div><div class="mini">${t('nearest')}</div>${near.map(([d, i]) => `<div class="lrow"><span class="ds" dir="auto">${esc(trStopName(i))}</span><span class="eta">${t('walk', { m: Math.max(1, Math.round(d / 80)) })}</span><button data-stop="${i}">›</button></div>`).join('')}`);
+    openPanel(() => `<div class="t">${t('youHere')}</div><div class="mini">${t('nearest')}</div>${near.map(([d, i]) => `<div class="lrow stop-call"><span class="ds" dir="auto">${esc(trStopName(i))}</span><span class="eta">${t('walk', { m: Math.max(1, Math.round(d / 80)) })}</span><button data-stop="${i}">›</button></div>`).join('')}`);
   }, () => notify(t('geoFail')), { enableHighAccuracy: true, timeout: 10000 });
 });
 $('b-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => notify(t('copied'))).catch(() => notify(location.href, 5000)); });
@@ -3634,7 +4313,7 @@ function stopTour() { tourOn = false; clearTimeout(tourTimer); }
 function tourStep() {
   if (!tourOn) return;
   if (tourI % 3 === 2) { const movers = busSlots.slice(0, busMesh.count).filter((b) => b.s.kmh > 15 && !b.r.rail); const pick = movers[Math.floor(Math.random() * movers.length)]; tourI++; if (pick) { startFollow(pick.r, pick.s); tourTimer = setTimeout(() => { if (!tourOn) return; stopFollow(); show(''); tourStep(); }, 14000); return; } }
-  const pl = M.places[tourI++ % M.places.length]; stopFollow(); show(''); flyTo(pl.p[0], pl.p[1], 750, { az: Math.random() * Math.PI * 2 }); notify(isEn() ? pl.n : (PLACE_HE[pl.n] || pl.n), 5000); tourTimer = setTimeout(tourStep, 8000);
+  const pl = M.places[tourI++ % M.places.length]; stopFollow(); show(''); flyToPlace(placeOf(pl.p), Math.random() * 0.8 - 0.4); notify(isEn() ? pl.n : (PLACE_HE[pl.n] || pl.n), 5000); tourTimer = setTimeout(tourStep, 8000);
 }
 $('b-tour').addEventListener('click', (e) => { e.stopPropagation(); if (tourOn) return stopTour(); tourOn = true; tourI = 0; notify(t('tourOn'), 4000); tourStep(); });
 ['pointerdown', 'wheel', 'keydown'].forEach((ev) => addEventListener(ev, (e) => { if (tourOn && !(e.target && e.target.closest && e.target.closest('#b-tour'))) stopTour(); }, { capture: true }));
@@ -3666,11 +4345,16 @@ applyLang();
 // ------------------------------------------------------------------ per-frame UI work
 function uiTick(dt, now) {
   if (frame % 6 === 0) updateHoods();
-  if (!cockpitOn) { const nr = Math.min(1.5, Math.max(0.4, 0.4 + (camera.position.y - 4) * 0.1)); if (Math.abs(nr - camera.near) > 0.02) { camera.near = nr; camera.updateProjectionMatrix(); } } // at eye level a passer-by must not be cut open
-  if (scene.fog) { const cd = camera.position.distanceTo(controls.target); scene.fog.near = Math.max(3000, cd * 1.1); scene.fog.far = Math.max(14000 - cloudF * 5000, cd * 3); }
+  if (!cockpitOn) { const nr = streetNear(camera.position.y); if (Math.abs(nr - camera.near) > 0.02) { camera.near = nr; camera.updateProjectionMatrix(); } } // at eye level a passer-by must not be cut open
+  if (scene.fog) fogRange(scene.fog,climate,camera.position.distanceTo(controls.target));
   if ($('t-speed').checked && speedDirty && now - speedAt > 15000) buildSpeed();
   seaU.uT.value = (now / 1000) % 5000;
-  if (rain.visible) { rainU.uT.value = (rainU.uT.value + Math.min(dt, 0.1)) % 3600; rainU.uCam.value.copy(camera.position); rainU.uDim.value = 1 - 0.55 * nightF; }
+  if (rain.visible) { rainU.uT.value = (rainU.uT.value + Math.min(dt, 0.1)) % 3600; const p=camera.position, lift=HILL.eyeLift(p,controls.target);
+    rainU.uCam.value.copy(p).y+=lift;
+    rainU.uGround.value=lift+level(p.x,-p.z)-.07;
+    rainU.uDrift.value.addScaledVector(rainU.uWind.value,dt);
+    rainU.uDim.value=1-.55*nightF;
+    rainU.uOpacity.value=(.21+.38*climate.rain)*(1-.87*smooth(3,96,p.y)); }
   if (hl && hl.userData.pulse) { const k = 1 + 0.25 * Math.sin(now / 220); hl.scale.set(k, 1, k); }
   if (panelFn && panelEvery && now - panelAt > panelEvery) { panelAt = now; $('info').innerHTML = panelFn(); }
   const o = camera.position.clone().sub(controls.target); $('b-north').firstElementChild.style.transform = `rotate(${Math.atan2(o.x, o.z)}rad)`;
@@ -3692,7 +4376,7 @@ function photoPatch(mat) { // lay the tile flat onto the map (vertex) and apply 
       vec4 phP = modelMatrix * vec4( transformed, 1.0 );
       { float e = clamp( phP.x * 1e-3, -14.0, 14.0 ), n = clamp( -phP.z * 1e-3, -14.0, 14.0 );
         vec3 c = uPhW[0] + uPhW[1] * e + uPhW[2] * n + uPhW[3] * e * e + uPhW[4] * e * n + uPhW[5] * n * n + uPhW[6] * e * e * e + uPhW[7] * e * e * n + uPhW[8] * e * n * n + uPhW[9] * n * n * n;
-        phP.x += c.x; phP.z -= c.y; phP.y = 0.0; }
+        phP.x += c.x; phP.z -= c.y; phP.y = hillAt( phP.xz ); }
       vec4 mvPosition = viewMatrix * phP; gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = 'uniform vec3 uPhTint; uniform float uPhA;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= uPhTint; diffuseColor.a = uPhA;');
   };
@@ -3747,7 +4431,7 @@ async function photoLoad() {
   PH.tiles = T; scene.add(T.group);
 }
 const photoNote = (k) => { const el = $('ph-note'); if (el.dataset.k === k) return; el.dataset.k = k; el.textContent = k ? t(k) : ''; el.hidden = !k; };
-const photoHides = (o) => o.renderOrder < 0 || o.userData.noPhoto || ['area', 'road', 'deco'].includes(o.userData.kind); // the drawn ground layers the photograph replaces
+const photoHides = (o) => o.renderOrder < 0 && o.userData.kind!=='building' || o.userData.noPhoto || ['area', 'road', 'deco'].includes(o.userData.kind); // the drawn ground layers the photograph replaces
 async function setPhoto(on) {
   if (PH.busy || on === PH.on) return; const btn = $('b-photo');
   if (on && !PH.tiles) { PH.busy = true; btn.disabled = true; photoNote('photoLoad'); try { await photoLoad(); } catch (e) { console.error(e); PH.tiles = null; photoNote('photoFail'); setTimeout(() => photoNote(''), 5000); return; } finally { PH.busy = false; btn.disabled = false; } }
@@ -3759,12 +4443,24 @@ async function setPhoto(on) {
 }
 $('b-photo').addEventListener('click', () => setPhoto(!PH.on));
 function updateVisibility(camDist, updateTrees, updateChunks) {
-  const span = Math.min(2200, Math.max(cockpitOn ? 190 : 140, camDist * 1.1)); // close up, the shadow map covers less ground and draws crisper edges
-  sun.position.copy(controls.target).addScaledVector(SUN_DIR, 3000); sun.target.position.copy(controls.target);
+  let span = Math.min(2200, Math.max(cockpitOn ? 190 : 140, camDist * (LOWQ && camDist > 700 ? 1.6 : 1.1))); if(span<=330)span=Math.ceil(span/8)*8;else span = 330 * Math.pow(1.12, Math.ceil(Math.log(span / 330) / Math.log(1.12))); /* from the air the map grows by steps: shadows do not swim while zooming */ // close up, the shadow map covers less ground and draws crisper edges
+  sun.position.copy(controls.target).addScaledVector(SUN_DIR, 3000); sun.target.position.copy(controls.target); { const h = HILL.hillAt(controls.target.x, -controls.target.z); sun.position.y += h; sun.target.position.y += h; }
+  stabilise(sun.target.position,SUN_DIR,span,sun.shadow.mapSize.x);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR,3000);
   const sc = sun.shadow.camera; if (sc.right !== span) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 100; sc.far = 6000; sc.updateProjectionMatrix(); }
-  if (updateChunks) for (const m of chunks) { const b = m.boundingSphere; m.visible = !m.userData.off && camera.position.distanceTo(b.center) - b.radius < m.userData.reach; }
+  if (updateChunks) for (const m of chunks) { const b = m.boundingSphere; const edge = camera.position.distanceTo(b.center) - b.radius;
+    m.visible = !m.userData.off && edge < m.userData.reach * pace.far;
+    const solar = m.userData.collectors;
+    if (solar && m.visible) {
+      m.geometry = edge < (LOWQ ? 115 : 270) ? solar.far : solar.distant;
+      m.castShadow = !LOWQ && edge < 695;
+    }
+    const stair=m.userData.stairRooms;
+    if(stair && m.visible) m.geometry=edge<(LOWQ?170:345)?stair.far:stair.distant;
+  }
   if (updateTrees) {
-    const reach = Math.max(1100, camDist * 1.3);
+    districtDepth?.show(showTrees && camDist < 5000,showGen);
+    const reach = farTrees ? farTrees.reach(camDist) : Math.max(1100, camDist * 1.3);
     for (const t of tiles.values()) {
       const d = Math.hypot(t.cx - controls.target.x, t.cy + controls.target.z);
       for (const m of t.treeMeshes) m.visible = showTrees && camDist < 5000 && d < reach && (showGen || !m.userData.gen);
@@ -3775,9 +4471,10 @@ function updateTreeModels() {
   for (const t of tiles.values()) {
     if (!t.treeMeshes.length) continue;
     const s = t.treeMeshes[0].boundingSphere.center;
-    const d = Math.hypot(s.x - camera.position.x, camera.position.z - s.z, camera.position.y);
+    const d = Math.hypot(s.x - camera.position.x, camera.position.z - s.z, camera.position.y) / pace.far;
     const k = LOWQ ? (d < 500 ? 1 : d < 1000 ? 0.5 : 0.22)
       : d < 700 ? 1 : d < 900 ? 0.99 : d < 1500 ? 0.6 : d < 2600 ? 0.34 : 0.2;
+    if (farTrees) { for (const m of t.treeMeshes) m.count = farTrees.count(m.userData.list.length, d); continue; }
     if (t.treeK === k) continue;
     t.treeK = k;
     for (const m of t.treeMeshes) {
@@ -3786,112 +4483,196 @@ function updateTreeModels() {
     }
   }
 }
-// Mobile advances selected periodic tasks by up to five frames. The
-// desktop path retains the original ordering and phase.
-function layerFrame(advance) { return LOWQ ? frame + advance : frame; }
-let fpsAcc = 0, fpsN = 0;
+// Spread the six-frame jobs across both tiers. Keep each cache reset in the
+// same phase as the layer that uses it.
+function layerFrame(advance) { return frame + advance; }
+let scriptMs = 0;
+const sink = SINKS.createSink(renderer, { lowq: LOWQ, ramps: ST.ramps, meshes: () => roadMeshes, materials: () => (sinkMats ||= new Set(['asphalt', 'motorway', 'stoneLane'].map((k) => roadMaterials.get(k)))) }); let sinkMats = null;
 const frameLoop = (now) => {
-  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; frame++;
+  const began = performance.now(), gap = now - lastT, dt = Math.min(0.1, Math.max(0.001, gap / 1000)); /* two pictures of one moment would divide by nothing in drivers.js */ lastT = now; frame++;
   if (fly) { const f = Math.min(1, (now - fly.t0) / (fly.dur || 1400)), e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2; controls.target.lerpVectors(fly.fromT, fly.toT, e); camera.position.lerpVectors(fly.fromP, fly.toP, e); if (fly.arc) camera.position.y += Math.sin(Math.PI * e) * fly.arc; if (f >= 1) fly = null; }
   controls.update();
   if (PH.on) photoTick();
-  runClock(dt); frameDt = dt;
-  updateBuses(); followTick(); if (frame % 2 === 0) updateLabels(); if (frame % 90 === 0) writeHash(); uiTick(dt, now);
+  runClock(dt); frameDt = dt; lightTick(dt,now);
+  updateBuses(); followTick(); updateLabels(now); if (frame % 90 === 0) writeHash(); uiTick(dt, now);
   // Start with the same culling and tree detail as a settled view.
   const updateTrees = frame === 1 || frame % 10 === 0;
   const camDist = camera.position.distanceTo(controls.target);
   const focus = cockpitOn ? camera.position : controls.target;
   localDetail?.update(focus.x, -focus.z, camDist);
   updateVisibility(camDist, updateTrees, frame === 1 || frame % 5 === 0);
+  stopDistance(camera.position);
   if (frame % 15 === 0) updateToast();
   skyDome.position.copy(camera.position);
+  glassBlocks?.step(camera.position.x,-camera.position.z,camera.position.y,showTrees,showGen);
+  if(LOWQ)streetBounce();
+  if (post?.SW) { near.time(now / 1000); post.night = nightF; post.cloud = cloudF; post.done = near.drawn; } // leaves sway in every picture, or they would move by jerks
   // Offset periodic work on mobile. Keep each layer's update frequency
   // and pair cache resets with the layer that consumes them.
   const x = focus.x, y = -focus.z;
   if (frame % 6 === 0) {
     if (frame % 180 === 0) near.reset();
+    if (!post?.SW) near.time(now / 1000);
     near.tick(x, y, showTrees && camDist < 420, now / 1000);
-    planting.tick(x, y, showTrees && camDist < 300 && !PH.on, camDist < 90);
+    planting.tick(x, y, showTrees && camDist < 300 && !PH.on, camDist < 90); known.tick(x, y, camDist < 300);
   }
   if (layerFrame(4) % 6 === 0) {
     if (layerFrame(4) % 180 === 0) facades.reset();
-    facades.tick(x, y, camDist < 380 && !PH.on);
+    facades.tick(x, y, camDist < 380 && !PH.on); relief.near(facades.reach);
   }
   if (layerFrame(1) % 6 === 0) {
     if (layerFrame(1) % 180 === 0) entrances.reset();
     entrances.tick(x, y, camDist < 330 && !PH.on && (!localDetail || localDetail.loaded));
     entrances.night(nightF);
+    clubLight.emissiveIntensity=nightF*3.06;
   }
   if (layerFrame(4) % 6 === 0) {
     gates.tick(x, y, camDist < 420 && !PH.on);
     gates.night(nightF);
-    towers.tick(x, y, camDist < 1100);
+    towers.tick(x, y, camDist < 2200, camera.position);
     kinds.tick(x, y, camDist < 330 && !PH.on);
     kindsNear.tick(x, y, camDist < 330);
   }
-  // frames running slow: draw at a lower resolution; room to spare: raise it again
-  fpsAcc += dt; if (++fpsN >= 40) { const avg = fpsAcc / fpsN; fpsAcc = fpsN = 0;
-    if (!document.hidden) { const want = avg > 0.024 ? Math.max(LOWQ ? 0.8 : 1, prNow - 0.15) : avg < 0.0175 ? Math.min(PR_MAX, prNow + 0.1) : prNow; if (want !== prNow) { prNow = want; renderer.setPixelRatio(prNow); } } }
+  // frames running slow: draw less; room to spare: raise it again (pace.mjs)
+  if (!document.hidden) pace.frame(gap, scriptMs, camDist);
+  near.time(now / 1000); near.grow();
   if (updateTrees) updateTreeModels();
   if (layerFrame(3) % 6 === 0) {
     shops.tick(x, y, camDist < 420 && !PH.on);
     shops.night(nightF);
-    furniture.tick(x, y, camDist < 420 && !PH.on);
+    furniture.tick(x, y, camDist < 420 && !PH.on, camera, HILL.hillAt(camera.position.x,-camera.position.z));
     furniture.night(nightF);
   }
-  waters.tick(now / 1000);
+  furniture.advance();
+  roundabout.tick(now / 1000,camera.position,nightF);
+  cargoCrane.tick(camera.position,nightF);
+  berthRails.visible=berthRails.position.distanceToSquared(camera.position)<(LOWQ?385**2:708**2);
+  waters.tick(now / 1000); coast.run(now / 1000, x, y, camDist, !PH.on);
   if (layerFrame(2) % 6 === 0) {
     grounds.tick(x, y, camDist, !PH.on);
     grounds.night(nightF);
     kirya.tick(x, y, camera.position.y, !PH.on);
     kirya.night(nightF);
-    civic.night(nightF);
+    civic.night(nightF); known.night(nightF); habima.night(nightF);
     coast.tick(x, y, camDist, !PH.on);
-    coast.night(nightF);
+    coast.night(nightF); luna.tick(camera.position.x,-camera.position.z,nightF); floods.tick(x, y, nightF);
   }
+  relief.tick(camera.position, controls.target.x, controls.target.z, !PH.on && camera.position.y<1150, stillSince && performance.now() - stillSince > 400);
   const streetFrame = layerFrame(5);
+  rooftops.tick(camera.position, !PH.on && camera.position.y < 700, controls.target.x, controls.target.z);
   if (streetFrame % 12 === 0) {
     ST.tick(x, y, camDist);
     if (streetFrame % 240 === 0) S3.reset();
     S3.tick(x, y, camDist < 260 && !PH.on, camera.position);
   }
-  if (street) { const f = cockpitOn ? camera.position : controls.target; street.tick(f.x, -f.z, camDist < 420 && !PH.on, now / 1000, nightF > 0.5 ? 0.35 + 0.65 * facadeUniforms.uLate.value : 0); }
+  sink.tick(camera.position.x,-camera.position.z,camDist,!PH.on); ST.sunk(sink.depth/SINKS.SINK);
+  if (street) { const f = cockpitOn ? camera.position : controls.target; street.tick(f.x, -f.z, camDist < 420 && !PH.on, now / 1000, nightF * (.35+.65*facadeUniforms.uLate.value));
+    const blend=Math.min(.52,(LOWQ?210:420)/Math.max(1,camDist));
+    street.parking.tick(camera.position.x+(f.x-camera.position.x)*blend,-camera.position.z+(camera.position.z-f.z)*blend,!PH.on&&camera.position.y<1250);
+  }
   { const f = cockpitOn ? camera.position : controls.target; lampLight.tick(f.x, -f.z, lampPools.material.uniforms.uK.value / 0.34 * 1.15, hourNow(), marketNight.state()); if (frame % 20 === 0) marketNight.tick(lampPools.material.uniforms.uK.value / 0.34, camDist < 900, f.x, -f.z); }
-  if (life) { const f = cockpitOn ? camera.position : controls.target; life.tick(f.x, -f.z, camDist < 420 && !PH.on, dt, now / 1000, hourNow(), nightF); }
+  habima.tick(camera, now / 1000, !PH.on);
+  if (life) { const f = cockpitOn ? camera.position : controls.target; life.tick(f.x, -f.z, camDist < 420 && !PH.on, dt, now / 1000, hourNow(), drivingLights, camDist, !PH.on); }
   street?.flushWalkers();
   if (life) models.update(PH.on ? Infinity : camDist);
   if (layerFrame(1) % 12 === 0) BR.tick(camera.position, !PH.on);
   drawScene();
+  scriptMs = performance.now() - began;
   if (frame === 1) {
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     finishPreview();
+    cityUp = true;
   }
 };
 await tick();
 const treesAt = (x, y, r) => { const o = [], n = Math.ceil(r / TCELL), cx = Math.floor(x / TCELL), cy = Math.floor(y / TCELL); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const tr of tgrid.get((cx + i) * 100003 + cy + j) || []) if (tr[7] !== 0 && Math.hypot(tr[0] - x, tr[1] - y) <= r) o.push(tr); return o; };
-ST.gap(roadGap, (x, y) => !BR.H.near(x, y) && !level(x, y)); const S3 = await createStreets3d({ yieldBatch: tick, world, Lit, lowq: LOWQ, data: D.places, R, rcls, names: M.streets, gap: roadGap, inside: inFootprint, railGap, trees: treesAt, cls: ST.at, line: ST.onStreet, roadsNear: ST.roadsNear, mids: ST.mids, clear: ST.clear, hour: () => hourNow() }); // tram stops, stalls, fences, pits and covers
+ST.gap(roadGap, (x, y) => !BR.H.near(x, y) && !level(x, y)); const S3 = await createStreets3d({ grain, concrete: LAYER.stained, fine: !LOWQ && gfxWanted, hedge: near.plants && planting.addHedge, plants: near.plants, leafMat: near.leafMat, yieldBatch: tick, world, Lit, lowq: LOWQ, data: D.places, R, rcls, names: M.streets, gap: roadGap, inside: inFootprint, railGap, trees: treesAt, hasWell: ST.hasWell, pavingAt: ST.pavingAt, loadedTiles: ST.nearRevision, cls: ST.at, line: ST.onStreet, roadsNear: ST.roadsNear, mids: ST.mids, pathFree, clear: openPaving,
+  allenby:furnCtx.allenby, occupied:(x,y,r)=>furniture.taken(x,y,r), treeNear, cover:ST.canopy, wallNear:furnCtx.wallNear, reserved:(x,y,r)=>craftFloor(x,y,r)||onApron(x,y,r)||planting.reserved(x,y,r)||furniture.taken(x,y,r),
+  gateFloor:entrances.gateFloor,
+  hour: () => hourNow() }); // tram stops, stalls, fences, pits and covers
+furnCtx.stands = (x, y) => S3.reserved(x, y, .25);
 await tick();
-const marketNight = createMarketNight({ world, Lit, roads: R.list, cls: rcls, name: (r) => M.streets[r.name - 1], inside: inFootprint, time: () => S3.open() });
+const marketNight = createMarketNight({ world, Lit, stalls:S3.stalls, roads: R.list, cls: rcls, name: (r) => M.streets[r.name - 1], inside: inFootprint, time: () => S3.open() });
 await tick();
 const lampLight = createLight({ lamps: lampPos, size: LAMPS.size, gain: LAMPS.gain, shops: shops.placed, open: openAt, extra: marketNight.lights });
-const post = LOWQ ? null : createPost(renderer, scene, camera);
+
+let cityUp = false; const around = (reach) => () => ({ x: controls.target.x, z: controls.target.z, on: camera.position.distanceTo(controls.target) < reach });
+import { visibleWorld } from './visible-world.mjs?v=141';
+const mainView = visibleWorld(world, () => renderer.render(scene, camera));
+const post = LOWQ ? null : !gfxWanted ? createPost(renderer, scene, camera) : createGfx(renderer, scene, camera, () => [scene],
+  createPlace(renderer, { sun, focus: around(420), ready: () => cityUp }), createShade({ sun, district:districtDepth, camera: HILL.eye(camera), focus: around(6000), ready: () => cityUp, version: () => stream.version }), mainView);
+const rideColours=new Map();
+function fleetPaint(r){
+  let c=rideColours.get(r.op);
+  if(!c){c=new THREE.Color(opColor(r.op)).toArray();rideColours.set(r.op,c);}
+  return c;
+}
+function fleetFloor(x,y,yaw,r){
+  return HILL.hillAt(x,y)+(r?busLevel(r,x,y,yaw):rideLevel(x,y,yaw))-sink.depth;
+}
+glassBlocks?.setup({ tiles:tileList,width:TILE,ground:ST.tiles,version:ST.nearRevision,palette:skylinePalette,grid:tgrid,cell:TCELL,kinds:KIND,floorHeight:floorH,terrain:HILL.hillAt });
+const glassMirror = post?.SW && glassStreet.uniforms ? createMirror(renderer, scene, { camera, eyeLift:()=>HILL.eyeLift(camera.position,controls.target), sun, hemi, focus: () => ({ x: controls.target.x, z: controls.target.z, d: camera.position.distanceTo(controls.target) }), ready: () => cityUp, hide: () => [lblMesh, hl, busGroup, rain],
+  town: (x,y,r) => reflectedCity(tileList,TILE,x,y,r),
+  * wood(x, y, r) { for (const [, a] of tgrid) { if (!a.length||Math.abs(a[0][0] - x) > r + TCELL || Math.abs(a[0][1] - y) > r + TCELL) continue; for (const t of a) if (t[7]) yield [t[0], t[1], Math.max(1.6, (CROWN_R[t[2]] || 2.6) * t[7]), 6.5 * t[8]+HILL.hillAt(t[0],t[1])]; } } }) : null;
+// ---- how much is drawn, by what this machine can hold (pace.mjs)
+const pace = createPace({ post, low: LOWQ, most: PR_MAX, asked: new URLSearchParams(location.search + '&' + location.hash.slice(1)).get('pace'), setPixels: (pr) => { if (pr !== prNow) { prNow = pr; renderer.setPixelRatio(pr); } } });
 // These parents and batches stay in world coordinates. Only the per-instance
 // matrices change. Avoid forcing a full descendant transform update each draw.
 scene.matrixAutoUpdate = world.matrixAutoUpdate = false;
 for (const mesh of [...chunks, ...stopMeshes]) mesh.matrixAutoUpdate = false;
-const drawClose = closeVisibility(world, camera, sun);
-const renderCity = skipEmptyBatches(world, () => { if (post) post.render(); else renderer.render(scene, camera); });
+const drawClose = closeVisibility(world, camera, sun, [], [], !!post?.SW, HILL.hillAt); near.onMesh = drawClose.register;
+let signalPrimed;
+const scenePrimed = new Promise(resolve => { signalPrimed=resolve; });
+const renderCity = skipEmptyBatches(world, () => { if (post) post.render(); else mainView(); },busGroup);
+let stillSince = 0;
+const lastFocus = new THREE.Vector3();
 function drawScene() {
+  const fr0 = renderer.info.render.frame; // tells whether the lacquer's own picture was taken in this frame: never two at once
+  skinU.uSn.value.set(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, LOWQ || post && post.SW && !post.SW.walls ? 0 : 1); skinU.uSf.value = (skinU.uSf.value + 1) % 64;
   stream.update();
   roadPages?.flush(); surfaces.flush();
   stream.prepareNearby();
-  if (busGroup.visible && probeDistance < Infinity) busProbe.capture(renderer,scene,busGroup,busNight,probeMatrix);
-  skyU.uCT.value = (performance.now() / 1000) % 9000;
+  // Share one capture and one cross-fade across both fleets. A street-level
+  // inspection follows the focus point, not each vehicle crossing the frame.
+  const focus = controls.target;
+  if (lastFocus.distanceToSquared(focus) > .16) {
+    lastFocus.copy(focus);
+    stillSince = performance.now();
+  }
+  if (!(glassMirror && post.SW.glass)) {
+  if (!follow && !cockpitOn && models.carsLoaded && street && busProbe && modelDistance() < (LOWQ ? 15 : 32) && !PH.on) {
+    // Avoid repeated scene captures while panning. Keep the last reflection
+    // until the new street has settled, then blend over to it.
+    if (performance.now()-stillSince > 150) {
+      carProbeMatrix.makeTranslation(focus.x,0,focus.z);
+      busProbe.capture(renderer,scene,busGroup,busNight,carProbeMatrix);
+    }
+  } else if (busGroup.visible && probeDistance < Infinity) busProbe.capture(renderer,scene,busGroup,busNight,probeMatrix);
+  }
+  // Integrate the wind instead of multiplying a changing velocity by
+  // wall time. Cloud detail cannot teleport at a forecast change.
+  const advection=skyU.uSkyWind.value, drift=Math.min(.12,frameDt);
+  advection.x+=climate.windX*drift;
+  advection.y+=climate.windZ*drift;
+  skyU.uCT.value = skyU.uCT.value + drift;
+  if(glassBlocks)glassBlocks.illuminate(SUN_DIR,nightF,{eye:camera.position,cars:life?.traffic?.cars,specs:street?.kit?.ch,
+    buses:busSlots,base:fleetFloor,paint:fleetPaint,lights:drivingLights,limit:pace.level>3 ? 1 : 3});
+  if (glassMirror) {
+    glassMirror.on = post.SW.glass;
+    fleetMirror.tick({eye:camera.position,cars:life?.traffic?.cars,specs:street?.kit?.ch,
+      buses:busSlots,base:fleetFloor,paint:fleetPaint,lights:drivingLights,limit:pace.level>3?5:10}); if (glassMirror.step(nightF, stream.showAll, stream.version, renderer.info.render.frame !== fr0)) stream.update(); }
   try {
     const distance = camera.position.distanceTo(controls.target);
-    if (distance < 420) drawClose(renderCity);
+    const more = post?.SW ? post.casters() : null; // the maps of soft light and far shade need what stands behind the camera too
+    drawClose.also = more?.ball ?? null; drawClose.slack = more ? 4 * post.sunMaps.every : 0; // the sun's own map lasts two pictures or more
+    if (more?.all) stream.showAll();
+    roofShade.update(renderer,camera.position,controls.target,SUN_DIR,sun.intensity);
+    habima.pool.update(renderer,scene,camera,skyDome,sun,hemi,street?.kit.people,life?.folk,climate);
+    coast.river?.mirror.update(renderer,scene,camera,sun,hemi,coast.river.boats);
+    if (distance < 420 && !more?.all) drawClose(renderCity);
     else renderCity();
+    if (cockpitOn && busCab && cab) cab.draw(renderer,scene,camera,drvYaw);
   } finally {
     stream.endFrame();
   }
@@ -3900,12 +4681,12 @@ function drawScene() {
 const upThere = (r, x, y, yaw) => goesUp(r) && busLevel(r, x, y, yaw) - rideLevel(x, y, yaw) > 3; // on the ramp, above the traffic of the street
 const doorNear = (x, y, r = 4) => { let m = 99; for (const b of cellsNear(x, y, 24)) { if (b.gate) m = Math.min(m, Math.hypot(b.gate.x - x, b.gate.y - y) - b.gate.w / 3); if (!b.doors || !b.pts || x < b.bb[0] - r || x > b.bb[2] + r || y < b.bb[1] - r || y > b.bb[3] + r) continue; const P = b.arc ? b.arc.ring : b.pts; for (const d of b.doors) { const a = P[d.e], c = P[(d.e + 1) % P.length]; if (!a || !c) continue; const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = nCells(b.style, L), t = (Math.min(n - 1, d.c) + .5) / n; m = Math.min(m, Math.hypot(a[0] + (c[0] - a[0]) * t - x, a[1] + (c[1] - a[1]) * t - y)); } } return m; }; // metres to the nearest house door
 const deckOnly = (x, y, w) => { if (!BR.above(x, y)) return false; const z = rideLevel(x, y, w); for (const q of nearEdges(x, y, 14)) if (ed[q.e] && DRIVE.has(RC[ec[q.e]]) && Math.hypot(x - q.px, y - q.py) < (ew[q.e] || 7) / 2 + 0.6 && Math.abs(rideLevel(q.px, q.py, Math.atan2(q.dy, q.dx)) - z) < 2.5) return false; return roadGap(x, y) > 0.4 || Math.abs(z - level(x, y)) > 2 || [0, 1, 2].some((k) => Math.abs(rideLevel(x, y, w + k * 0.8) - z) > 2.5); };
-const lifeCtx = { roads: R.list, rcls, deck: (...a) => deckOnly(...a), pave: (x, y, m = 0.25) => ST.clear(x, y, m), /* off the asphalt by the measured kerb */ lev: rideLevel, offDeck: (...a) => BR.offDeck(...a), gx, gy, ea, eb, ed, ec, elanes, ew, classes: RC, nearEdges, depth: roadDepth, gap: roadGap, solid: inFootprint, railGap, points: POINTS, signalPoles, shapes: SHAPES,
+const lifeCtx = { stationTracks: { rails: M.rails, byRail: BR.H.byRail }, roads: R.list, rcls, deck: (...a) => deckOnly(...a), pave: (x, y, m = 0.25) => !atFountain(x,y,m) && !ST.onRide(x,y,m) && ST.clear(x, y, m), /* off the asphalt by the measured kerb */ lev: rideLevel, offDeck: (...a) => BR.offDeck(...a), gx, gy, ea, eb, ed, ec, elanes, ew, classes: RC, nearEdges, depth: roadDepth, gap: roadGap, solid: inFootprint, railGap, points: POINTS, signalPoles, shapes: SHAPES,
   busNow() { const o = []; for (let i = 0; i < busMesh.count; i++) { const q = busSlots[i]; if (q && !q.s.under && !q.r.train && !upThere(q.r, q.s.x, q.s.y, q.s.yaw)) o.push([q.s.x, q.s.y, q.s.yaw, q.r.rail || q.r.op === 'תבל' ? 16.5 : 6, q.r.id, q.r]); const j = q && !q.s.under && !q.r.train && q.r.joint; if (j && !upThere(q.r, q.s.x, q.s.y, q.s.yaw)) o.push([j.ax, j.ay, j.angle, 3, q.r.id + ':rear', q.r, 9]); } return o; }, // the rear of an articulated bus is a body of its own
   busAhead(r, t) { // where a bus will be in t seconds: its own timetable, lane and place in the queue
     if (r.train) return null; const p = DRV.ahead(r, t); return p && !upThere(r, p[0], p[1], p[2]) ? p : null; },
   rides: () => liveRides.values(), clock: () => clock }; // what life.js needs to know of the city
-let street = null, life = null; let hourSet = null; const hourNow = () => (hourSet != null ? hourSet : todKey === 'day' ? 13 : todKey === 'dusk' ? 18.5 : todKey === 'night' ? 21.5 : (new Date().getUTCHours() + new Date().getUTCMinutes() / 60 + 2.5) % 24);
+let street = null, life = null; let hourSet = null; const hourNow = () => (hourSet != null ? hourSet : todKey === 'day' ? dayHour : todKey === 'dusk' ? 18.5 : todKey === 'night' ? 21.5 : cityHour());
 const shopCells = new Map(); for (const s of shops.placed) { const k = Math.floor(s.x / 60) * 100003 + Math.floor(s.y / 60); shopCells.set(k, (shopCells.get(k) || 0) + 1); } const sandCells = new Set(); for (const a of D.areas) if (a.k === 'beach') { const r = a.r[0]; for (let i = 0; i < r.length; i += 2) sandCells.add(Math.floor(r[i] / 60) * 100003 + Math.floor(r[i + 1] / 60)); }
 const crowd = (r) => { const p = r.pts[r.pts.length >> 1], i = Math.floor(p[0] / 60), j = Math.floor(p[1] / 60); let n = 0, sand = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (i + a) * 100003 + j + b; n += shopCells.get(k) || 0; if (sandCells.has(k)) sand = 1; } const foot = ['pedestrian', 'footway', 'path'].includes(rcls(r)); if (r.i === 6739 || r.i === 6740) return 2.6; /* HaTikva market */ return Math.min(2.6, 0.35 + n * 0.11 + (sand && foot ? 1.1 : 0)); }; // people are where the shops, the markets and the beach are
 const postCells = new Set(); for (const q of [...signalPoles.map((p) => [p.x, p.y]), ...lampList]) postCells.add(Math.floor(q[0]) * 100003 + Math.floor(q[1])); const postNear = (x, y) => { const i = Math.floor(x), j = Math.floor(y); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (postCells.has((i + a) * 100003 + j + b)) return true; return false; }, stopGrid = new Map(); for (const s of shownStops) { const k = Math.floor(s.x / 20) * 100003 + Math.floor(s.y / 20); (stopGrid.get(k) || stopGrid.set(k, []).get(k)).push(s); }
@@ -3915,14 +4696,21 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
   for (const s of shownStops) { const k = Math.floor(s.x / 30) * 100003 + Math.floor(s.y / 30); let a = stopCells.get(k); if (!a) stopCells.set(k, (a = [])); a.push(s); }
   const cell = (S, x, y, c) => { const i = Math.floor(x / c), j = Math.floor(y / c); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) if (S.has((i + p) * 100003 + j + q)) return true; return false; };
   await tick();
-  createStreetLife({ models, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => ST.clear(x, y, 0.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: (x, y) => { const E = nearEdges(x, y, 10).filter((q) => ed[q.e] && DRIVE.has(RC[ec[q.e]]) && RC[ec[q.e]] !== 'service'); for (const p of E) for (const q of E) if (p.e < q.e && p.dx * q.dx + p.dy * q.dy < -0.85 && (x - p.px) * (x - q.px) + (y - p.py) * (y - q.py) < 0) return true; return false; }, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => inFootprint(x, y) || grounds.solid(x, y) || kirya.solid(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
+  busProbe ??= reflections(LOWQ || PHONE.matches);
+  const company = LOWQ ? null : createCompany({ world, Lit }); if (company) createFauna({ world, Lit, v: '?v=1' }).then((f) => { company.fauna = f; renderCity.refresh(); }).catch((e) => console.warn('animals', e));
+  createStreetLife({ models, company, camera, animals: (t) => life?.wild?.animals(t, camera.position, nightF), fence: (x, y) => entrances.fence(x, y), survey: entrances.survey, covered: localDetail?.contains, inside: inFootprint, fixed: () => (life ? life.crossers().map((c) => { const [x, y] = life.crossAt(c), s = c.st ? c.sd : 0; return { x, y, v: s ? 1 : 0, sp: c.sp, dx: Math.sin(c.p.a) * s, dy: -Math.cos(c.p.a) * s }; }) : []), buildings: B.list, probe: busProbe.street, assets: streetModels, yieldBatch: tick, workAt: (() => { const G = new Set(); for (const w of FRONTS.works) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) G.add((Math.floor(w.x / 16) + i) * 100003 + Math.floor(w.y / 16) + j); return (x, y) => G.has(Math.floor(x / 16) * 100003 + Math.floor(y / 16)); })(), kerb: ST.parkOff, kerbOff: ST.kerbOff, kerbMax: ST.kerbMax, kerbside: (x, y) => !atFountain(x,y,.25) && !ST.onTrack(x,y,.25) && !ST.onLanding(x,y,.25) && ST.clear(x,y,.25), world, Lit, lowq: LOWQ, v: '?v=1', more: entrances.cars, crowd,
+    boardHeight:playRim?.rise, pavedEdges, marketAisle:r=>rcls(r)==='pedestrian' && (r.i===1?'craft':r.i===3),
+    trading:()=>S3.open().carmel, artFair:()=>S3.open().fair, deck: (x, y, w) => deckOnly(x, y, w), /* a deck of its own: no road at the same height */ median: centralReserve, lane: (x, y, dx, dy) => life && life.inLane(x, y, dx, dy), out: () => OUTH[Math.floor(hourNow()) % 24], roads: R.list, areas: D.areas, cls: rcls, gap: roadGap, blocked: (x, y, t) => byRide(x,y,t) || HABIMA.blocks(x, y) || atFountain(x,y,.36) || ST.onTrack(x,y,.20) || inFootprint(x, y) || ST.at(x, y) === 7 || grounds.solid(x, y) || kirya.solid(x, y) || S3.reserved(x, y, .3) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || furniture.taken(x, y, 0.3) || (life && (life.blocks(x, y) || life.onBikePath(x, y))), busNear: (x, y) => cell(busCells, x, y, BC),
     stopNear(x, y, r = 14) { const i = Math.floor(x / 30), j = Math.floor(y / 30); for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) for (const s of stopCells.get((i + p) * 100003 + j + q) || []) if (Math.hypot(s.x - x, s.y - y) < r) return true; return false; },
     busTouch(x, y) { for (let i = 0; i < busMesh.count; i++) { const s = busSlots[i] && !busSlots[i].r.train && busSlots[i].s; if (s && Math.abs(s.x - x) < 11 && Math.abs(s.y - y) < 11) return true; } return false; } }).then((s) => { street = s;
     for (const models of s.kit.cars) for (const car of models) drawClose.register(car);
     const stopNear = (x, y, r) => shownStops.length && nearStopD(x, y) < r;
     const assets = lifeModels;
     lifeModels = null;
-    return createLife({ grids, assets, yieldBatch: tick, plan, day: () => S3.open().d, doorNear, works: FRONTS.works, shopNear: (() => { const G = new Map(); for (const q of shops.placed) { const k = Math.floor(q.x / 10) * 100003 + Math.floor(q.y / 10); (G.get(k) || G.set(k, []).get(k)).push(q); } return (x, y) => { let m = 99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((Math.floor(x / 10) + i) * 100003 + Math.floor(y / 10) + j) || []) m = Math.min(m, Math.hypot(q.x - x, q.y - y) - q.w * .4); return m; }; })(), world, Lit, lowq: LOWQ, v: '?v=1', kit: s.kit, city: lifeCtx, street: s, roads: R.list, cls: rcls, shops: shops.placed.concat(furniture.cafes), stops: shownStops, benchesNear(x, y, r) { const o = [], c = furniture.cell; for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((y - r) / c); j <= Math.floor((y + r) / c); j++) for (const it of furniture.build(i, j).placements) if (it[0] === 'bench' && Math.hypot(it[1] - x, it[2] - y) < r) o.push({ x: it[1], y: it[2], rot: furniture.yaw(it) }); return o; }, roof(x, y) { let h = 0; for (const b of fgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)) || []) if (b.h > h && x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && inPolyPt(x, y, b.pts)) h = b.h; return h; }, crossings: POINTS.filter((p) => p.k === 'crossing'), camera, stopNear, lawn: (x, y) => { if (!nogoGrid.ready) nogoBuild(); for (const P of greenGrid.get(Math.floor(x / NG_CELL) * 100003 + Math.floor(y / NG_CELL)) || []) if (P.src !== 'plaza' && inPoly(P, x, y)) return true; return false; }, blocked: (x, y, t) => inFootprint(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || postNear(x, y) || kirya.solid(x, y) || furniture.taken(x, y, 0.3) }).then((l) => { life = l; stopPrefetch.then(stop => stop()); s.rewalk(); renderCity.refresh(); }); }).catch((e) => console.warn('street life', e));
+    const seatFree=(x,y,r)=>openPaving(x,y,r) && !inFootprint(x,y) && !groundKind(x,y) &&
+      !grounds.solid(x,y) && !kirya.solid(x,y) && !S3.reserved(x,y,r) &&
+      treeNear(x,y,2)>r+.2 && railGap(x,y)>2.4;
+    return createLife({ grids, seatFree, stopSeat:stopDistance.hasSeat, cycleLine:ST.cycleLine, releaseLines:ST.releaseLines, furniture, arteries: throughRoads, busSlots, lanePlan: lanesReady, laneSource: treeSource, centralReserve, baySpace:(x,y,r)=>roadGap(x,y)>r && openPaving(x,y,r), assets, guests: habima, craft:S3.craft, yieldBatch: tick, plan, day: () => S3.open().d, doorNear, works: FRONTS.works, shopNear: (() => { const G = new Map(); for (const q of shops.placed) { const k = Math.floor(q.x / 10) * 100003 + Math.floor(q.y / 10); (G.get(k) || G.set(k, []).get(k)).push(q); } return (x, y) => { let m = 99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get((Math.floor(x / 10) + i) * 100003 + Math.floor(y / 10) + j) || []) m = Math.min(m, Math.hypot(q.x - x, q.y - y) - q.w * .4); return m; }; })(), world, Lit, lowq: LOWQ, v: '?v=1', kit: s.kit, city: lifeCtx, street: s, roads: R.list, cls: rcls, shops: shops.placed.concat(furniture.cafes), stops: shownStops, roof(x, y) { let h = 0; for (const b of fgrid.get(Math.floor(x / BCELL) * 100003 + Math.floor(y / BCELL)) || []) if (b.h > h && x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && inPolyPt(x, y, b.pts)) h = b.h; return h; }, crossings: POINTS.filter((p) => p.k === 'crossing' && p.rampRoad==null), camera, stopNear, lawn: (x, y) => { if (!nogoGrid.ready) nogoBuild(); for (const P of greenGrid.get(Math.floor(x / NG_CELL) * 100003 + Math.floor(y / NG_CELL)) || []) if (P.src !== 'plaza' && inPoly(P, x, y)) return true; return false; }, blocked: (x, y, t) => inFootprint(x, y) || !!groundKind(x, y) || railGap(x, y) < 2.4 || treeNear(x, y, 2) < t || postNear(x, y) || kirya.solid(x, y) || S3.reserved(x, y, .25) || furniture.taken(x, y, 0.3), taken: (x, y) => furniture.taken(x, y, .02), fence: entrances.fence, wild: !company ? phoneMarket(S3.stalls, () => S3.open().carmel) : createWild({ fauna: () => company.fauna, plazas: plazaVisits(D.areas), cell: furniture.cell, cellOf: furniture.build, onWalk: s.onWalk, seen: s.seen, stalls: S3.stalls, market: () => S3.open().carmel, dry: (x, y) => !inFootprint(x, y) && !groundKind(x, y) && roadGap(x, y) > .3 && ST.clear(x, y, .1), free: (x, y, r) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const p = x + a, q = y + b; if (inFootprint(p, q) || groundKind(p, q) || roadGap(p, q) < .8 || !ST.clear(p, q, .4) || treeNear(p, q, 2) < .6 || railGap(p, q) < 2.4 || furniture.taken(p, q, .15) || S3.reserved(p, q, .15) || HABIMA.blocks(p, q) || grounds.solid(p, q) || kirya.solid(p, q)) return false; } return ST.at(x, y) !== 7; } }) }).then((l) => { life = l; models.update(modelDistance()); stopPrefetch.then(stop => stop()); s.rewalk(); renderCity.refresh(); if (post?.SW) scenePrimed.then(() => warmRest(renderer, scene, camera, () => post.rt, 32, ST.nearKerbMaterials)).then((n) => { performance.mark?.('shaders ahead ' + n); }); }); }).catch((e) => console.warn('street life', e));
   streetModels = null;
   // Finish geometry before staging it. Lowering stations after upload would
   // require sending the affected position buffers a second time.
@@ -3935,13 +4723,46 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
   setLoad('Preparing graphics…', 0.95);
   updateVisibility(camera.position.distanceTo(controls.target), true, true);
   updateTreeModels();
+  if (showTrees && camera.position.distanceTo(controls.target) < 420) await near.prepare(controls.target.x, -controls.target.z, tick); // so that the first picture has its trees
   await tick();
+  // Initialise the batches that depend on the first viewpoint before the
+  // asynchronous compile. In particular the balcony shader used to be first
+  // submitted inside a visible draw, serialising with all earlier GPU work.
   const preparedAt = camera.position.clone();
+  const launchDistance = modelDistance(), ax=controls.target.x, ay=-controls.target.z;
+  stopDistance(camera.position);
+  for(let i=0;i<6;i++){
+    relief.tick(camera.position,ax,-ay,camera.position.y<1150,false);
+    if(relief.stat.tiles)break;
+    await tick();
+  }
+  rooftops.tick(camera.position,camera.position.y<700,ax,-ay);
+  if(launchDistance<420){
+    ST.tick(ax,ay,launchDistance);
+    await tick();
+    S3.tick(ax,ay,launchDistance<260,camera.position);
+    await tick();
+    furniture.tick(ax,ay,true);
+    shops.tick(ax,ay,true);
+    await tick();
+    facades.tick(ax,ay,launchDistance<380);
+    relief.near(facades.reach);
+    await tick();
+    near.tick(ax,ay,showTrees,performance.now()/1000);
+    planting.tick(ax,ay,showTrees && launchDistance<300, launchDistance<90);
+    await tick();
+  }
+  function sinksReady(){
+    sink.tick(camera.position.x,-camera.position.z,launchDistance,true);
+    ST.sunk(sink.depth/SINKS.SINK);
+  }
   const wallWorkers = geometryPool(THREE, LOWQ, tick);
   try {
     await stream.warm(wallWorkers, tick);
     roadPages?.flush();
     await surfaces.warm(tick);
+    if(launchDistance<260)sinksReady();
+    else { sink.prime?.(); await tick(); }
     // Keep warm lanes instead of creating more JS heaps during interaction.
     const lanes = wallWorkers.filter(w => w.available).slice(0, LOWQ ? 1 : 2);
     stream.useWorkers(lanes);
@@ -3953,8 +4774,20 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
     for (const worker of wallWorkers) worker.close();
   }
   await localDetail?.update(controls.target.x, -controls.target.z, camera.position.distanceTo(controls.target));
-  await warmGPU(renderer, scene, camera, sun, post, tick, [groundU, matU, facadeUniforms])
+  // Occupancy is still zero. Prepare one ordinary exterior of each
+  // detail level before the first packet of real buses comes through.
+  if (busGroup.visible) {
+    opMesh('דן', fleetStyle(5), false);
+    // Trailer wheels use the rolling finish without the cab's lamps.
+    // Compile that variant even on a feed with no articulated bus in view.
+    await tick(); opMesh('דן', fleetStyle(5), false, 1, true);
+    if (!LOWQ) { await tick(); opMesh('דן', fleetStyle(5), true); }
+    await tick();
+  }
+  await warmGPU(renderer, scene, camera, sun, post, tick, [groundU, matU, facadeUniforms],
+    [...roadMaterials.values(),...surfaces.materials,...(post?.SW ? [...ST.nearKerbMaterials,...ST.groundPrograms(LEVELS)] : [])], glassMirror?.prewarm)
     .catch(e => console.warn('Graphics warm-up skipped', e));
+  signalPrimed();
   await tick();
   // A pinch during shader compilation can expose a new ring of cells.
   // Prepare them cooperatively before handing over the preview. Do this
@@ -3965,6 +4798,7 @@ const OUTH = [.3, .18, .1, .07, .06, .1, .25, .5, .7, .8, .85, .9, .95, .95, .9,
     await surfaces.warm(tick);
   }
 }
+const followDisplay = (draw) => followRaw(forgiving(draw)), setLoop = renderer.setAnimationLoop; renderer.setAnimationLoop = (draw) => setLoop.call(renderer, draw && evenly(forgiving(draw))); // a bad picture does not stop the map; at most 60 to 90 pictures a second
 if (LOWQ) followDisplay(frameLoop);
 else renderer.setAnimationLoop(frameLoop);
 const simulate = (sec, after) => { clock = Date.now() / 1000 - liveLag; stepMs = 1e9; for (let t = 0; t < sec; t += 1 / 60) { clock += 1 / 60; frameDt = 1 / 60; updateBuses(); if (after) after(t); } stepMs = 6; };
@@ -3978,7 +4812,7 @@ function obbOverlap(a, b) {
 }
 async function replay(url = '.audit/fixture.json', startMin = 6) { // load a recorded snapshot and set the clock inside it
   replayMode = true; const rows = await fetch(url).then((r) => r.json());
-  liveRides.clear(); TRN.reset(); const ts = rows.map((w) => Date.parse(w.recorded_at_time) / 1000).sort((a, b) => a - b), newest = ts[ts.length - 1];
+  driveDirty=true; liveRides.clear(); TRN.reset(); const ts = rows.map((w) => Date.parse(w.recorded_at_time) / 1000).sort((a, b) => a - b), newest = ts[ts.length - 1];
   ingestRows(rows, newest + 30);
   liveLag = Date.now() / 1000 - (ts[0] + startMin * 60); return { rides: liveRides.size, from: new Date(ts[0] * 1000).toISOString(), to: new Date(newest * 1000).toISOString() };
 }
@@ -4020,28 +4854,32 @@ function trainAudit(sec = 600, step = 1) {
 }
 // ---- static scene audit: counts every street object that stands somewhere impossible (all should be zero)
 function sceneAudit() {
-  const o = { treeInWater: 0, treeOnPitch: 0, treeOnRail: 0, buildingInWater: 0, buildingOnPitch: 0, buildingOnRail: 0, lampInWater: 0, lampOnPitch: 0, lampOnRail: 0, shelterInWater: 0, shelterOnRail: 0, signalOnRail: 0, signalInWater: 0, benchInWater: 0, shelterInBuilding: 0, shelterOnRoad: 0, shelterOverlap: 0, shelterTree: 0, signalBad: 0, lampBad: 0, lampOnSignal: 0, benchBad: 0, treeTrunkInBuilding: 0, treeTrunkOnRoad: 0, treeCrownInWall: 0, buildingOnRoad: 0, examples: [] };
-  const ex = (k, x, y) => { o[k]++; if (o.examples.length < 12) o.examples.push([k, Math.round(x), Math.round(y)]); };
-  shownStops.forEach((st, i) => { const P = shelterPts(st.x, st.y, st.rot);
+  const o = { treeOnCycle:0, lampOnCycle:0, stopOnCycle:0, signalOnCycle:0, benchOnCycle:0, treeOnLanding:0, treeInWater: 0, treeOnPitch: 0, treeOnRail: 0, buildingInWater: 0, buildingOnPitch: 0, buildingOnRail: 0, lampInWater: 0, lampOnPitch: 0, lampOnRail: 0, shelterInWater: 0, shelterOnRail: 0, signalOnRail: 0, signalInWater: 0, benchInWater: 0, shelterInBuilding: 0, shelterOnRoad: 0, shelterOverlap: 0, shelterTree: 0, signalBad: 0, lampBad: 0, lampOnSignal: 0, benchBad: 0, treeTrunkInBuilding: 0, treeTrunkOnRoad: 0, treeCrownInWall: 0, buildingOnRoad: 0, examples: [] };
+  const ex = (k, x, y) => { o[k]++; if (o.examples.length < 48) o.examples.push([k, Math.round(x), Math.round(y)]); };
+  shownStops.forEach((st, i) => { const P = shelterPts(st.x, st.y, st.rot); if(P.some(([x,y])=>ST.onRide(x,y,.16)))ex('stopOnCycle',st.x,st.y);
     if (P.some(([x, y]) => inFootprint(x, y))) ex('shelterInBuilding', st.x, st.y); if (P.some(([x, y]) => roadGap(x, y) < 0.2)) ex('shelterOnRoad', st.x, st.y);
     for (let j = i + 1; j < shownStops.length; j++) if (Math.hypot(shownStops[j].x - st.x, shownStops[j].y - st.y) < 5) ex('shelterOverlap', st.x, st.y); });
   for (const t of tiles.values()) for (const tr of t.trees) { if (!tr[7]) continue; const [x, y] = tr;
-    if (inShelter(x, y, 0.3)) ex('shelterTree', x, y); if (inFootprint(x, y)) ex('treeTrunkInBuilding', x, y); if (roadGap(x, y) < 0.5) ex('treeTrunkOnRoad', x, y);
+    if(ST.onRide(x,y,.35))ex('treeOnCycle',x,y); if(ST.onLanding(x,y))ex('treeOnLanding',x,y); if (inShelter(x, y, 0.3)) ex('shelterTree', x, y); if (inFootprint(x, y)) ex('treeTrunkInBuilding', x, y); if (roadGap(x, y) < 0.5) ex('treeTrunkOnRoad', x, y);
     const rr = (CROWN_R[tr[2]] || 2.6) * tr[7] * 0.95; for (let a = 0; a < 8; a++) if (underBuilding(x + Math.cos(a * 0.785) * rr, y + Math.sin(a * 0.785) * rr)) { ex('treeCrownInWall', x, y); break; } }
   for (const p of signalPoles) if (inFootprint(p.x, p.y) || roadGap(p.x, p.y) < 0.3 || inShelter(p.x, p.y, 0.2)) ex('signalBad', p.x, p.y);
+  for (const l of lampList) if(l[6]!=='wall' && ST.onRide(l[0],l[1],.19))ex('lampOnCycle',l[0],l[1]);
+  for (const p of signalPoles) if(ST.onRide(p.x,p.y,.25))ex('signalOnCycle',p.x,p.y);
+  for (const p of benches) if(ST.onRide(p.x,p.y,.5))ex('benchOnCycle',p.x,p.y);
   for (const l of lampList) { if (inFootprint(l[0], l[1]) || roadGap(l[0], l[1]) < 0.3 || inShelter(l[0], l[1], 0.2)) ex('lampBad', l[0], l[1]); if (signalPoles.some((q) => Math.hypot(q.x - l[0], q.y - l[1]) < 0.8)) ex('lampOnSignal', l[0], l[1]); }
   for (const p of benches) if (inFootprint(p.x, p.y) || roadGap(p.x, p.y) < 0.3) ex('benchBad', p.x, p.y);
   for (const t of tiles.values()) for (const b of t.buildings) { let on = roadDepth(b.cx, b.cy) > 0.3 ? 1 : 0; for (const q of b.pts) if (roadDepth(q[0], q[1]) > 0.3) on++; if (on / (b.pts.length + 1) >= 0.6 && !b.name) ex('buildingOnRoad', b.cx, b.cy); }
   for (const t of tiles.values()) for (const tr of t.trees) { if (!tr[7]) continue; const k = groundKind(tr[0], tr[1]); if (k === 'water') ex('treeInWater', tr[0], tr[1]); else if (k === 'pitch') ex('treeOnPitch', tr[0], tr[1]); if (railGap(tr[0], tr[1]) < 1.9) ex('treeOnRail', tr[0], tr[1]); }
-  for (const t of tiles.values()) for (const b of t.buildings) { if (b.onRoad || b.hidden) continue; let w = 0, p = 0, rl = railGap(b.cx, b.cy) < 1.2 ? 1 : 0; const all = [[b.cx, b.cy], ...b.pts]; for (const q of all) { const k = groundKind(q[0], q[1]); if (k === 'water') w++; else if (k === 'pitch') p++; }
+  for (const t of tiles.values()) for (const b of t.buildings) { if (b.onRoad || b.hidden) continue; let w = 0, p = 0, rl = railInterference(b,railGap); const all = [[b.cx, b.cy], ...b.pts]; for (const q of all) { const k = groundKind(q[0], q[1]); if (k === 'water') w++; else if (k === 'pitch') p++; }
     if (w / all.length >= 0.5 && !b.name && !b.lm) ex('buildingInWater', b.cx, b.cy); if (p / all.length >= 0.6 && !b.name && !b.lm && b.pts.length < 6 && b.h >= 9 && (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]) < 45) ex('buildingOnPitch', b.cx, b.cy); if (rl && !b.name && b.h < 12) ex('buildingOnRail', b.cx, b.cy); }
   for (const l of lampList) { const k = groundKind(l[0], l[1]); if (k === 'water' && !BR.above(l[0], l[1])) ex('lampInWater', l[0], l[1]); else if (k === 'pitch') ex('lampOnPitch', l[0], l[1]); if (railGap(l[0], l[1]) < 1.5) ex('lampOnRail', l[0], l[1]); }
   for (const st of shownStops) { if (groundKind(st.x, st.y) === 'water') ex('shelterInWater', st.x, st.y); if (railGap(st.x, st.y) < 1.8) ex('shelterOnRail', st.x, st.y); }
   for (const p of signalPoles) { if (groundKind(p.x, p.y) === 'water') ex('signalInWater', p.x, p.y); if (railGap(p.x, p.y) < 1.4) ex('signalOnRail', p.x, p.y); }
   for (const p of benches) if (groundKind(p.x, p.y) === 'water') ex('benchInWater', p.x, p.y);
-  o.counts = { shelters: shownStops.length, signals: signalPoles.length, lamps: lampList.length, benches: benches.length, buildingsOnRoad, shelterFootprints, treesInBuilding, treesAtShelters, treesMoved, treesInLane, treesOffGround, buildingsOffGround };
+  o.counts = { shiftedTrees,omittedTrees,shelters: shownStops.length, signals: signalPoles.length, lamps: lampList.length, benches: benches.length, buildingsOnRoad, shelterFootprints, treesInBuilding, treesAtShelters, treesMoved, treesInLane, treesOffGround, buildingsOffGround };
   return o;
 }
 const trafficAudit = (sec = 60, spots) => life.audit({ simulate, sec, spots, look(x, y) { controls.target.set(x, 0, -y); camera.position.set(x + 60, 70, -y + 90); camera.updateMatrixWorld(); } }); // minutes of traffic at places all over the city: every contact and every impossible movement
-window.__city = { models, localDetail, get street() { return street; }, get life() { return life; }, marketNight, GATES, LAMPS, trains: TRN, trainAudit, setHour: (v) => { hourSet = v; }, FRONTS, gates, grounds, bridges: BR, bridgeStats, rideLevel, level, fixes: FIX, KD, kinds, kindsNear, blist: B.list, lampLight, kirya, furniture, coast, planting, entrances, B, roadGap, treeNear, inFootprint, onGreen, trafficAudit, lifeCtx, towers, civic, streets: ST, streets3d: S3, shops, waters, facades, matU, drawScene, skyU, hemi, sun, updateEnv, lmLog, setFollowView, frameLoop, sceneAudit, groundKind, railGap, rainU, rain, canvas: renderer.domElement, stops: shownStops, near, getPR: () => prNow, facadeUniforms, phRT, PH, setPhoto, world, counts: M.counts, tall: (h) => B.list.filter((b) => b.pts && b.h >= h).map((b) => [+(b.cy / M.k[1] + M.origin[1]).toFixed(4), +(b.cx / M.k[0] + M.origin[0]).toFixed(4), Math.round(b.h), b.name || '', b.lm || '']), audit, replay, treesOnRoad: () => [treesOnRoad, NT], roadDepth, bodyFits, simulate, nearEdges, underBuilding, camera, controls, scene, renderer, busSlots, busMesh, tiles, setTod, updateBuses, liveRides, startFollow, getFollow: () => follow, getClock: () => clock, getLag: () => liveLag };
-Object.assign(window.__city, { DRV, drv: { bodyFits, axis: roadAxis, level: busLevel, trunk: trunkGap }, ingest: ingestRows, live: { get clock() { return clock; }, get newest() { return liveNewest; }, get lag() { return liveLag; }, frame(dt) { const m = replayMode; replayMode = false; runClock(dt); replayMode = m; frameDt = dt; updateBuses(); }, hold() { replayMode = true; lagSet = false; clock = 0; liveRides.clear(); TRN.reset(); liveNewest = 0; } } }); // what the live tests need
+window.__city = { roofShade, terrainAt:HILL.hillAt, pavedEdges, observedCrowns, signalPlan, surveyFields, climate, nowTod, get weather(){return WX}, get solar(){return {night:nightF,lamps:lamps.material.opacity,traffic:drivingLights,hour:hourNow()}}, farTrees, sink, relief, towersNear:towers, get cab() { return cab; }, get gfx() { return post; }, get glassMirror() { return glassMirror; }, scene, models, localDetail, get street() { return street; }, get life() { return life; }, marketNight, GATES, LAMPS, trains: TRN, trainAudit, setHour: (v) => { hourSet = v; }, FRONTS, gates, grounds, bridges: BR, bridgeStats, rideLevel, level, fixes: FIX, KD, kinds, kindsNear, rooftops, blist: B.list, lampLight, kirya, furniture, coast, planting, entrances, B, roadGap, treeNear, inFootprint, onGreen, trafficAudit, lifeCtx, towers, civic, streets: ST, streets3d: S3, shops, waters, facades, matU, drawScene, skyU, hemi, sun, updateEnv, lmLog, setFollowView, frameLoop, sceneAudit, groundKind, railGap, rainU, rain, canvas: renderer.domElement, stops: shownStops, near, getPR: () => prNow * (post?.outputScale ?? 1), facadeUniforms, phRT, PH, setPhoto, world, counts: M.counts, tall: (h) => B.list.filter((b) => b.pts && b.h >= h).map((b) => [+(b.cy / M.k[1] + M.origin[1]).toFixed(4), +(b.cx / M.k[0] + M.origin[0]).toFixed(4), Math.round(b.h), b.name || '', b.lm || '']), audit, replay, treesOnRoad: () => [treesOnRoad, NT], roadDepth, bodyFits, simulate, nearEdges, underBuilding, camera, controls, scene, renderer, busSlots, busMesh, tiles, setTod, updateBuses, liveRides, startFollow, getFollow: () => follow, getClock: () => clock, getLag: () => liveLag };
+window.__city.pace = pace;
+Object.assign(window.__city, { DRV, drv: { bodyFits, axis: roadAxis, level: busLevel, trunk: trunkGap }, ingest: ingestRows, live: { get clock() { return clock; }, get newest() { return liveNewest; }, get lag() { return liveLag; }, frame(dt) { const m = replayMode; replayMode = false; runClock(dt); replayMode = m; frameDt = dt; updateBuses(); }, hold() { replayMode = true; lagSet = false; clock = 0; driveDirty=true; liveRides.clear(); TRN.reset(); liveNewest = 0; } } }); // what the live tests need

@@ -2,21 +2,23 @@
 // light the street lamps and lit shop fronts give there and from which side; every material made from Lit reads it.
 // Ground and walls have their own lamplight and opt out with `mat.lampOff = true`.
 import * as THREE from 'three';
+import { litPatch, mirrors } from './gfx.js?v=141';
+import { floodPatch } from './floodlight.js?v=141';
 const S = 192, CELL = 1.5, data = new Uint8Array(S * S * 4), tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
 export const lampU = { uLampT: { value: tex }, uLampR: { value: new THREE.Vector3(0, 0, 0) } }; // the map; its corner x, z in the world, and the strength (0 by day)
 function patch(sh, ground) {
   if (sh.uniforms.uLampT || !sh.vertexShader.includes('#include <fog_vertex>') || !sh.fragmentShader.includes('#include <lights_fragment_begin>') || sh.fragmentShader.includes('uEnGlow')) return; Object.assign(sh.uniforms, lampU);
   sh.vertexShader = 'varying vec3 vLampW;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n { vec4 lq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n lq = instanceMatrix * lq;\n#endif\n vLampW = (modelMatrix * lq).xyz; }');
-  if (ground) { sh.fragmentShader = 'uniform sampler2D uLampT; uniform vec3 uLampR; varying vec3 vLampW;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `if (uLampR.z > 0.01) { totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.94, 0.84) * (0.05 * uLampR.z * exp(-max(vLampW.y, 0.0) / 7.0)); /* what the walls and the ground of a lit street throw back: nobody there is black */ vec2 lu = (vLampW.xz - uLampR.xy) / ${(S * CELL).toFixed(1)}; if (lu.x > 0.0 && lu.y > 0.0 && lu.x < 1.0 && lu.y < 1.0) { vec4 lm = texture2D(uLampT, lu); totalEmissiveRadiance += (diffuseColor.rgb * 0.8 + 0.06) * vec3(1.0, 0.86, 0.66) * (lm.r * lm.r * lm.a * uLampR.z * 1.25); } }\n #include <lights_fragment_begin>`); return; }
+  if (ground) { sh.fragmentShader = 'uniform sampler2D uLampT; uniform vec3 uLampR; varying vec3 vLampW;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `if (uLampR.z > 0.01) { totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.94, 0.84) * (0.05 * uLampR.z * exp(-max(vLampW.y, 0.0) / 7.0)); /* what the walls and the ground of a lit street throw back: nobody there is black */ vec2 lu = (vLampW.xz - uLampR.xy) / ${(S * CELL).toFixed(1)}; if (lu.x > 0.0 && lu.y > 0.0 && lu.x < 1.0 && lu.y < 1.0) { vec4 lm = texture2D(uLampT, lu); totalEmissiveRadiance += (diffuseColor.rgb * 0.8 + 0.06) * vec3(1.0, 0.86, 0.66) * (lm.r * lm.r * mix(1.15, 1.25, lm.a) * uLampR.z); } } /* lamps and shop fronts alike: on the ground itself, so no pool lies over a kerb or the foot of a tree */\n #include <lights_fragment_begin>`); return; }
   sh.fragmentShader = 'uniform sampler2D uLampT; uniform vec3 uLampR; varying vec3 vLampW;\n' + sh.fragmentShader.replace('#include <lights_fragment_begin>', `if (uLampR.z > 0.01) { totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.94, 0.84) * (0.05 * uLampR.z * exp(-max(vLampW.y, 0.0) / 7.0)); /* what the walls and the ground of a lit street throw back: nobody there is black */ vec2 lu = (vLampW.xz - uLampR.xy) / ${(S * CELL).toFixed(1)}; if (lu.x > 0.0 && lu.y > 0.0 && lu.x < 1.0 && lu.y < 1.0) { vec4 lm = texture2D(uLampT, lu);
       vec3 ln = inverseTransformDirection(normal, viewMatrix), ld = normalize(vec3((lm.g - 0.502) * 2.0, mix(0.8, 0.25, lm.a), (lm.b - 0.502) * 2.0)); float wall = 1.0 - smoothstep(0.08, 0.3, abs(ln.y)), lw = max(0.0, dot(ln, ld) * mix(0.62, 0.86, wall) + mix(0.38, 0.14, wall)), lh = 1.0 - smoothstep(mix(mix(6.5, 2.6, lm.a), 1.6, wall), mix(mix(10.5, 5.0, lm.a), 6.2, wall), vLampW.y); /* on a wall the light of a lamp lies low and only on the side that faces it */
       totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.0, 0.86, 0.68), vec3(1.0, 0.90, 0.74), lm.a) * (lm.r * lm.r * lw * lh * uLampR.z); } }
     #include <lights_fragment_begin>`);
 }
 export const litByLamps = (Base) => class extends Base { // whatever a module does to its material in onBeforeCompile, the lamplight is added after it
-  get onBeforeCompile() { const u = this._own, m = this; return this._all || (this._all = function (sh, r) { if (u) u.call(m, sh, r); if (m.lampOff !== true) patch(sh, m.lampOff === 'ground'); }); }
+  get onBeforeCompile() { const u = this._own, m = this; return this._all || (this._all = function (sh, r) { if (u) u.call(m, sh, r); if (m.lampOff !== true) patch(sh, m.lampOff === 'ground'); if (m.lampOff !== 'ground') floodPatch(sh); litPatch(sh, m); }); }
   set onBeforeCompile(f) { this._own = f; this._all = null; }
-  customProgramCacheKey() { return (this._own ? this._own.toString() : '') + (this.lampOff === true ? '' : this.lampOff ? '|shop' : '|lamp'); }
+  customProgramCacheKey() { return (this._own ? this._own.toString() : '') + (this.lampOff === true ? '' : this.lampOff ? '|shop' : '|lamp') + (mirrors(this) ? '|mir' : ''); }
 };
 export function createLight({ lamps, size, gain, shops, open = () => true, extra = [] }) { // lamps: x, height, z of each lamp head; size: reach of its pool
   const G = new Map(), C = 48, put = (x, z, v) => { const k = Math.floor(x / C) * 100003 + Math.floor(z / C), a = G.get(k); if (a) a.push(v); else G.set(k, [v]); };

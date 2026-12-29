@@ -3,8 +3,9 @@
 // ridges are read off the municipal aerial of 2022 and OpenStreetMap; plaster and shutter colours are typical unless
 // a note in kirya_data.js names a photograph.
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, picnic, lamp, bin, hoop, shrub, tuft, hedge, sail } from './kirya_kit.js?v=12';
-import { HOUSES, SARONA as D, BSR, GINDI } from './kirya_data.js?v=8';
+import { saronaPlay, saronaTies } from './timber-play.mjs?v=141';
+import { Bag, COL, rnd, bench, picnic, lamp, bin, hoop, shrub, tuft, hedge, sail } from './kirya_kit.js?v=141';
+import { HOUSES, SARONA as D, BSR, GINDI } from './kirya_data.js?v=141';
 const hex = (c) => (c[0] << 16) | (c[1] << 8) | c[2], box4 = (x0, y0, x1, y1) => [[x1, y1], [x0, y1], [x0, y0], [x1, y0]];
 const slats = (p) => { let A = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; A += p[i][0] * q[1] - q[0] * p[i][1]; } return A; };
 
@@ -61,13 +62,18 @@ export async function buildSarona({ ctx, M, flat, R, put, solid, lampsAt }) {
   for (const [x, y, a, l] of D.benches) if (spot(x, y, .5)) bench(S, x, y, a, l); for (const [x, y] of D.bins) if (spot(x, y, .5)) bin(S, x, y);
   await ctx.yieldBatch();
   // ---- shade: tensioned cloth on steel masts, parasols over the café terraces, a timber pergola
-  for (const s of D.sails) { for (const q of s.cloth) sail(cloth, q.p, q.z, q.top, s.col, q.dip ?? .7); for (const [x, y, h] of s.masts) if (!inside(x, y)) far.cyl(x, y, 0, h, .13, .09, 0xd9dcdd, 8); }
+  for(const s of D.sails){
+    const poles=s.masts.filter(([x,y])=>!inside(x,y));
+    const play=poles.some(([x,y])=>D.play.some(([u,v])=>Math.hypot(x-u,y-v)<12));
+    for(const q of s.cloth)sail(cloth,q.p,q.z,q.top,s.col,q.dip??.7,play?6:8);
+    for(const [x,y,h] of poles)far.cyl(x,y,0,h,.13,.09,0xd9dcdd,8);
+    if(play)saronaTies(far,s.cloth,poles);
+  }
   for (const [x, y, w, col, h = 2.9] of D.parasols) { if (inside(x, y)) continue; for (let k = 0; k < 4; k++) { const a = k * 1.5708 + .7854, b = a + 1.5708, r = w * .7071; cloth.tri([x + Math.cos(a) * r, y + Math.sin(a) * r, h - .55], [x + Math.cos(b) * r, y + Math.sin(b) * r, h - .55], [x, y, h + .1], col); cloth.quad([x + Math.cos(a) * r, y + Math.sin(a) * r, h - .55], [x + Math.cos(b) * r, y + Math.sin(b) * r, h - .55], [x + Math.cos(b) * r, y + Math.sin(b) * r, h - .75], [x + Math.cos(a) * r, y + Math.sin(a) * r, h - .75], col); } S.cyl(x, y, 0, h, .035, .035, 0x8c8f90, 6);
     for (const [dx, dy] of [[-w * .24, 0], [w * .24, 0]]) { S.cyl(x + dx, y + dy, .02, .72, .035, .035, COL.steel, 6); S.cyl(x + dx, y + dy, .72, .75, .38, .38, 0x6f4e33, 12); for (const e of [-1, 1]) { const cy = y + dy + e * .72; S.box(x + dx, cy, .42, .4, .4, .04, 0x7b5a3c); S.box(x + dx, cy + e * .19, .46, .4, .03, .42, 0x7b5a3c); for (const q of [-.17, .17]) for (const r of [-.17, .17]) S.box(x + dx + q, cy + r, 0, .03, .03, .42, COL.steel); } } }
   { const [x0, y0, x1, y1] = D.pergola, z = 2.9; for (let x = x0; x <= x1 + .01; x += (x1 - x0) / 9) for (const y of [y0, y1]) if (clear(x, y)) W.box(x, y, 0, .15, .15, z, 0x6f5238); for (const y of [y0, y1]) W.box((x0 + x1) / 2, y, z, x1 - x0 + .6, .12, .22, 0x6f5238, 0, ''); for (let x = x0; x < x1; x += .75) W.box(x, (y0 + y1) / 2, z + .22, .08, y1 - y0 + .8, .16, 0x7d5d40, 0, ''); }
-  // ---- playgrounds: a timber climbing house with a slide, swings and a spring rocker each (typical pieces on the mapped grounds)
-  for (const [x, y, a] of D.play) { if (!clear(x, y)) continue; const c = Math.cos(a), s = Math.sin(a), P = (f, l, z) => [x + f * c - l * s, y + f * s + l * c, z]; for (const [f, l] of [[-.8, -.8], [.8, -.8], [.8, .8], [-.8, .8]]) S.bar(P(f, l, 0), P(f, l, 2.9), .12, .12, 0x9a6b3a); S.hexa([P(-.85, -.85, 1.3), P(.85, -.85, 1.3), P(.85, .85, 1.3), P(-.85, .85, 1.3)], [P(-.85, -.85, 1.4), P(.85, -.85, 1.4), P(.85, .85, 1.4), P(-.85, .85, 1.4)], 0xb98a50); cloth.quad(P(-1, -1, 2.8), P(1, -1, 2.8), P(1, 0, 3.6), P(-1, 0, 3.6), 0xc9402f); cloth.quad(P(-1, 1, 2.8), P(1, 1, 2.8), P(1, 0, 3.6), P(-1, 0, 3.6), 0xd9a02a); S.hexa([P(.85, -.32, 1.3), P(.85, .32, 1.3), P(3.3, .32, .28), P(3.3, -.32, .28)], [P(.85, -.32, 1.38), P(.85, .32, 1.38), P(3.3, .32, .36), P(3.3, -.32, .36)], 0x2f86c4); for (const l of [-.34, .34]) S.bar(P(.85, l, 1.48), P(3.3, l, .46), .05, .18, 0x2f86c4); for (let i = 0; i < 4; i++) S.bar(P(-1.35 + i * .13, -.3, .3 + i * .3), P(-1.35 + i * .13, .3, .3 + i * .3), .06, .06, 0x9a6b3a);
-    for (const l of [3.0, 6.2]) for (const f of [-.9, .9]) S.bar(P(f, l, 0), P(0, l, 2.3), .08, .08, 0x3d7a4a); S.bar(P(0, 3, 2.3), P(0, 6.2, 2.3), .08, .08, 0x3d7a4a); for (const l of [3.9, 5.2]) { for (const e of [-.2, .2]) S.bar(P(0, l + e, 2.3), P(.1, l + e, .5), .02, .02, 0x777777); S.bar(P(.1, l - .24, .48), P(.1, l + .24, .48), .2, .05, 0x222222); } }
+  // Timber play houses and paired swings on the five mapped playgrounds.
+  for(const [x,y,a] of D.play)if(clear(x,y))saronaPlay(S,cloth,x,y,a);
   await ctx.yieldBatch();
   // ---- the market hall: black steel and glass with lantern roofs, gable entrance to the west, tall glazed entrance between the podia
   { const m = D.market, z = m.h, bl = 0x26292b; for (const [x0, x1] of m.lanterns) { const y0 = m.ly[0], y1 = m.ly[1], ym = (y0 + y1) / 2, r = z + 2.3; for (const [a, c] of [[y0, y1]]) { far.quad([x0, a, z], [x1, a, z], [x1, a, z + .9], [x0, a, z + .9], bl); far.quad([x0, c, z], [x1, c, z], [x1, c, z + .9], [x0, c, z + .9], bl); } dk.quad([x0, y0 - .3, z + .85], [x1, y0 - .3, z + .85], [x1, ym, r], [x0, ym, r], 0); dk.quad([x0, y1 + .3, z + .85], [x1, y1 + .3, z + .85], [x1, ym, r], [x0, ym, r], 0); for (const x of [x0, x1]) { far.quad([x, y0, z], [x, y1, z], [x, y1, z + .9], [x, y0, z + .9], bl); dk.tri([x, y0, z + .9], [x, y1, z + .9], [x, ym, r], 0); } for (let x = x0; x <= x1; x += 1.5) for (const [a] of [[y0 - .3], [y1 + .3]]) far.bar([x, a, z + .9], [x, ym, r + .05], .07, .07, bl); }

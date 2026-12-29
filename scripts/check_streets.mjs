@@ -47,6 +47,8 @@ async function fingerprints(strips, cells, draw, cap) {
 async function run(browser, partitioned) {
   function instrument(path, body) {
     if (path === 'road-surfaces.mjs') return body.toString() + '\nexport { buildCell, finish, updateLayer };';
+    // What lies on the hill of Old Jaffa is cut finer and drawn apart afterwards (hill.js, bench/hill.test.mjs); the pages are compared before that.
+    if (path === 'road-layer.mjs') { const s = body.toString(); if (!s.includes('yield* splitPartSteps(part);')) throw Error('Hill hook changed'); return s.replace('yield* splitPartSteps(part);', ''); }
     if (path !== 'app.js') return;
     let src = body.toString();
     if (!partitioned) src = src.replace('loadDistricts(dataRelease)', 'null').replace('await loadPacked(k, dataRelease)', 'null');

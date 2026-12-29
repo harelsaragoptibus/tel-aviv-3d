@@ -1,3 +1,4 @@
+import { swimmingSurface } from './pool-finish.js?v=141';
 // Pools, ponds, fountains and planted basins, each drawn as what the aerial photograph shows (pools.json), not as a blue patch.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,6 +15,7 @@ export function createWater(ctx) { // { world, Lit, lowq, areas, kinds: { index:
   const face = (p, y, list) => { let g; try { g = new THREE.ShapeGeometry(new THREE.Shape(p.map((q) => new THREE.Vector2(q[0], q[1])))); } catch { return; } g.deleteAttribute('uv'); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); list.push(g); };
   const scatter = (p, per, seed, f) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } const N = Math.min(900, Math.ceil((x1 - x0) * (y1 - y0) / per)); for (let i = 0; i < N; i++) { const x = x0 + rnd(seed + i * 2.3) * (x1 - x0), y = y0 + rnd(seed + i * 3.7 + 0.5) * (y1 - y0); if (inP(x, y, p)) f(x, y, i); } };
   for (const [idx, [kind, dx, dy]] of Object.entries(ctx.kinds)) {
+    if(ctx.raised?.has(+idx))continue; // its owner draws the water on the terrace
     const a = ctx.areas[idx]; if (!a) continue; let p = []; for (let i = 0; i < a.r[0].length; i += 2) p.push([a.r[0][i] + dx, a.r[0][i + 1] + dy]); if (Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 0.05) p.pop(); if (p.length < 3) continue;
     let A = 0, cx = 0, cy = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; A += q[0] * r[1] - r[0] * q[1]; cx += q[0] / p.length; cy += q[1] / p.length; }); if (A < 0) p.reverse(); A = Math.abs(A) / 2; log[kind] = (log[kind] || 0) + 1;
     const shrink = (k) => p.map((q) => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]), sd = +idx;
@@ -30,11 +32,11 @@ export function createWater(ctx) { // { world, Lit, lowq, areas, kinds: { index:
     else { ring(p, 0.06, 0.4, 0, 0xc6bfb0); face(p, 0.05, surf.dry); }
   }
   const time = { value: 0 };
-  const wet = (mat, body) => { mat.onBeforeCompile = (sh) => { sh.uniforms.uWT = time; sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;'); sh.fragmentShader = `uniform float uWT; varying vec3 vWP; float wC(vec2 p){ float s = 0.0; vec2 q = p; for (int i = 0; i < 3; i++) { float t = uWT * (0.5 + 0.2 * float(i)); q += vec2(cos(t + q.y * 1.7), sin(t * 0.9 + q.x * 1.5)) * 0.35; s += 1.0 / (0.35 + abs(sin(q.x * 2.1 + t) + cos(q.y * 2.3 - t))); q = q.yx * 1.31 + 1.7; } return clamp(s / 3.0 - 0.45, 0.0, 1.6); }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n { vec2 p = vWP.xz; ${body} }`); }; return mat; };
+  const wet = (mat,body) => swimmingSurface(mat,body,time,ctx.lowq);
   const near = 'float nr = 1.0 - smoothstep(60.0, 260.0, length(vWP - cameraPosition));';
   const P = ctx.lowq ? {} : { roughness: 0.07, metalness: 0 };
   const M = {
-    pool: wet(new ctx.Lit({ color: new THREE.Color().setRGB(0.075, 0.40, 0.52, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, ...P }), `${near} diffuseColor.rgb *= 0.86 + 0.3 * wC(p * 0.9) * nr; vec2 g = abs(fract(p * 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.10 * nr * smoothstep(0.46, 0.49, max(g.x, g.y));`),
+    pool: wet(new ctx.Lit({ color: new THREE.Color().setRGB(0.026, 0.249, 0.35, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, ...P }), `${near} diffuseColor.rgb *= 0.86 + 0.3 * wC(p * 0.9) * nr; vec2 g = abs(fract(p * 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.10 * nr * smoothstep(0.46, 0.49, max(g.x, g.y));`),
     fountain: wet(new ctx.Lit({ color: new THREE.Color().setRGB(0.07, 0.30, 0.38, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, ...P }), `${near} diffuseColor.rgb *= 0.82 + 0.45 * wC(p * 1.4) * nr;`),
     pond: wet(new ctx.Lit({ color: new THREE.Color().setRGB(0.040, 0.062, 0.044, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide, ...P }), 'diffuseColor.rgb *= 0.8 + 0.35 * sin(p.x * 0.7) * sin(p.y * 0.9 + 1.0);'),
     bed: new ctx.Lit({ color: new THREE.Color().setRGB(0.055, 0.075, 0.022, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide }), dry: new ctx.Lit({ color: new THREE.Color().setRGB(0.36, 0.33, 0.28, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide }),
@@ -49,5 +51,5 @@ export function createWater(ctx) { // { world, Lit, lowq, areas, kinds: { index:
   many(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => blade(i * 0.9, 0.12 + 0.07 * i))), new ctx.Lit({ color: new THREE.Color().setRGB(0.09, 0.155, 0.04, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide }), reeds, ([x, y, z, h]) => { o.position.set(x, y, -z); o.scale.set(h * 0.9 + 0.35, h, h * 0.9 + 0.35); });
   many(new THREE.IcosahedronGeometry(1, 0), new ctx.Lit({ color: 0xf3dbe6 }), flowers, ([x, y, z, s]) => { o.position.set(x, y, -z); o.scale.set(s, s * 0.6, s); });
   const jet = many(new THREE.CylinderGeometry(0.02, 0.11, 1, 6, 1, true).translate(0, 0.5, 0), new ctx.Lit({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }), jets, ([x, y, h]) => { o.position.set(x, 0.33, -y); o.scale.set(1, h, 1); });
-  return { log, tick(t) { time.value = t; if (jet) jet.material.opacity = 0.5 + 0.08 * Math.sin(t * 9); } };
+  return { log, poolFinish:M.pool, basinFinish:M.pond, tick(t) { time.value = t; if (jet) jet.material.opacity = 0.5 + 0.08 * Math.sin(t * 9); } };
 }

@@ -1,6 +1,9 @@
+import {cloreCourts} from './park-seating.mjs?v=141';
+import { corners, shadeSheet, shadeHeight, fitShade } from './park-sails.mjs?v=141';
 // The things that make the parks and boulevards of Tel Aviv themselves, each set where the aerial photograph shows it: shade sails,
 // pergolas, stone circles, the lake's boats, the mill ruins on the Yarkon, the clipped gardens, and the hedges along the boulevards.
 import * as THREE from 'three';
+import { level } from './level.js?v=141';
 
 export async function createParks(k) { // { Bin, C, h, free, ctx, log, mids }
   const { Bin, C, h, free, ctx, log } = k, dry = (x, y) => !ctx.inside(x, y) && ctx.gap(x, y) > 0.4;
@@ -8,10 +11,26 @@ export async function createParks(k) { // { Bin, C, h, free, ctx, log, mids }
   const wall = (B, x, y, r, z, t, col, a0, a1, n = 24) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.5) / n; B.box(x + Math.cos(a) * r, y + Math.sin(a) * r, 0, z, Math.abs(a1 - a0) * r / n * 1.04, t, a + Math.PI / 2, C(col).multiplyScalar(0.92 + 0.16 * h(i, r))); } };
   // a rough boulder: a squashed octahedron whose corners are pulled about
   const rock = (B, x, y, r, col = 0xb3a78f, tall = 0.7) => { const P = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832, q = r * (0.75 + 0.5 * h(x + i, y)); P.push([x + Math.cos(a) * q, 0, -(y + Math.sin(a) * q)]); } const Q = P.map((p, i) => [x + (p[0] - x) * 0.62, r * tall * (0.7 + 0.5 * h(i, x)), -y + (p[2] + y) * 0.62]), T = [x, r * tall * 1.12, -y], c = C(col); for (let i = 0; i < 7; i++) { const j = (i + 1) % 7; B.quad(P[i], P[j], Q[j], Q[i], C(c).multiplyScalar(0.86 + 0.2 * h(i, y))); B.tri(Q[i], Q[j], T, C(c).multiplyScalar(1.03)); } };
-  // a stretched cloth between four or more masts: high and low corners in turn, edges pulled in
-  const sail = (B, x, y, l, w, a, col, z = 3.4, lift = 0.9, posts = true) => { const ca = Math.cos(a), sa = Math.sin(a), K = [[-1, -1, lift], [1, -1, 0], [1, 1, lift], [-1, 1, 0]], at = (u, v) => [x + ca * u * l / 2 - sa * v * w / 2, y + sa * u * l / 2 + ca * v * w / 2], N = 5, G = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const u = i / N * 2 - 1, v = j / N * 2 - 1, uu = u * (1 - 0.13 * (1 - v * v)), vv = v * (1 - 0.13 * (1 - u * u)), [px, py] = at(uu, vv); G.push([px, z + lift * (1 + u * v) / 2 - 0.12 * (1 - u * u) * (1 - v * v), -py]); }
-    const c = C(col); for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const q = i * (N + 1) + j; B.quad(G[q], G[q + N + 1], G[q + N + 2], G[q + 1], c); } if (posts) for (const [u, v, d] of K) { const [px, py] = at(u * 1.02, v * 1.02); if (dry(px, py)) B.box(px, py, 0, z + d + 0.1, 0.12, 0.12, a, 0xb9bcbe); } };
-  const hedge = (B, x, y, a, len, wid, z, col = 0x43662f) => { if (!free(x, y, a, len, wid, 0.35)) return; for (let i = 0, n = Math.max(1, Math.round(len / 0.8)); i < n; i++) { const u = ((i + 0.5) / n - 0.5) * len; B.box(x + Math.cos(a) * u, y + Math.sin(a) * u, 0, z * (0.98 + 0.04 * h(x + i, y)), len / n * 1.02, wid * (0.97 + 0.05 * h(y, i)), a, C(col).multiplyScalar(0.9 + 0.2 * h(i + x, y))); } };
+  // Fabric and mast heads share the same corner coordinates.
+  const sail=(B,x,y,l,w,a,col,z=3.65,lift=.9)=>{
+    const fit=fitShade(x,y,l,w,a,dry);
+    if(!fit)return;
+    const c=Math.cos(a),s=Math.sin(a);
+    const point=(u,v,h)=>[fit.x+c*u*fit.l/2-s*v*fit.w/2,h,-fit.y-s*u*fit.l/2-c*v*fit.w/2];
+    shadeSheet(B.quad.bind(B),point,z,lift,4,C(col),C(col).multiplyScalar(.72));
+    const steel=C(0xa6aeb1);
+    for(let i=0;i<4;i++) {
+      const [u,v]=corners[i], [px,py]=fit.poles[i], h=shadeHeight(u,v,z,lift)+.085;
+      const rim=(j,t,r)=>[px+Math.cos(j*Math.PI/3)*r,t,-py-Math.sin(j*Math.PI/3)*r];
+      for(let j=0;j<6;j++) {
+        const b=rim(j,h,.055),e=rim(j+1,h,.055);
+        B.quad(rim(j,-.025,.071),rim(j+1,-.025,.071),e,b,steel);
+        B.tri(b,e,[px,h,-py],steel);
+      }
+    }
+  };
+  const hedge = (B, x, y, a, len, wid, z, col = 0x43662f) => { if (!free(x, y, a, len, wid, 0.35)) return; for (let i = 0, n = Math.max(1, Math.round(len / (ctx.hedge ? 1 : 0.8))); i < n; i++) { const u = ((i + 0.5) / n - 0.5) * len; if (ctx.hedge) { ctx.hedge(x + Math.cos(a) * u, y + Math.sin(a) * u, a + (i % 2) * Math.PI, len / n * 1.02, z * (0.97 + 0.08 * h(x + i, y)), wid * 1.1); continue; } // desktops: leafy pieces of grow.js
+      B.box(x + Math.cos(a) * u, y + Math.sin(a) * u, 0, z * (0.98 + 0.04 * h(x + i, y)), len / n * 1.02, wid * (0.97 + 0.05 * h(y, i)), a, C(col).multiplyScalar(0.9 + 0.2 * h(i + x, y))); } };
 
   // ---- Meir Park
   { const B = new Bin(520), blue = 0x2f62a8, white = 0xddd5c6;
@@ -31,7 +50,7 @@ export async function createParks(k) { // { Bin, C, h, free, ctx, log, mids }
     for (let i = 0; i < 74; i++) { const a = i / 74 * 6.2832, x = -2047 + Math.cos(a) * (35 + 1.6 * h(i)), y = 380.5 + Math.sin(a) * (36.6 + 1.6 * h(i, 2)); if (h(i, 7) > 0.35 && dry(x, y)) rock(B, x, y, 0.3 + 0.4 * h(i, 3), 0xc2ad88, 0.55); } B.done(); log.atzmaut = 1; }
 
   // ---- Charles Clore, the inland side: the round courts, the sand arena with its steps, the steel masts of the pergolas
-  { const B = new Bin(620); disc(B, -3129.7, -2641.2, 17.2, 0.02, 0x4f9a9a); disc(B, -3135.5, -2641.2, 11.4, 0.028, 0x2a5f86, 0, 30, 1.2, 5.08); disc(B, -3107.8, -2660.2, 6.8, 0.02, 0x4a78ae); disc(B, -3124.2, -2691.8, 22.4, 0.02, 0xa8906c); for (const [r, z] of [[23.4, 0.35], [24.6, 0.7], [25.8, 1.05]]) wall(B, -3124.2, -2691.8, r, z, 1.15, 0xcfc4ae, 2.75, 4.35, 30); B.done(false); log.clore = 1; }
+  { const B = new Bin(620); disc(B, ...cloreCourts[0], 0.02, 0x3f7476); disc(B, -3135.5, -2641.2, 11.4, 0.028, 0x2c4f6a, 0, 30, 1.2, 5.08); disc(B, ...cloreCourts[1], 0.02, 0x46668a); disc(B, -3124.2, -2691.8, 22.4, 0.02, 0xa8906c); for (const [r, z] of [[23.4, 0.35], [24.6, 0.7], [25.8, 1.05]]) wall(B, -3124.2, -2691.8, r, z, 1.15, 0xcfc4ae, 2.75, 4.35, 30); B.done(false); log.clore = 1; }
 
   await k.ctx.yieldBatch();
   // ---- Yarkon Park. The lake: the boat dock with blue canopies, rows of pedal boats, the raft in the middle, boats out on the water by day
@@ -64,15 +83,14 @@ export async function createParks(k) { // { Bin, C, h, free, ctx, log, mids }
     for (const [r, z] of [[5, 0.5], [8, 0.7], [11, 0.9], [14, 1.1]]) for (let i = 0, n = Math.round(r * 2.2); i < n; i++) { const q = 3.35 + 5.6 * (i + 0.5) / n; if (h(i, r) > 0.93) continue; hedge(B, 1963.8 + Math.cos(q) * r, 1229.5 + Math.sin(q) * r, q + Math.PI / 2, 5.6 * r / n * 1.02, 0.7, z, box); } B.done(); log.clipped = 1; }
 
   // ---- HaMesila Park: the stretched umbrellas on single masts along the old railway, at the places the aerial shows them
-  { const B = new Bin(520), tent = (x, y, w, a, col) => { if (!dry(x, y)) return; const c = C(col), N = 4, P = (u, v) => { const r = Math.max(Math.abs(u), Math.abs(v)), pull = 1 - 0.12 * r * (1 - Math.min(Math.abs(u), Math.abs(v)) / (r || 1)), U = u * pull * w / 2, V = v * pull * w / 2; return [x + Math.cos(a) * U - Math.sin(a) * V, 2.75 + 1.75 * (1 - r) ** 1.9, -(y + Math.sin(a) * U + Math.cos(a) * V)]; }; for (let i = 0; i < 2 * N; i++) for (let j = 0; j < 2 * N; j++) B.quad(P(i / N - 1, j / N - 1), P((i + 1) / N - 1, j / N - 1), P((i + 1) / N - 1, (j + 1) / N - 1), P(i / N - 1, (j + 1) / N - 1), c); B.box(x, y, 0, 4.55, 0.16, 0.16, a, 0x7f8588); n++; }; let n = 0;
+  { const B = new Bin(520), tent = (x, y, w, a, col) => { if (!dry(x, y)) return; const c = C(col), N = 4, z0 = level(x, y), P = (u, v) => { const r = Math.max(Math.abs(u), Math.abs(v)), pull = 1 - 0.12 * r * (1 - Math.min(Math.abs(u), Math.abs(v)) / (r || 1)), U = u * pull * w / 2, V = v * pull * w / 2; return [x + Math.cos(a) * U - Math.sin(a) * V, z0 + 2.75 + 1.75 * (1 - r) ** 1.9, -(y + Math.sin(a) * U + Math.cos(a) * V)]; }; for (let i = 0; i < 2 * N; i++) for (let j = 0; j < 2 * N; j++) B.quad(P(i / N - 1, j / N - 1), P((i + 1) / N - 1, j / N - 1), P((i + 1) / N - 1, (j + 1) / N - 1), P(i / N - 1, (j + 1) / N - 1), c); B.box(x, y, z0, z0 + 4.55, 0.16, 0.16, a, 0x7f8588); n++; }; let n = 0;
     for (const [x, y] of [[-2363.1, -2944.5], [-2356.5, -2943.3], [-2349.6, -2941.8], [-2342.4, -2941.3], [-2334.7, -2940.4], [-2327.3, -2939.5]]) tent(x, y, 6.6, 0.14, 0xa9bab8);
     for (const [x, y] of [[-2386.9, -2949.5], [-2379.1, -2948.2], [-2407.3, -2953.6], [-2302.4, -2937.6], [-2292.5, -2937.3], [-2475.5, -2976.9], [-2487.6, -2983.6], [-2499.6, -2989.5], [-2567.6, -3033.6], [-2562.7, -3030.5], [-2594.9, -3055], [-2612.4, -3067.8]]) tent(x, y, 4.6, 0.5, 0xa9bab8);
     for (const [x, y] of [[-2111.8, -2915.4], [-2104.6, -2914.6], [-2096.4, -2913.7], [-2087.3, -2912.6], [-2078.7, -2911.7], [-2081.3, -2928.6], [-2223.6, -2929.5], [-2216.4, -2929.2]]) tent(x, y, 6.6, 0.1, 0xcfbd98); B.done(); log.mesila = n; }
 
-  // ---- Rabin Square: the pale bands that run across its brown paving in steps
-  { const B = new Bin(520), col = 0xcdbfa6, band = (x0, x1, y) => { let up = 0; for (let x = x0; x < x1 - 1; x += 7.3) { const e = Math.min(x1, x + 7.3), Y = y + (up ? 1.25 : 0); if (dry((x + e) / 2, Y)) B.box((x + e) / 2, Y, 0.004, 0.012, e - x, 0.32, 0, col); if (e < x1 - 1 && dry(e, y + 0.6)) B.box(e, y + 0.625, 0.004, 0.012, 0.32, 1.57, 0, col); up ^= 1; } }; for (let i = 0; i < 13; i++) { const y = -712.6 - i * 5.05; band(-1224.5, y < -736 ? -1194.5 : -1175.5, y); band(-1263, -1259.5 + (y > -719 ? 36 : 0), y); } B.done(false); log.rabin = 1; }
-
+  // Rabin Square’s stepped courses are now in the stone surface shader.
+  log.rabin=1;
   // ---- the boulevards: clipped hedges and low rails along the walk in the middle
-  { const by = new Map(); let n = 0; for (const { s, L, w } of k.mids) for (let d = 1.6; d < L.L - 1.6; d += 3) { const p = L.at(d), a = Math.atan2(p.dy, p.dx), W = w(d), key = Math.floor(p.x / 500) + '_' + Math.floor(p.y / 500); let B = by.get(key); if (!B) by.set(key, (B = new Bin(420))); for (const sd of [1, -1]) { const e = W / 2 - 0.75, x = p.x + p.nx * e * sd, y = p.y + p.ny * e * sd; if (W < s.w + 2.4 || !k.clear(x, y, 0.35) || ctx.trees(x, y, 0.7).length) continue;
+  { const by = new Map(); let n = 0; for (const { s, L, w } of k.mids) for (let d = 1.6; d < L.L - 1.6; d += 3) { const p = L.at(d), a = Math.atan2(p.dy, p.dx), W = w(d); if(s.k==='nordau'&&(p.x< -1758||p.x> -1621&&p.x< -1591))continue;const key = Math.floor(p.x / 500) + '_' + Math.floor(p.y / 500); let B = by.get(key); if (!B) by.set(key, (B = new Bin(420))); for (const sd of [1, -1]) { const e = W / 2 - 0.75, x = p.x + p.nx * e * sd, y = p.y + p.ny * e * sd; if (W < s.w + 2.4 || !k.clear(x, y, 0.35) || ctx.trees(x, y, 0.7).length) continue;
       if (h(Math.floor(d / 15), sd + L.L) < s.hedge * 0.85) { if (h(d, sd) > 0.06) { hedge(B, x, y, a, 3.02, 0.75, 0.75 + 0.15 * h(Math.floor(d / 15)), 0x47692f); n++; } } else if (s.k === 'nordau') { B.box(x, y, 0.4, 0.45, 3.02, 0.05, a, 0x8f9496); B.box(x, y, 0, 0.45, 0.06, 0.06, a, 0x8f9496); } } } for (const B of by.values()) B.done(); log.hedge = n; }
 }

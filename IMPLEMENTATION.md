@@ -118,6 +118,8 @@ Facades are drawn in code from what photographs show; no imagery or third-party 
 | Leaves and bark | done | crowns of leaf sprays cut from a drawn sheet, scanned bark, within 300 m |
 | Parked cars and people | done | `streetlife.js`: ten car models, eight walkers with a recorded walk. Audit over 256 places: 27,747 cars, none in a bus's way over 21,760 bus samples, no walker in a building or on the road |
 | Real roof colours and tiled roofs | done | `roofs.bin`: sRGB and kind (tiled, planted, blue) per building; hipped roofs only where the aerial shows tiles |
+| Roofs as they are used | done | `rooftops.js`: heaters on stands facing south, stair houses with door, slab and vents for the whole town; within 640 m of the viewer pipes, vents, condensers, aerials, dishes, pergolas, washing lines, pots and copings, by age and use of the house. Positions are invented (hash), not surveyed. `roof-skin.js`: sheeting, whitewash, patches and stains along each house's own walls, clay tiles in rows down each slope, distance haze |
+| Line numbers over vehicles | done | none at street level or through houses; from the air only near ones, few and apart; a chosen line or vehicle keeps them all |
 | Heights rebuilt | done | the 2019 field is the highest point over a footprint (trees, aerials); roofs now follow mean height and storeys. 20,617 buildings came down by more than 3 m; podiums split from their towers (`towers.json`) |
 | Real shop names | done | `shops.js`: 4,900 names, one text atlas for the nearest 160 |
 | Shop fronts by trade | done | `fronts.js`: a plan per wall bay (one byte in a small texture), eleven rooms behind the glass, a market stall front and rolled shutters in the wall shader; the covered walks of Ibn Gabirol; main entrances of towers, hospitals, malls and offices |
@@ -175,6 +177,14 @@ It also counts every bus that moved against its own heading (`reversed`) or leap
 Last run: every frame, about 1.53 million bus-frames, zero in every column (off asphalt, in building, trunk, crown,
 bus on bus, bus on train, train in building, reversed), and 8 leaps.
 Record a snapshot with the Open Bus `siri_vehicle_locations` query into `.audit/fixture.json` (not committed).
+
+## What is drawn, and how much of it
+
+- `occlusion.mjs`: after each picture the card is asked, with an invisible box per batch, whether anything of the batch could be seen. What stands behind the houses leaves the next pictures, never the shadow maps. Off with `?gfx=` without `hide`, or `__city.gfx.set({ hide: 0 })`.
+- `casters.mjs`: shadow maps are drawn from lighter bodies (cars, grown trees) and without what stands too far off for the fine map. A new heavy model should name its lighter one with `shadowShape`.
+- `pace.mjs` and `governor` in `frame-pacing.mjs`: seven levels of detail that hold 60 pictures a second. Pictures and measurements on a busy machine need `pace=0` in the address (`?pace=0` or `#...&pace=0`), which holds full detail.
+- `turns.mjs`: layers that follow the viewer build new houses in small turns, the nearest first.
+- `tick()` of `preview.js` gives loading work about 5 ms after each picture once the city runs. As a background task it waited for idle time that never came.
 
 ## Not possible with available data (for now)
 

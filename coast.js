@@ -1,13 +1,32 @@
-import { lampU } from './light.js?v=5';
-import { fixtureTiles } from './fixture-tiles.mjs?v=1';
-import { uploadInstances } from './dynamic-buffers.mjs?v=1';
+import { beachPlay } from './timber-play.mjs?v=141';
+import {phoneField} from './glass-field.mjs?v=141';
+import {levelMaterial,berthTexture,basinMaterial} from './berth-field.mjs?v=141';
+import {berthWater,basinGLSL} from './harbour.mjs?v=141';
+import {estuaryGLSL} from './estuary.mjs?v=141';
+import { coastalBridges, readingRockHeight, mouthBanks } from './coastal-bridges.mjs?v=141';
+import {wavePatch,waterBody,scatteredLight} from './water-base.mjs?v=141';
+import { reflectedShore } from './gfx.js?v=141';
+import { lampU } from './light.js?v=141';
+import { surfaceWeather } from './daylight.mjs?v=141';
+import { fixtureTiles } from './fixture-tiles.mjs?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=141';
 // The shoreline: water with surf, wet sand, breakwaters of heaped stone, lifeguard stations, parasols, the promenade, the
 // marina and Jaffa Port. Outlines and places were read from the municipal aerial of 2022 and OpenStreetMap (see README).
+import { canopyLights } from './showplaces.js?v=141';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { level, buildEdges, DROP } from './level.js?v=6';
-import { OWN, buildOldJaffa } from './oldjaffa.js?v=6';
-import { buildShore } from './shore.js?v=5';
+import { level, buildEdges, DROP } from './level.js?v=141';
+import { OWN, buildOldJaffa } from './oldjaffa.js?v=141';
+import { buildShore } from './shore.js?v=141';
+import { waveTexture, waterGLSL } from './ocean.js?v=141';
+import { layStones, rockMaterial } from './rocks.js?v=141';
+import * as KIT from './beachkit.js?v=141';
+import { createBeach, tracks, trackMaterial } from './beach.js?v=141';
+import { beachFurniture, footprint, hireParasols, loungerLayout } from './beach-space.mjs?v=141';
+import {coastalPages} from './coastal-pages.mjs?v=141';
+import { addMoorings } from './moorings.mjs?v=141';
+import { closeJaffaCells, jaffaBerm } from './jaffa-berm.mjs?v=141';
+import { buildRiver } from './river.js?v=141';
 const fr = (v) => v - Math.floor(v), rnd = (n) => fr(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 const inP = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
 const pairs = (f, k = 10) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i] / k, f[i + 1] / k]); return o; };
@@ -16,6 +35,7 @@ const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColor
 // ---- before the city is built: the real outline of the sea, and what the survey's boxes on the beach really are
 export function prepareCoast(D) {
   const C = D.coast, sea = D.areas.find((a) => a.k === 'sea'); for (let i = (D.shops || []).length - 1; i >= 0; i--) if ([34548, 34779, 5265, 34978, 45638, 77116, 4521].includes(D.shops[i][4])) D.shops.splice(i, 1); /* no front to hang a sign on */ sea.r = C.sea.map((r) => r.map((v) => v / 10));
+  berthWater(sea.r[0]);
   const osm = new Set(D.areas.slice(0, 8000));
   for (const a of D.areas) {
     if (a.k === 'water' && /מרינה/.test(a.n || '')) a.k = 'none'; // the marina basin is part of the sea now
@@ -42,6 +62,7 @@ export function prepareCoast(D) {
     building(b) { // true: nothing is built here. Otherwise the building may get a plain body instead of an apartment front
       if (b.cx > 400) return false; const k = kind.get(b.i); if (!(k && k[0] === 'drop') && b.pts.some((q) => level(q[0], q[1]) < -0.05)) lowSide.push(b);
       if (k && k[0] === 'drop') { count('removed'); return true; }
+      if (b.i === 37254) { b.lm='Carousel'; b.vols=[]; b.h=6.34; return false; }
       if (b.i === 12920) { b.lm = 'Manta Ray'; b.vols = []; b.h = 4.4; return false; } // drawn by shore.js
       if (OWN[b.i]) { b.lm = OWN[b.i][0]; b.h = OWN[b.i][1]; b.vols = []; return false; } // drawn by oldjaffa.js
       let t = k && k[0], h = (k && k[1]) || 0;
@@ -80,7 +101,8 @@ export function shoreLookup(C) {
     float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1., 0.)), f.x), mix(cH(i + vec2(0., 1.)), cH(i + vec2(1., 1.)), f.x), f.y); }
     // 0 in the mouth of the river, where nothing breaks
     float mouthOf(vec2 p){ vec2 q = p - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); return smoothstep(4.0, 22.0, length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0))); }
-    float lace(vec2 p){ float a = 1.0 - abs(cN(p) * 2.0 - 1.0), b = 1.0 - abs(cN(p * 2.3 + 7.0) * 2.0 - 1.0); return clamp(a * a * 0.75 + b * b * 0.45, 0.0, 1.0); }
+    float alongTo(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, g = b - a; return length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0)); }
+    ${basinGLSL}
     // The cycle index changes only in the quiet interval between crests.
     float phaseOffset(vec2 p) {
       return .43*(cN(p*.034)-.5) + .13*(cN(p*.13+9.)-.5);
@@ -89,7 +111,7 @@ export function shoreLookup(C) {
       float w = dS/14. + phaseOffset(p) + uT*.2;
       float n = floor(w+.3), q = w-n;
       float beach = 1.-smoothstep(54.,130.,shXc(p.y)-p.x);
-      float zone = (1.-smoothstep(19.,55.,dS))*smoothstep(.4,5.,dS)*open*beach;
+      float zone = (1.-smoothstep(19.,55.,dS))*smoothstep(.4,5.,dS)*smoothstep(.34,.92,open)*beach; // behind a breakwater nothing breaks
       float patchiness = cN(vec2(p.y*.046,mod(n,2.)*5.7));
       float run = smoothstep(.31,.71,patchiness+.21*(1.-smoothstep(5.,28.,dS)));
       return vec3(q,zone,run);
@@ -99,7 +121,7 @@ export function shoreLookup(C) {
       if (S.x<0. || S.x>60.) return 0.;
       vec3 b = breaker(p,S.x,S.z);
       float h = smoothstep(-.16,0.,b.x)*(1.-smoothstep(.0,.38,b.x));
-      return h*b.y*(.36+.64*b.z)*(.19+.56*smoothstep(2.,23.,S.x));
+      return h*b.y*(.36+.64*b.z)*(.19+.56*smoothstep(2.,23.,S.x))*smoothstep(3.2,7.,S.x);
     }
     // Evaluate the previous excursions analytically so the wet trail survives
     // camera changes and is independent of frame rate.
@@ -116,75 +138,83 @@ export function shoreLookup(C) {
   return { U, GLSL };
 }
 
-// at a low angle the water mirrors the sky at the horizon: pale by day, golden at dusk, dark at night
-const MIRROR = (n, f) => `{ vec3 vW = normalize(${n}); float fr = pow(1.0 - clamp(abs(dot(vW, normalize(vViewPosition))), 0.0, 1.0), 5.0); outgoingLight = mix(outgoingLight, uHor * 0.80, min(0.36, 0.03 + fr) * ${f}); }\n #include <opaque_fragment>`;
-// Periodic, seeded noise. Mip levels integrate the short waves before they
-// become subpixel. Different world-space rotations hide the tile boundaries.
-function waveField() {
-  let seed = 941;
-  const pixels = new Uint8Array(128 * 128 * 4);
-  for (let i = 0; i < pixels.length; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    pixels[i] = seed >>> 24;
-  }
-  const map = new THREE.DataTexture(pixels, 128, 128);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.generateMipmaps = true;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.magFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
 function oceanUniforms(sh, sea, sky) {
-  sea.uWaves ??= { value: waveField() };
-  Object.assign(sh.uniforms, { uT: sea.uT, uWaves: sea.uWaves, uHor: sky.uHor,
+  sea.uWaves ??= { value: waveTexture() };
+  Object.assign(sh.uniforms, { swellWind:sea.swellWind, uT: sea.uT, uWaves: sea.uWaves, uHor: sky.uHor,
     waterSky: sky.uTop, waterSun: sky.uSun, waterLight: sky.uSunCol, waterNight: sky.uNight, coastLamps: lampU.uLampT, coastRect: lampU.uLampR });
 }
 
 const ocean = lowq => `
   uniform float uT, waterNight;
-  uniform sampler2D uWaves, coastLamps;
+  uniform sampler2D coastLamps;
   uniform vec3 coastRect;
   uniform vec3 uHor, waterSky, waterSun, waterLight;
-  varying vec2 vSeaP;
+  varying vec2 vSeaP; varying float vSeaH;
   vec3 cNrm = vec3(0.,1.,0.);
-  float cFoam = 0., coastGlow = 0.;
-  const float tauSea = 6.2831853;
-  vec2 waveSlope(vec2 p, float px, out float basin) {
-    vec2 drift = vec2(cos(.62831853*uT),sin(.62831853*uT));
-    vec4 broad = texture2D(uWaves, p * .00029);
-    basin = dot(broad.rg-.5,vec2(1.,.56));
-    // A choppy cross-sea rides on longer, eastbound swells.
-    vec2 q = p + 12.*broad.ba;
-    ${lowq ? '' : 'q += 6.*texture2D(uWaves,p*.0013).rg;'}
-    float a = dot(q,vec2(.351,.095))-uT*1.256637;
-    float b = dot(q,vec2(.19,-.122))-uT*.62831853;
-    vec2 slope = ${lowq ? 'vec2(.02,.01)*sin(a)' : 'vec2(.032,.011)*sin(a) + vec2(.026,-.020)*sin(b)'};
-    vec4 chop = texture2D(uWaves, (mat2(.81,.28,-.24,.57)*p + 1.9*drift)*.009);
-    slope += (chop.rg-.5)*vec2(.23,.15);
-    ${lowq ? '' : `
-    vec4 cap = texture2D(uWaves, (mat2(1.,-.44,.49,.69)*p + .31*drift.yx)*.037);
-    slope += (cap.ba-.5)*.139;
-    `}
-    return slope * (1.-smoothstep(1.4,9.,px));
+  float cFoam = 0., coastGlow = 0., coastView = 0., cRough = .001;
+  ${waterGLSL(lowq)}
+  ${estuaryGLSL(lowq)}
+  // Long currents turn a patch of swell independently from the next.
+  // World-space phase is continuous across the two hydrographic meshes.
+  uniform vec2 swellWind;
+  vec2 seaCurrent(vec2 p) {
+    vec2 phase=vec2(dot(p,vec2(.0191,.0138)),dot(p,vec2(.012,-.026)));
+    vec2 drift=vec2(sin(phase.x+.01885*uT),cos(phase.y+.012566*uT));
+    ${lowq ? '' : 'drift+=.61*sin(phase.yx*1.79+vec2(.007539,-.005026)*uT);'}
+    return p+drift*5.1;
   }
-  vec3 deepSea(float basin) {
-    return vec3(.009,.087,.194) * (1.+basin*.21) * ${lowq ? '0.95' : '0.62'};
-  }`;
+  vec2 coastalSlope(vec2 p, float px, out float h, out float rough) {
+    vec2 q=seaCurrent(p);
+    vec2 slope=seaSlope(q,px,h,rough);
+    float wind=clamp(length(swellWind)*.095,0.,1.);
+    float strength=mix(.82,1.22,wind);
+    ${lowq ? '' : `vec2 longWave=wL(p+q*.24,171.3,.71,-.704,vec2(-.0174,.0034),.027,h);
+    float density=texture2D(uWaves,q*.00042+uT*vec2(-.0006,.0002)).b;
+    strength*=.79+.40*density;
+    slope+=longWave*(.65+wind*.7);`}
+    rough*=strength*strength;
+    return slope*strength;
+  }
 
-// World-space reflected view and the same direction used by the sky dome.
-// Broaden the solar image at distance instead of undersampling sharp glints.
+  vec3 deepSea(float basin) {
+    return vec3(.0036,.057,.125) * (1.+basin*.79) * ${lowq ? '1.5' : '1.0'};
+  }
+  float basinTone(vec2 p) { return (texture2D(uWaves, p*.00061+.4).b-.5)*.55 + (texture2D(uWaves, p.yx*.0017).b-.5)*.35; }`;
+
+// What the water mirrors: the sky, the sun on its slopes, at night the lights of the town.
 const seaLight = `
+  ${scatteredLight}
   {
-    vec3 v = normalize(cameraPosition-vec3(vSeaP.x,0.,-vSeaP.y));
-    vec3 r = reflect(-v,cNrm);
-    float f = pow(1.-clamp(dot(cNrm,v),0.,1.),4.);
-    vec3 sky = mix(uHor,waterSky,smoothstep(.01,.86,r.y));
-    vec3 sun = normalize(waterSun);
-    float glint = max(0.,dot(sun,r));
-    float resolved = 1.-smoothstep(250.,1800.,length(vViewPosition));
-    float shine = pow(glint,mix(52.,360.,resolved)) * (.26+1.45*resolved);
-    vec3 mirror = sky*(.021+.42*f) + waterLight*shine*(1.-waterNight);
+    vec3 v = normalize(cameraPosition-vec3(vSeaP.x,vSeaH,-vSeaP.y)); v.y = max(v.y,.004); v = normalize(v);
+    vec3 r = reflect(-v,cNrm); r.y = abs(r.y)+1.5*sqrt(cRough); r = normalize(r); // from afar only the sides of the waves that face the eye are seen: they mirror higher sky
+    float f = schlick(cNrm,v,cRough);
+    // At grazing angles, unresolved waves mask the sky-facing facets.
+    f *= .72+.28*smoothstep(.08,.44,v.y);
+    vec3 field = mirroredSky(r,uHor,waterSky);
+    float measured=0.;
+    #ifdef PHONE_BLOCKS
+      vec3 pos=vec3(vSeaP.x,vSeaH,-vSeaP.y);
+      float reach=coastView*(1.-smoothstep(96.,153.,distance(pos,cameraPosition)));
+      if(reach>.02) {
+        vec3 dir=reflect(-v,cNrm); dir.y=abs(dir.y);
+        vec4 q=blockRay(pos+vec3(0.,.07,0.),dir,waterSun,waterNight,pos.y-.14);
+        field=mix(field,q.rgb,reach*q.a);
+      }
+    #elif defined(GF_SHORE)
+      vec3 pos=vec3(vSeaP.x,vSeaH,-vSeaP.y);
+      float reach=coastView*(1.-smoothstep(175.,480.,distance(pos,cameraPosition)));
+      if(reach>.02 && mrS.w>.5){
+        vec3 dir=reflect(-v,cNrm); dir.y=abs(dir.y);
+        vec4 city=gfMirror(pos+vec3(0.,.07,0.),dir,.08+sqrt(cRough));
+        measured=reach*city.a;
+        field=mix(field,city.rgb,measured);
+      }
+    #endif
+    #ifdef BERTH_LIGHT
+      basinLight(vSeaP,v,cNrm,waterSun,waterNight,clamp((berthCloud-.28)/.72,0.,1.),
+        distance(cameraPosition,vec3(vSeaP.x,vSeaH,-vSeaP.y)), length(fwidth(vSeaP)),measured,field,outgoingLight,f);
+    #endif
+    vec3 mirror = field*f + waterLight*sunOn(v,normalize(waterSun),vec2(-cNrm.x,cNrm.z)/cNrm.y,cRough)*mix(.60,.10,waterNight);
     if (waterNight>.2 && coastGlow>.0) {
       // Project the reflected ray onto the same local light field as the street.
       vec2 uv = (vec2(vSeaP.x,-vSeaP.y) + r.xz*min(145.,10./max(.06,r.y))-coastRect.xy)/288.;
@@ -194,24 +224,26 @@ const seaLight = `
       // along the horizon for each bearing from the eye, broken by the ripples.
       float bearing = atan(-v.z,-v.x) + .16*cNrm.z;
       float skyLine = texture2D(uWaves,vec2(bearing*1.05,.21+r.y*.012)).b;
-      float glow = .19*local + .065*smoothstep(.48,.92,skyLine);
-      mirror += vec3(1.,.63,.32)*glow*coastGlow*waterNight*waterNight*(.16+.84*f);
+      float glow = .19*local + .075*smoothstep(.58,.80,skyLine);
+      mirror += vec3(1.,.63,.32)*glow*coastGlow*waterNight*waterNight*(.16+1.3*f);
     }
-    outgoingLight = mix(outgoingLight,outgoingLight*(1.-.38*f)+mirror,1.-cFoam);
+    vec3 coastalLight=mix(outgoingLight,outgoingLight*(1.-f)+mirror,1.-cFoam);
+    outgoingLight=inletLight(outgoingLight,coastalLight,v,cNrm,cRough,uHor,waterSky,waterSun,waterLight,waterNight);
   }
   #include <opaque_fragment>`;
 const seaNormal = '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(cNrm, 0.0)).xyz);';
 export function openWater(mat, skyU, seaU, lowq) {
+  levelMaterial(mat);
   mat.onBeforeCompile = sh => {
     oceanUniforms(sh,seaU,skyU);
-    sh.vertexShader = 'varying vec2 vSeaP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'varying vec2 vSeaP; varying float vSeaH;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 seaWorld = modelMatrix * vec4(transformed,1.);
-      vSeaP = vec2(seaWorld.x,-seaWorld.z);`);
+      vSeaP = vec2(seaWorld.x,-seaWorld.z); vSeaH = seaWorld.y;`);
     sh.fragmentShader = ocean(lowq) + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float basin;
-      vec2 slope = waveSlope(vSeaP,length(fwidth(vSeaP)),basin);
+      float hgt;
+      vec2 slope = coastalSlope(vSeaP,length(fwidth(vSeaP)),hgt,cRough);
       cNrm = normalize(vec3(-slope.x,1.,slope.y));
-      diffuseColor.rgb = deepSea(basin);`)
+      diffuseColor.rgb = deepSea(basinTone(vSeaP));`)
       .replace('#include <normal_fragment_maps>',seaNormal)
       .replace('#include <opaque_fragment>',seaLight);
   };
@@ -219,71 +251,87 @@ export function openWater(mat, skyU, seaU, lowq) {
   return mat;
 }
 export function seaMaterial(mat, seaU, SH, lowq, skyU, ridge = false) { seaU.uHor = skyU.uHor;
-  mat.onBeforeCompile = (sh) => { oceanUniforms(sh,seaU,skyU); Object.assign(sh.uniforms, seaU, SH.U, { uT: seaU.uT, uHor: skyU.uHor });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSeaP;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec4 wp = modelMatrix * vec4(transformed, 1.0); vSeaP = vec2(wp.x, -wp.z); ${ridge ? `float rim = 1.0 - smoothstep(48.0, 60.0, max(abs(position.x), abs(position.z))), h0 = ridge(vSeaP) * rim, hx = ridge(vSeaP + vec2(0.8, 0.0)) * rim, hy = ridge(vSeaP + vec2(0.0, 0.8)) * rim; transformed.y += h0 * 1.25 - 0.235; /* level with the ground's own depth, so the contact shadows see no step at the rim */ vRN = normalize(vec3(-(hx - h0) / 0.8, 1.0, (hy - h0) / 0.8)); vRN.y *= 1.0;` : ''} }`);
+  levelMaterial(mat);
+  seaU.uBerths ??= { value:null };
+  mat.onBeforeCompile = (sh) => { oceanUniforms(sh,seaU,skyU);
+    if(!ridge) sh.uniforms.berthCloud=skyU.uCloud;
+    Object.assign(sh.uniforms, seaU, SH.U, { uT: seaU.uT, uHor: skyU.uHor });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSeaP; varying float vSeaH;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ vec4 wp = modelMatrix * vec4(transformed, 1.0); vSeaP = vec2(wp.x, -wp.z); vSeaH = wp.y; ${ridge ? `float rim = 1.0 - smoothstep(48.0, 60.0, max(abs(position.x), abs(position.z))), h0 = ridge(vSeaP) * rim, hx = ridge(vSeaP + vec2(0.8, 0.0)) * rim, hy = ridge(vSeaP + vec2(0.0, 0.8)) * rim; transformed.y += h0 * 1.25 + .02; vSeaH = wp.y+h0*1.25+.02; vRN = normalize(vec3(-(hx - h0) / 0.8, 1.0, (hy - h0) / 0.8)); vRN.y *= 1.0;` : ''} }`);
     if (ridge) sh.vertexShader = sh.vertexShader.replace('varying vec2 vSeaP;', 'varying vec2 vSeaP; varying vec3 vRN; uniform float uT; ' + SH.GLSL);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${ocean(lowq)}
+      ${ridge?'':'uniform float berthCloud;'+basinMaterial(lowq)}
       ${ridge ? 'varying vec3 vRN;' : ''} uniform sampler2D uSeaMap; uniform vec4 uSeaRect; ${SH.GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 S = shoreAt(vSeaP);
+        // Only replace pixels with raised, breaking water. The static
+        // surface underneath remains continuous as the patch recentres.
+        ${ridge ? 'if (S.x<3.2 || S.x>55. || S.z<.34 || shXc(vSeaP.y)-vSeaP.x>130.) discard;' : ''}
         float far = texture2D(uSeaMap,(vSeaP-uSeaRect.xy)/uSeaRect.zw).r*400.;
         // The west border of the survey is not a beach.
         far = mix(400.,far,smoothstep(410.,510.,vSeaP.x-uSeaRect.x));
         float dS = S.x < -90. ? far : mix(max(S.x,0.),far,smoothstep(95.,195.,S.x));
-        float open = S.z, px = length(fwidth(vSeaP));
+        float still = shelterDistance(vSeaP);
+        float open = S.z*smoothstep(30.,62.,still), px = length(fwidth(vSeaP));
         float near = 1.-smoothstep(.16,1.2,px), mid = 1.-smoothstep(3.,14.,px);
-        float basin;
-        vec2 slope = waveSlope(vSeaP,px,basin)*mix(.19,1.,open);
+        float hgt, basin = basinTone(vSeaP);
+        vec2 slope = coastalSlope(vSeaP,px,hgt,cRough)*mix(.34,1.,open)*mix(.60,1.,smoothstep(1.,45.,dS));
+        cRough *= mix(.22,1.,open);
         cNrm = normalize(vec3(-slope.x,1.,slope.y));
-        coastGlow = (1.-smoothstep(0.,240.,dS))*smoothstep(.0,.65,normalize(cameraPosition-vec3(vSeaP.x,0.,-vSeaP.y)).x*-1.);
+        vec3 eye = normalize(cameraPosition-vec3(vSeaP.x,vSeaH,-vSeaP.y));
+        coastView = (1.-smoothstep(135.,370.,dS))*mix(1.,.68,open);
+        coastGlow = (1.-smoothstep(0.,240.,dS))*smoothstep(.0,.65,-eye.x);
         float bed = (S.y-.5)*(1.-smoothstep(100.,170.,dS));
         float offshore = max(0.,shXc(vSeaP.y)-vSeaP.x);
-        float depth = max(dS, min(offshore*.6,190.)*smoothstep(50.,165.,offshore))*(1.+basin*.41-bed*.38);
+        float depth = max(dS, min(offshore*.6,190.)*smoothstep(50.,165.,offshore))*(1.+basin*.5);
         depth = mix(depth,far, smoothstep(235.,300.,offshore));
-        vec3 c = mix(vec3(.68,.73,.58),vec3(.18,.63,.61),smoothstep(.0,28.,depth));
-        c = mix(c,vec3(.075,.42,.58),smoothstep(17.,145.,depth));
-        c *= 1.+clamp(bed*1.28,-.35,.12);
-        c *= 1.+.31*slope.x+.12*slope.y;
-        c *= mix(vec3(.78,.91,.78),vec3(1.),open);
+        // metres of water over the sand, the way the light takes through it and back to the eye, and what is lost on the way: red first
+        float D = mix(4.2,.034*depth+.040*max(0.,depth-55.),smoothstep(30.,62.,still)), way = D*(1.+1./sqrt(1.-(1.-eye.y*eye.y)*.56));
+        vec2 bp = vSeaP+slope*min(D,3.)*1.1; float rip = texture2D(uWaves,bp*vec2(.62,.21)).b-.5, weed = smoothstep(.05,.30,-bed);
+        vec3 c = mix(vec3(.275,.215,.138),vec3(.440,.375,.245),smoothstep(.02,.42,D))*(1.+rip*.5*near)*mix(vec3(1.),vec3(.17,.23,.16),weed);
+        if (px < .35 && D < 5.) c *= 1.+1.7*(gathered(bp)-.16)*exp(-D*.75)*smoothstep(.04,.30,D)*(1.-smoothstep(.05,.35,px))*(1.-waterNight);
+        vec3 veil = mix(vec3(.018,.120,.122),deepSea(basin),smoothstep(2.2,12.5,D)); veil = mix(veil,vec3(.100,.185,.140),.62*exp(-D*1.15)); // sand stirred up by the last waves
+        veil *= mix(vec3(.80,.92,.72),vec3(1.),open)*(1.-.30*weed); veil = mix(vec3(.016,.066,.058),veil,smoothstep(30.,62.,still));
+        c = c*exp(-vec3(.50,.150,.125)*way*mix(1.5,1.,open))+veil*(1.-exp(-.80*way))*(1.+.5*hgt);
         // surf: lines of breakers roll in, steep in front with foam trailing behind, broken into stretches; each fades as the next comes
         float foam = 0.0;
-        if (dS < 90.0) { vec3 B = breaker(vSeaP, dS, open); float zone = B.y, run = B.z, q = B.x, lc = lace(vSeaP * 0.55 + vec2(sin(.62831853*uT)*.21, 0.0));
-          float crest = smoothstep(-.085,-.023,q)*(1.-smoothstep(.016,.27,q)), tail = mix(0.42, lc, near);
-          foam = zone * run * crest * 1.38 * mix(tail, 1.0, (1.-smoothstep(.018,.125,abs(q+.02))) * mix(1.0, 0.55 + 0.6 * lace(vSeaP * 1.7), near));
-          c *= 1.0 - 0.20 * zone * (0.5 + 0.5 * run) * smoothstep(-0.18, -0.09, q) * (1.0 - smoothstep(-0.09, -0.02, q)); c *= 1.0 + 0.16 * zone * smoothstep(-0.08, 0.0, q) * (1.0 - smoothstep(0.0, 0.10, q)); // the dark face, and light through the lip
+        if (dS < 90.0) { vec3 B = breaker(vSeaP, dS, open);
+          { vec2 ax = dFdx(vSeaP), ay = dFdy(vSeaP); float sx = dFdx(dS), sy = dFdy(dS), det = ax.x*ay.y-ax.y*ay.x; vec2 g = vec2(sx*ay.y-sy*ax.y, sy*ax.x-sx*ay.x)/(abs(det)<1e-9 ? 1e-9 : det); // which way the shore faces: the swell comes from the west, so no rows of surf run round a pocket of water or a pier's head
+            B.y *= smoothstep(.12,.72,-g.x/max(length(g),.35)); }
+          float zone = B.y, run = B.z, q = B.x;
+          float lip = smoothstep(-.080,-.030,q)*(1.-smoothstep(.004,.075,q)), tail = smoothstep(-.030,.02,q)*(1.-smoothstep(.03,.46,q));
+          foam = zone * (.25+.75*run) * run * (1.12*lip + .60*tail);
+          c *= 1.0 - 0.28 * zone * (0.5 + 0.5 * run) * smoothstep(-0.18, -0.09, q) * (1.0 - smoothstep(-0.09, -0.02, q)); c += vec3(.02,.075,.06) * zone * smoothstep(-0.10, -0.03, q) * (1.0 - smoothstep(-0.03, 0.05, q)); // the dark face, and light through the lip
           float mouth = mouthOf(vSeaP);
           float edge = mouth * (1.0 - smoothstep(0.3, 2.6 + 3.0 * open, dS + (cN(vSeaP*.35+sin(.62831853*uT)*.21) - 0.5) * 2.4)) * (0.30 + 0.70 * open); // the last of it at the sand, and white water at the foot of the stones
-          foam = max(foam, edge * (.13+.87*open) * mix(0.62, 0.30 + 0.75 * lace(vSeaP * 0.8 - vec2(.25*sin(.62831853*uT),.16*cos(.62831853*uT))), near));
-          foam = max(foam, open * smoothstep(0.20, 0.42, bed) * 0.8 * mix(0.5, lc, near) * (0.55 + 0.45 * sin(uT * .62831853 + cN(vSeaP * 0.05) * 9.0))); } // shoals where the aerial shows it breaking
+          foam = max(foam, edge * (.16+.64*open));
+          foam = max(foam, open * smoothstep(0.20, 0.42, bed) * 0.72 * (0.55 + 0.45 * sin(uT * .62831853 + cN(vSeaP * 0.05) * 9.0))); } // shoals where the aerial shows it breaking
         // White water where the swell strikes the seaward face of the breakwaters.
         if (dS < 20. && offshore > 45.) {
           float beat = .5+.5*sin(.62831853*uT*2.+9.*cN(vSeaP*.021));
           float reach = 1.8+(4.+7.*beat)*cN(vSeaP*.09+3.);
           float white = smoothstep(45.,80.,offshore)*smoothstep(.45,.95,open)*mouthOf(vSeaP)*(1.-smoothstep(reach*.35,reach,dS));
-          foam = max(foam,white*(.45+.4*beat)*mix(.62,.25+.95*lace(vSeaP*.6-vec2(.25*sin(.62831853*uT),0.)),near));
+          foam = max(foam,white*(.5+.4*beat));
         }
+        ${lowq ? '' : 'if (offshore > 150.) foam = max(foam, (.15-.12*waterNight)*open*smoothstep(150.,420.,offshore)*smoothstep(.67,.78,texture2D(uWaves,seaCurrent(vSeaP)/37.+uT*vec2(-.0540,-.0090)).b)*smoothstep(.52,.66,texture2D(uWaves,vSeaP/211.+uT*.002).b));' /* here and there a small crest breaks out at sea */}
+        foam = foam > .01 ? foamOf(clamp(foam,0.,1.),vSeaP+slope*2.,px)*smoothstep(.01,.12,foam) : 0.;
         cFoam = clamp(foam, 0.0, 1.0) * mix(0.75, 1.0, mid) * mid;
-        vec3 seaBase = mix(c*c*${lowq ? '0.95' : '0.62'},deepSea(basin),smoothstep(95.,360.,depth));
-        diffuseColor.rgb = mix(seaBase,vec3(.71,.83,.85),cFoam*.94);
-        { vec2 a = vec2(-1651.0, 1888.0), d = vec2(-17.0, -231.0), q = vSeaP - a; float m = length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); if (m < 140.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.098, 0.130, 0.080) * ${lowq ? '1.6' : '1.0'}, (1.0 - smoothstep(2.0, 105.0, m + (cN(vSeaP * 0.035) - 0.5) * 70.0 * smoothstep(0.0, 25.0, m))) * (1.0 - cFoam)); } /* the river's green water spreading into the sea */
-        ${ridge ? 'if (S.x < 0.4 || S.x > 66.0) discard; cNrm = normalize(vRN + vec3(cNrm.x, 0.0, cNrm.z));' : ''} }`)
+        c *= 1.-.5*waterNight;
+        diffuseColor.rgb = mix(c${lowq ? '*1.5' : ''},vec3(.74,.80,.80),cFoam*.96);
+        outflow(vSeaP,px,waterNight,diffuseColor.rgb,cNrm,cRough);
+        cFoam=mix(cFoam,inletSurf,inletMix);
+        ${ridge ? 'if(vSeaH< -' + (DROP-.021).toFixed(3) + ' && length(vRN.xz)<.006)discard; if (S.x < 3.2 + 2.4*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uT*7.7) || S.x > 66.0) discard; /* its rim is scattered, so that no line shows where it ends */ cNrm = normalize(vec3(vRN.x / vRN.y + cNrm.x / cNrm.y, 1.0, vRN.z / vRN.y + cNrm.z / cNrm.y));' : ''} }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(cNrm, 0.0)).xyz);')
-      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n specularStrength = 1.0 - cFoam;').replace('#include <opaque_fragment>', seaLight); };
+      .replace('#include <opaque_fragment>', seaLight);
+    if(!lowq) reflectedShore(sh);
+    else phoneField().attach(sh);
+  };
   mat.customProgramCacheKey = () => 'coastsea' + ridge; return mat;
-}
-// rivers, ponds and the harbour of Reading: green, still, with small ripples
-export function calmWater(mat, seaU, lowq) {
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uT = seaU.uT; sh.uniforms.uHor = seaU.uHor || { value: new THREE.Color(0.6, 0.7, 0.8) }; sh.vertexShader = 'varying vec2 vWQ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n { vec4 wp = modelMatrix * vec4(transformed, 1.0); vWQ = vec2(wp.x, -wp.z); }');
-    sh.fragmentShader = `uniform vec3 uHor; varying vec2 vWQ; uniform float uT; vec3 rN; float rH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float rV(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rH(i), rH(i + vec2(1., 0.)), f.x), mix(rH(i + vec2(0., 1.)), rH(i + vec2(1., 1.)), f.x), f.y); }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { float px = length(fwidth(vWQ)), k = 1.0 - smoothstep(0.08, 0.7, px); vec2 q = vWQ * 0.8 + vec2(uT * 0.16, uT * 0.07), e = vec2(0.3, 0.0); rN = normalize(vec3(-(rV(q + e) - rV(q - e)) * 0.22 * k, 1.0, (rV(q + e.yx) - rV(q - e.yx)) * 0.22 * k));
-        diffuseColor.rgb = vec3(0.098, 0.130, 0.080) * ${lowq ? '1.6' : '1.0'} * (0.85 + 0.3 * rV(vWQ * 0.03) + 0.1 * (rV(vWQ * 0.5 + uT * 0.1) - 0.5) * k); }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize((viewMatrix * vec4(rN, 0.0)).xyz);').replace('#include <opaque_fragment>', MIRROR('normal', '1.0')); };
-  mat.customProgramCacheKey = () => 'calm'; return mat;
 }
 
 export async function buildCoast(ctx) { const tB = performance.now(); // { D, prep, SH, world, Lit, grain, LAYER, surface, flatLayer, lowq, roadGap, inside, groundKind, pathGap }
-  const { world, Lit, lowq, grain, LAYER, surface, flatLayer } = ctx, C = ctx.D.coast, SH = ctx.SH, o3 = new THREE.Object3D(), chunks = [], counts = {};
+  const { world, Lit, lowq, grain, LAYER, surface, flatLayer } = ctx, C = ctx.D.coast, SH = ctx.SH, o3 = new THREE.Object3D(), chunks = coastalPages(world), counts = {};
   const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const k = c.isColor ? c : new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const box = (w, h, d, x, y, z, c, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); return col(g, c); };
   const cyl = (r0, r1, h, x, y, z, c, n = 6) => { const g = new THREE.CylinderGeometry(r0, r1, h, n); g.translate(x, y, z); return col(g, c); };
@@ -300,36 +348,44 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
     }
   };
   // many copies, split into 160 m squares; only the squares within reach are drawn
-  const many = (geo, mat, list, reach, colours, shadow = true, cell = 160) => { const by = new Map(); list.forEach((q, i) => { const k = Math.floor(q[0] / cell) + '_' + Math.floor(q[1] / cell); let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(i); });
+  const many = (geo, mat, list, reach, colours, shadow = true, cell = 160, min = 0, max = 0, phonePair = false) => { const by = new Map(); list.forEach((q, i) => { const k = Math.floor(q[0] / cell) + '_' + Math.floor(q[1] / cell); let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(i); });
     for (const a of by.values()) { const m = new THREE.InstancedMesh(geo, mat, a.length); let sx = 0, sy = 0; a.forEach((i, k) => { const [x, y, h, yaw, s, sy2] = list[i]; o3.position.set(x, h, -y); o3.rotation.set(list[i][6] || 0, yaw, list[i][7] || 0); if (Array.isArray(s)) o3.scale.set(...s); else o3.scale.set(s, sy2 || s, s); o3.updateMatrix(); m.setMatrixAt(k, o3.matrix); if (colours) m.setColorAt(k, colours[i]); sx += x; sy += y; });
-      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.raycast = () => {}; m.visible = false; m.userData.noPhoto = true; world.add(m); chunks.push({ m, x: sx / a.length, y: sy / a.length, reach }); } counts[geo.name || 'x'] = list.length; };
+      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); m.raycast = () => {}; m.visible = false; m.userData.noPhoto = true; chunks.push({ m, x: sx / a.length, y: sy / a.length, reach, min: lowq && !phonePair ? 0 : min, max }); } counts[geo.name || 'x'] = list.length; };
   const flat = (ps, y, mat, high) => { const gs = []; for (const p of ps) { let g; try { g = new THREE.ShapeGeometry(new THREE.Shape(p.map((q) => new THREE.Vector2(q[0], q[1])))); } catch { continue; } g.deleteAttribute('uv'); g.rotateX(-Math.PI / 2); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 1; i < a.length; i += 3) a[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(a, 3)); gs.push(g); }
     if (!gs.length) return null; const m = new THREE.Mesh(mergeGeometries(gs), mat); m.receiveShadow = true; m.userData.kind = 'area'; m.userData.noPhoto = true; if (high) m.userData.high = true; flatLayer(m, y); world.add(m); return m; };
 
   // ---- wet sand and the film of water that runs up it, drawn on the land side of the edge
   { const S = C.strip, pos = [], idx = []; for (let k = 0; k < S.xc.length - 1; k++) { const y0 = S.Y0 + k * 50, y1 = y0 + 50, a = Math.min(S.xc[k], S.xc[k + 1]) - 300, b = Math.max(S.xc[k], S.xc[k + 1]) + 58, o = pos.length / 3; pos.push(a, 0, -y0, b, 0, -y0, b, 0, -y1, a, 0, -y1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    const mat = new Lit({ color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, ...(lowq ? {} : { roughness: 0.32, envMapIntensity: 0.5 }) });
-    mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SH.U, { uT: ctx.seaU.uT, wetSky: ctx.skyU.uHor }); sh.vertexShader = 'varying vec2 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCP = vec2(transformed.x, -transformed.z);');
-      sh.fragmentShader = `varying vec2 vCP; uniform float uT; uniform vec3 wetSky; float sheenWet = 0.; ${SH.GLSL}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 S = shoreAt(vCP); float d = -S.x; if (S.x < -90.0 || d < -1.4 || d > 9.0) discard; { vec2 q = vCP - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); if (length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0)) < 14.0) discard; } /* no beach where the river meets the sea */ float over = smoothstep(-1.4, -0.2, d); d = max(d, 0.0); float px = length(fwidth(vCP));
-          float sand = smoothstep(.38,.72,S.y);
+    const mat = new Lit({ color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, ...(lowq ? {} : { roughness: 0.42, envMapIntensity: 0.25 }) }); mat.userData.mirror = false;
+    mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SH.U, { uT: ctx.seaU.uT, wetSky: ctx.skyU.uHor, wetTop: ctx.skyU.uTop, wetNight: ctx.skyU.uNight, uWaves: { value: waveTexture() } }); sh.vertexShader = 'varying vec2 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCP = vec2(transformed.x, -transformed.z);');
+      sh.fragmentShader = `varying vec2 vCP; uniform float uT, wetNight; uniform vec3 wetSky, wetTop; float sheenWet = 0.; vec2 wetSl = vec2(0.); ${SH.GLSL} ${waterGLSL(lowq)}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 S = shoreAt(vCP); float d = -S.x; if (S.x < -90.0 || d < -5.6 || d > 9.0) discard; { vec2 q = vCP - vec2(-1651.0, 1888.0), g = vec2(-17.0, -231.0); if (length(q - g * clamp(dot(q, g) / dot(g, g), 0.0, 1.0)) < 14.0) discard; } /* no beach where the river meets the sea */ float over = smoothstep(-5.6, -3.4, d); d = max(d, 0.0); float px = length(fwidth(vCP));
+          float sand = smoothstep(.38,.72,S.y)*smoothstep(32.,50.,shelterDistance(vCP));
+          if(sand<.006)discard;
           vec2 reach = swash(vCP,S.z);
           float w = clamp(.07+px*.45,.07,.46);
           float run = reach.x;
           float film = (1.-smoothstep(run-w,run+w,d))*sand;
           float wet = (1.-smoothstep(reach.y-.12,reach.y+1.45,d))*sand;
-          float bubbles = mix(.48,lace(vCP*1.5),1.-smoothstep(.12,.7,px));
-          float lip = film*(1.-smoothstep(w,.26+2.*w,abs(d-run)))*(.36+.7*bubbles)*S.z;
-          sheenWet = (.24*wet+.52*film)*(1.-lip);
-          vec3 c = mix(vec3(.19,.132,.071),vec3(.21,.27,.19),film);
-          float alpha = max(max(.73*wet,.84*film),lip);
-          diffuseColor = vec4(mix(c,vec3(.86,.88,.83),lip),alpha*over);
+          // the edge of the sheet is a rim of foam; what it leaves behind on its way back is a thin net
+          float lip = film*(1.-smoothstep(w,.30+2.*w,abs(d-run)))*S.z, left = film*(1.-smoothstep(.3,2.6,run-d))*.52*S.z;
+          lip = foamOf(clamp(max(lip*.92,left),0.,1.),vCP,px);
+          float hw, rw; wetSl = seaSlope(vCP*1.7,px,hw,rw)*(.10+.42*film); sheenWet = (.62*wet+.38*film)*(1.-lip);
+          vec3 c = mix(vec3(.215,.158,.093),vec3(.262,.206,.132)*(1.+.9*(gathered(vCP)-.16)*(1.-smoothstep(.05,.3,px))),film);
+          float alpha = max(max(.88*wet,.97*film),lip);
+          diffuseColor = vec4(mix(c,vec3(.78,.81,.79),lip),alpha*over);
           if (diffuseColor.a<.01) discard;
         }`).replace('#include <opaque_fragment>',`
-          float grazing = 1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-          outgoingLight = mix(outgoingLight,wetSky,sheenWet*(.08+.62*grazing*grazing));
-          #include <opaque_fragment>`); };
+          { vec3 v = normalize(cameraPosition - vec3(vCP.x, -2.4, -vCP.y)), n = normalize(vec3(-wetSl.x, 1., wetSl.y)), r = reflect(-v, n); r.y = abs(r.y); float f = schlick(n, v, .0012) * sheenWet; vec3 reflection=mirroredSky(r,wetSky,wetTop);
+            #ifdef GF_SHORE
+              if(f>.02 && mrS.w>.5){
+                vec4 shore=gfMirror(vec3(vCP.x,-2.32,-vCP.y),r,.16);
+                reflection=mix(reflection,shore.rgb,shore.a*.7);
+              }
+            #endif
+            outgoingLight=mix(outgoingLight,reflection,f); }
+          #include <opaque_fragment>`); if(!lowq) reflectedShore(sh); };
     mat.customProgramCacheKey = () => 'coastwet'; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.kind = 'area'; m.userData.noPhoto = true; flatLayer(m, 0.031); world.add(m); }
 
   const line = (p, step) => { const o = []; let c = 0; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], [d, e] = p[i + 1], L = Math.hypot(d - a, e - b); while (c < L) { o.push([a + (d - a) * c / L, b + (e - b) * c / L]); c += step; } c -= L; } o.push(p[p.length - 1]); return o; };
@@ -339,21 +395,39 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   const stones = [], sc = []; for (let i = 0; i < nR; i++, off += 7) {
     if (i % 4000 === 0) await ctx.yieldBatch();
     const x = V.getUint16(off, true) / 10 - 5800, y = V.getUint16(off + 2, true) / 4 - 7700, s = V.getUint8(off + 4) / 100, l = V.getUint8(off + 5), h = V.getUint8(off + 6) / 80; if (ctx.inside(x, y)) continue;
-    stones.push([x, y, h - s * 0.12, rnd(i) * 6.28, [s * (0.75 + rnd(i + .3) * 0.5), s * (0.5 + rnd(i + .6) * 0.35), s * (0.7 + rnd(i + .9) * 0.45)], 0, (rnd(i + .2) - .5) * 0.7, (rnd(i + .4) - .5) * 0.7]);
+    // The walkways on the Namal breakwater are concrete. Only the
+    // seaward armour belongs on the surveyed walking level.
+    if(y>1020&&y<1188&&x>-1993&&x< -1937&&level(x,y)>-1.4)continue;
+    stones.push([x, y, readingRockHeight(x, y, s, h - s * 0.12, level), rnd(i) * 6.28, [s * (0.75 + rnd(i + .3) * 0.5), s * (0.5 + rnd(i + .6) * 0.35), s * (0.7 + rnd(i + .9) * 0.45)], 0, (rnd(i + .2) - .5) * 0.7, (rnd(i + .4) - .5) * 0.7]);
     const low = Math.min(1, Math.max(0, (h - 0.35) / 0.7)), k = (0.62 + 0.38 * Math.min(1, l / 150)) * (0.55 + 0.45 * low) * (0.85 + rnd(i + .7) * 0.3); sc.push(lin(0.46 * k, 0.40 * k, 0.29 * k)); }
-  if (ctx.levels) { const { P, T } = ctx.levels, n = P.length; for (let i = 0; i < n; i++) { if (T[i] !== 4 || P[i][1] > 7000 || P[i][1] < -7000) continue; const [a, b] = P[i], [c, d] = P[(i + 1) % n], L = Math.hypot(c - a, d - b); if (L < 0.3 || L > 9) continue; for (let k = 0; k < L * (lowq ? 0.7 : 1.5); k++) { const r = (q) => rnd(i * 7.13 + k * 3.31 + q), t = r(.1), u = 0.5 + r(.2) * 4.6, x = a + (c - a) * t - (d - b) / L * u, y = b + (d - b) * t + (c - a) / L * u, s = 0.45 + r(.3) ** 2 * 0.75, m = 0.75 + r(.7) * 0.4; if (ctx.inside(x, y)) continue; stones.push([x, y, s * 0.12, r(.4) * 6.28, [s * (0.8 + r(.5) * .5), s * (0.55 + r(.6) * .3), s * (0.75 + r(.8) * .4)], 0, (r(.9) - .5) * .7, (r(.95) - .5) * .7]); sc.push(lin(0.46 * m, 0.40 * m, 0.29 * m)); } } }
+  if (ctx.levels) { const { P, T } = ctx.levels, n = P.length; for (let i = 0; i < n; i++) { if (T[i] !== 4 || P[i][1] > 7000 || P[i][1] < -7000) continue; const [a, b] = P[i], [c, d] = P[(i + 1) % n], L = Math.hypot(c - a, d - b); if (L < 0.3 || L > 9) continue; for (let k = 0; k < L * (lowq ? 0.7 : 2.6); k++) { const r = (q) => rnd(i * 7.13 + k * 3.31 + q), t = r(.1), u = 0.5 + r(.2) * 4.6, x = a + (c - a) * t - (d - b) / L * u, y = b + (d - b) * t + (c - a) / L * u, s = 0.36 + r(.3) ** 2 * 0.62, m = 0.75 + r(.7) * 0.4; if (ctx.inside(x, y)) continue; stones.push([x, y, readingRockHeight(x, y, s, s * 0.12, level), r(.4) * 6.28, [s * (0.8 + r(.5) * .5), s * (0.55 + r(.6) * .3), s * (0.75 + r(.8) * .4)], 0, (r(.9) - .5) * .7, (r(.95) - .5) * .7]); sc.push(lin(0.46 * m, 0.40 * m, 0.29 * m)); } } }
   { const B = [], bc = [], add = (x, y, s, h, i) => { if (ctx.inside(x, y) || ctx.pathGap(x, y) < 0.8 || ctx.roadGap(x, y) < 0.6) return; const r = (q) => rnd(i * 5.13 + q), k = 0.78 + r(.7) * 0.42; B.push([x, y, h, r(.1) * 6.28, [s * (0.9 + r(.2) * .6), s * (0.55 + r(.3) * .35), s * (0.75 + r(.4) * .5)], 0, (r(.5) - .5) * .8, (r(.6) - .5) * .8]); bc.push(r(.8) > 0.72 ? lin(0.36 * k, 0.31 * k, 0.24 * k) : lin(0.54 * k, 0.39 * k, 0.285 * k)); };
-    if (ctx.levels) { const { P, T } = ctx.levels, n = P.length; let q = 0; for (let i = 0; i < n; i++) { if (T[i] !== 4 || P[i][1] > -4150 || P[i][1] < -5150) continue; const [a, b] = P[i], [c, d] = P[(i + 1) % n], L = Math.hypot(c - a, d - b); if (L < 0.3 || L > 9) continue; for (let u = 0.7; u < 16; u += 1.35) for (let t = 0; t < L; t += 1.5) { const k = ++q, x = a + (c - a) * (t + rnd(k)) / L - (d - b) / L * (u + rnd(k + .3) * .7), y = b + (d - b) * (t + rnd(k)) / L + (c - a) / L * (u + rnd(k + .3) * .7); if (ctx.groundKind(x, y) === 'water' && ctx.groundKind(x + (d - b) / L * 3, y - (c - a) / L * 3) === 'water') continue; add(x, y, 0.75 + rnd(k + .6) ** 2 * 0.75, 0.15, k); } } }
+    if (ctx.levels) { const { P, T } = ctx.levels, n = P.length; let q = 0; for (let i = 0; i < n; i++) { if (T[i] !== 4 || P[i][1] > -4150 || P[i][1] < -5150) continue; const [a, b] = P[i], [c, d] = P[(i + 1) % n], L = Math.hypot(c - a, d - b); if (L < 0.3 || L > 9) continue; for (let u = 0.7; u < 16; u += 1.35) for (let t = 0; t < L; t += 1.5) { const k = ++q, x = a + (c - a) * (t + rnd(k)) / L - (d - b) / L * (u + rnd(k + .3) * .7), y = b + (d - b) * (t + rnd(k)) / L + (c - a) / L * (u + rnd(k + .3) * .7); if (ctx.groundKind(x, y) === 'water' && ctx.groundKind(x + (d - b) / L * 3, y - (c - a) / L * 3) === 'water') continue; add(x, y, 0.62 + rnd(k + .6) ** 2 * 0.62, 0.15, k); } } }
     const A = [[-2721, -1105], [-2700, -1110], [-2676, -1118]], Z = [[-2721, -1111.5], [-2708, -1118.5], [-2690, -1125]]; let q = 9000; for (const l of [A, Z, [[-2721, -1105], [-2724, -1108], [-2721, -1111.5]]]) for (const [x, y] of line(l, 0.8)) for (let k = 0; k < 3; k++) { q++; add(x + (rnd(q) - .5) * 2.6, y + (rnd(q + .5) - .5) * 2.6, 0.45 + rnd(q + .2) * 0.55, 0.2 + rnd(q + .9) * 0.35, q); }
-    const g = new THREE.BoxGeometry(2, 2, 2, 2, 2, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), e = Math.abs(x) + Math.abs(y) + Math.abs(z), m = (e > 2.5 ? 0.70 : e > 1.5 ? 0.86 : 0.98) * (0.9 + 0.2 * rnd(Math.round(x) * 3 + Math.round(y) * 11 + Math.round(z) * 37)); p.setXYZ(i, x * m, y * m, z * m); } g.computeVertexNormals(); g.name = 'blocks'; many(g, grain(new Lit({ color: 0xffffff, flatShading: true }), LAYER.concrete, 1.9, 0.8), B, lowq ? 140 : 420, bc, true, 90); }
+    layStones({ list: B, colours: bc, chunks, mat: rockMaterial(grain(new Lit({ color: 0xffffff }), LAYER.concrete, 1.9, 0.8)), lowq, reach: lowq ? 140 : 420, seed: 9 }); counts.blocks = B.length; }
   await ctx.yieldBatch();
-  { const g = new THREE.IcosahedronGeometry(1, lowq ? 0 : 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), m = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)), k = (0.50 + 0.42 / m + 0.10 * Math.sin(x * 9.1 + y * 5.3 + z * 7.7) + 0.07 * Math.sin(x * 21.0 - z * 17.0 + y * 13.0)) * 0.86; p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); g.name = 'stones';
-    many(g, grain(new Lit({ color: 0xffffff, flatShading: true }), LAYER.concrete, 1.9, 0.9), stones, lowq ? 140 : 340, sc, true, 90); }
+  const stoneFinish = rockMaterial(grain(new Lit({ color: 0xffffff }), LAYER.concrete, 1.9, 0.9));
+  counts.stones = stones.length;
   await ctx.yieldBatch();
   { const H = new Map(), key = (i, j) => i * 10007 + j; for (let i = 0; i < nC; i++, off += 6) H.set(key(V.getUint16(off, true), V.getUint16(off + 2, true)), [V.getUint8(off + 4) / 80, V.getUint8(off + 5), V.getUint16(off, true), V.getUint16(off + 2, true)]);
+    const ring=ctx.D.areas[2455]?.r?.[0], spur=ctx.D.areas[1021]?.r?.[0];
+    closeJaffaCells(H,key,ring,spur);
     const pos = [], cl = [], idx = [], id = new Map(), rock = lin(0.27, 0.235, 0.17), wet = lin(0.075, 0.075, 0.055), road = lin(0.40, 0.37, 0.31), c = new THREE.Color();
     const vert = (i, j) => { const k = key(i, j); if (id.has(k)) return id.get(k); let s = 0, n = 0, full = true, rd = 0; for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { const q = H.get(key(i + a, j + b)); if (q) { s += q[0]; n++; rd += q[1]; } else full = false; } const r = rnd(i * 3.7 + j * 1.3), isR = rd > 0, h = isR ? (full ? s / n : s / n - 0.12) : full ? s / n + (r - 0.62) * 0.75 : -0.24, v = pos.length / 3; pos.push(i * 2 - 5800 + (full && !isR ? (rnd(i + j * 7.1) - .5) * 1.1 : 0), h, -(j * 2 - 7700 + (full && !isR ? (rnd(i * 5.3 + j) - .5) * 1.1 : 0))); c.copy(isR ? road : rock).multiplyScalar(isR ? 1 : 0.75 + r * 0.5); if (h < 0.55) c.lerp(wet, isR ? 0.2 : 0.8 * (1 - Math.max(0, h) / 0.55)); cl.push(c.r, c.g, c.b); id.set(k, v); return v; };
     for (const [, , i, j] of H.values()) { const a = vert(i, j), b = vert(i + 1, j), d = vert(i + 1, j + 1), e = vert(i, j + 1); if (rnd(i * 1.9 + j) > .5) idx.push(a, b, d, a, d, e); else idx.push(a, b, e, b, d, e); }
+    await ctx.yieldBatch();
+    const fill = jaffaBerm({cells:H,ring,spur,position:pos,colour:cl,indices:idx,stones,random:rnd});
+    await ctx.yieldBatch();
+    layStones({ list: stones, colours: sc, chunks, mat: stoneFinish, lowq, reach: lowq ? 140 : 340 });
+    const armour = [], mineral = [];
+    for (const [x,y,h,s] of fill) {
+      const a = rnd(x+3.6*y), b = rnd(1.7*x+y), k = (.71+.48*b)*(.65+.35*Math.min(1,h/.73));
+      armour.push([x,y,h,a*6.28,[s*(.85+.37*b),s*(.53+.28*a),s*(1.14-.42*b)],0,(a-.5)*.77,(b-.5)*.65]);
+      mineral.push(lin(.37*k,.34*k,.28*k));
+    }
+    if (armour.length) layStones({list:armour,colours:mineral,chunks,mat:stoneFinish,lowq,reach:lowq?120:265,
+      coarseOnly:true,cell:105,seed:23});
+    counts.stones += armour.length;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); sink(g, undefined); g.computeVertexNormals();
     const m = new THREE.Mesh(g, grain(new Lit({ vertexColors: true, side: THREE.DoubleSide }), LAYER.concrete, 2.4, 0.9)); m.castShadow = m.receiveShadow = true; m.userData.noPhoto = true; world.add(m); }
 
@@ -385,15 +459,31 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   await ctx.yieldBatch();
   // ---- parasols: each one is a white disc in the aerial of August 2022; close by, two loungers under each
   const para = []; for (let i = 0; i < nP; i++, off += 4) { const x = V.getUint16(off, true) / 10 - 5800, y = V.getUint16(off + 2, true) / 4 - 7700; if (ctx.inside(x, y) || ctx.roadGap(x, y) < 1.2 || ctx.groundKind(x, y) || (ctx.levels && level(x, y) > 0.1 - DROP)) continue; para.push([x, y, 0, rnd(i) * 6.28, 0.95 + rnd(i + .5) * 0.2]); }
-  { const cn = new THREE.ConeGeometry(1.2, 0.5, lowq ? 6 : 8, 1, true); cn.translate(0, 2.18, 0); const v = new THREE.CylinderGeometry(1.2, 1.17, 0.16, lowq ? 6 : 8, 1, true); v.translate(0, 1.86, 0); const g = mergeGeometries([col(cn, 0xfafaf7), col(v, 0xf1f1ec), cyl(0.028, 0.028, 2.3, 0, 1.15, 0, 0xc9cccc, 4)]); g.name = 'parasols';
-    many(g, paint, lowq ? para.filter((_, i) => i % 3 === 0) : para, lowq ? 500 : 1300, null, !lowq, 130); }
-  const pgrid = new Map(); para.forEach((q, i) => { if (lowq && i % 3) return; const k = Math.floor(q[0] / 20) * 100003 + Math.floor(q[1] / 20); let a = pgrid.get(k); if (!a) pgrid.set(k, (a = [])); a.push(q); });
-  const bed = mergeGeometries([box(1.25, 0.05, 0.58, 0.3, 0.32, 0, 0xffffff), box(0.75, 0.05, 0.58, -0.6, 0.52, 0, 0xffffff, 0, -0.62), ...[[-.55, .25], [.8, .25], [-.55, -.25], [.8, -.25]].map(([x, z]) => box(0.05, 0.32, 0.05, x, 0.16, z, 0xdedede))]), LN = lowq ? 60 : 700;
-  const beds = new THREE.InstancedMesh(bed, paint, LN); beds.count = 0; beds.frustumCulled = false; beds.receiveShadow = true; beds.castShadow = true; beds.raycast = () => {}; world.add(beds); const cA = lin(0.62, 0.13, 0.05), cB = lin(0.10, 0.28, 0.50), cW = lin(0.72, 0.72, 0.69); beds.setColorAt(0, cW);
-  let bx = 1e9, by = 1e9; const seaDir = Math.PI * 0.91;
-  const layBeds = (x, y) => { const c = []; const R = lowq ? 40 : 110; for (let i = Math.floor((x - R) / 20); i <= Math.floor((x + R) / 20); i++) for (let j = Math.floor((y - R) / 20); j <= Math.floor((y + R) / 20); j++) for (const q of pgrid.get(i * 100003 + j) || []) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < R) c.push([d, q]); } c.sort((a, b) => a[0] - b[0]);
-    let n = 0; for (const [, q] of c) for (const s of [-1, 1]) { if (n >= LN) break; const u = rnd(q[0] * 3.1 + q[1] + s); if (u < 0.12) continue; const a = seaDir + (u - .5) * 0.3, px = q[0] - Math.sin(a) * 0.62 * s, py = q[1] + Math.cos(a) * 0.62 * s; o3.position.set(px, 0, -py); o3.rotation.set(0, a, 0); o3.scale.setScalar(1); o3.updateMatrix(); beds.setMatrixAt(n, o3.matrix); beds.setColorAt(n, u > 0.82 ? cW : Math.floor((q[1] + 9000) / 260) % 2 ? cA : cB); n++; }
-    beds.count = n; uploadInstances(beds); };
+  const soft = new Lit({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }); // cloth and wicker: soft shading, unlike paint
+  const hired = hireParasols(para, C.mat, lowq);
+  many(KIT.parasolFar(), soft, hired, lowq ? 500 : 1300, null, !lowq, 70, 80);
+  if (!lowq) many(KIT.parasol(), soft, hired, 1300, null, true, 70, 0, 80);
+  const pgrid = new Map(); hired.forEach(q => { const k = Math.floor(q[0] / 20) * 100003 + Math.floor(q[1] / 20); let a = pgrid.get(k); if (!a) pgrid.set(k, (a = [])); a.push(q); });
+  const bed = lowq ? KIT.loungerFar() : KIT.lounger(), LN = lowq ? 60 : 700;
+  const beds = new THREE.InstancedMesh(bed, paint, LN), bedRows = []; beds.count = 0; beds.frustumCulled = false; beds.receiveShadow = true; beds.castShadow = true; beds.raycast = () => {}; world.add(beds); const cA = lin(0.62, 0.13, 0.05), cB = lin(0.10, 0.28, 0.50), cW = lin(0.72, 0.72, 0.69); beds.setColorAt(0, cW);
+  const bedsFar = lowq ? null : new THREE.InstancedMesh(KIT.loungerFar(), paint, LN); if (bedsFar) { bedsFar.count = 0; bedsFar.frustumCulled = false; bedsFar.receiveShadow = bedsFar.castShadow = true; bedsFar.raycast = () => {}; world.add(bedsFar); bedsFar.setColorAt(0, cW); }
+  let bx = 1e9, by = 1e9;
+  const layBeds = (x, y) => {
+    let n = 0, nf = 0;
+    bedRows.length = 0;
+    for (const {seat: {px, py, a, u}, far, y: anchorY} of seatsNear(x, y, lowq ? 40 : 110)) {
+      const B = bedsFar && far > 26 ? bedsFar : beds;
+      if ((B === beds ? n : nf) >= LN) continue;
+      const at = B === beds ? n++ : nf++;
+      o3.position.set(px, 0, -py); o3.rotation.set(0, a, 0); o3.scale.setScalar(1); o3.updateMatrix();
+      B.setMatrixAt(at, o3.matrix);
+      B.setColorAt(at, u > .82 ? cW : Math.floor((anchorY + 9000) / 260) % 2 ? cA : cB);
+      bedRows.push([px, py, a]);
+    }
+    beds.count = n; uploadInstances(beds);
+    if (bedsFar) { bedsFar.count = nf; uploadInstances(bedsFar); }
+    beach.beds(bedRows);
+  };
 
   await ctx.yieldBatch();
   // ---- the central promenade: grey paving with rings set in it, terraces of concrete and timber down to the sand, timber look-outs, square sun roofs
@@ -415,15 +505,17 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   { const ring = (cx, cy, r, w) => { const P = []; for (let k = 0; k < 40; k++) { const a = k / 40 * 6.2832, b = (k + 1) / 40 * 6.2832; P.push([[cx + Math.cos(a) * r, cy + Math.sin(a) * r], [cx + Math.cos(b) * r, cy + Math.sin(b) * r], [cx + Math.cos(b) * (r - w), cy + Math.sin(b) * (r - w)], [cx + Math.cos(a) * (r - w), cy + Math.sin(a) * (r - w)]]); } return P; };
     flat(C.circle.flatMap(([x, y, r]) => ring(x, y, r, Math.min(1.3, r * 0.42))), 0.102, surface(new Lit({ color: 0x62676a, side: THREE.DoubleSide }), 2), true); }
   await ctx.yieldBatch();
-  const E2 = ctx.levels ? buildEdges({ E: ctx.levels, world, Lit, grain, LAYER, lowq, gate: (x, y) => ctx.pathGap(x, y) < 1.2 }) : null; counts.edge = E2 && E2.metres;
+  const E2 = ctx.levels ? buildEdges({ E: ctx.levels, world, Lit, grain, LAYER, lowq, gate: (x, y) => ctx.pathGap(x, y, true) < 1.2 }) : null; counts.edge = E2 && E2.metres; for (const m of world.children) if (m.userData.coast === 'edge stones') m.material.color.setRGB(.42, .40, .37, THREE.LinearSRGBColorSpace); // the hollows under the heaped stones
   await ctx.yieldBatch();
+  const nightly = [];
   // square sun roofs: a flat grid of slats held by four steel posts that stand towards the street
   const tangentAt = (x, y) => { let bd = 1e9, a = 1.3; for (const p of edges) for (let i = 0; i + 1 < p.length; i++) { const d = Math.hypot(p[i][0] - x, p[i][1] - y); if (d < bd) { bd = d; a = Math.atan2(p[i][1] - p[i + 1][1], p[i][0] - p[i + 1][0]); } } return a; };
-  { const slat = canvas(256, 256, (x) => { x.clearRect(0, 0, 256, 256); for (let i = 0; i < 32; i++) { const v = 0.8 + 0.3 * rnd(i); x.fillStyle = `rgb(${96 * v | 0},${74 * v | 0},${56 * v | 0})`; x.fillRect(0, i * 8, 256, 6); } for (let i = 0; i < 8; i++) { x.fillStyle = 'rgb(58,46,38)'; x.fillRect(i * 32, 0, 5, 256); } }), G = [], T = [];
-    for (const [x, y, w, d] of C.pav) { const a = tangentAt(x, y), big = w > 8, H = big ? 4.5 : 3.4, g = []; g.push(box(d, 0.2, 0.14, 0, H, -w / 2, 0x3c342e), box(d, 0.2, 0.14, 0, H, w / 2, 0x3c342e), box(0.14, 0.2, w, -d / 2, H, 0, 0x3c342e), box(0.14, 0.2, w, d / 2, H, 0, 0x3c342e));
-      for (let k = 1; k < 4; k++) g.push(box(d, 0.24, 0.1, 0, H - 0.12, -w / 2 + w * k / 4, 0x3c342e)); for (const [px, pz] of big ? [[-2.6, 2.3], [2.6, 2.3], [-2.6, -2.2], [2.6, -2.2]] : [[-2, -1.8], [2, -1.8], [-2, 1.8], [2, 1.8]]) { const X = px + (big ? 1.6 : 0); { const u = X * Math.cos(a) + pz * Math.sin(a), v = X * Math.sin(a) - pz * Math.cos(a); if (ctx.roadGap(x + u, y + v) < 0.4) continue; } const f = level(x + X * Math.cos(a) + pz * Math.sin(a), y + X * Math.sin(a) - pz * Math.cos(a)); g.push(box(0.26, H - f, 0.36, X, (H + f) / 2, pz, 0x44484a)); }
-      if (big) for (const z of [-3.4, 3.4]) g.push(box(2.6, 0.09, 0.5, 3.6, 0.45, z, 0x8a6f56), box(0.1, 0.45, 0.45, 2.7, 0.22, z, 0x44484a), box(0.1, 0.45, 0.45, 4.5, 0.22, z, 0x44484a)); G.push(place(mergeGeometries(g), x, y, a - Math.PI / 2)); const t = new THREE.PlaneGeometry(d, w); t.rotateX(-Math.PI / 2); const uv = t.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * d / 3, uv.getY(i) * w / 3); T.push(place(t, x, y, a - Math.PI / 2, H + 0.06)); }
-    solid(G, 'sunroofs', true, 0); const m = new THREE.Mesh(mergeGeometries(T), new Lit({ map: slat, alphaTest: 0.4, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: slat, alphaTest: 0.4, side: THREE.DoubleSide }); world.add(m); counts.sunroofs = C.pav.length; }
+  { const slat = canvas(256, 256, (x) => { x.clearRect(0, 0, 256, 256); for (let i = 0; i < 32; i++) { const v = 0.8 + 0.3 * rnd(i); x.fillStyle = `rgb(${166 * v | 0},${122 * v | 0},${84 * v | 0})`; x.fillRect(0, i * 8, 256, 6); } for (let i = 0; i < 8; i++) { x.fillStyle = 'rgb(104,78,56)'; x.fillRect(i * 32, 0, 5, 256); } }), G = [], T = [];
+    const sunLight = canopyLights({ world, lowq, canvas }); nightly.push((k) => sunLight.night(k)); // the big ones on the central promenade are lit from their posts (photograph of April 2019)
+    for (const [x, y, w, d] of C.pav) { const a = tangentAt(x, y), big = w > 8, H = big ? 4.5 : 3.4, g = []; g.push(box(d, 0.2, 0.14, 0, H, -w / 2, 0x7d6247), box(d, 0.2, 0.14, 0, H, w / 2, 0x7d6247), box(0.14, 0.2, w, -d / 2, H, 0, 0x7d6247), box(0.14, 0.2, w, d / 2, H, 0, 0x7d6247));
+      for (let k = 1; k < 4; k++) g.push(box(d, 0.24, 0.1, 0, H - 0.12, -w / 2 + w * k / 4, 0x7d6247)); for (const [px, pz] of big ? [[-2.6, 2.3], [2.6, 2.3], [-2.6, -2.2], [2.6, -2.2]] : [[-2, -1.8], [2, -1.8], [-2, 1.8], [2, 1.8]]) { const X = px + (big ? 1.6 : 0); { const u = X * Math.cos(a) + pz * Math.sin(a), v = X * Math.sin(a) - pz * Math.cos(a); if (ctx.roadGap(x + u, y + v) < 0.4) continue; } const f = level(x + X * Math.cos(a) + pz * Math.sin(a), y + X * Math.sin(a) - pz * Math.cos(a)); g.push(box(0.24, H - f, 0.62, X, (H + f) / 2, pz, 0x7a5f47)); if (big) sunLight.post(x, y, a, X, pz, H); }
+      if (big) for (const z of [-3.4, 3.4]) g.push(box(2.6, 0.09, 0.5, 3.6, 0.45, z, 0x8a6f56), box(0.1, 0.45, 0.45, 2.7, 0.22, z, 0x44484a), box(0.1, 0.45, 0.45, 4.5, 0.22, z, 0x44484a)); if (big) sunLight.roof(x, y, a, w, d, H); G.push(place(mergeGeometries(g), x, y, a - Math.PI / 2)); const t = new THREE.PlaneGeometry(d, w); t.rotateX(-Math.PI / 2); const uv = t.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * d / 3, uv.getY(i) * w / 3); T.push(place(t, x, y, a - Math.PI / 2, H + 0.06)); }
+    solid(G, 'sunroofs', true, 0); const m = new THREE.Mesh(mergeGeometries(T), sunLight.ceiling = new Lit({ map: slat, alphaTest: 0.4, side: THREE.DoubleSide, emissive: 0xffa860, emissiveMap: slat, emissiveIntensity: 0 })); sunLight.done(); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: slat, alphaTest: 0.4, side: THREE.DoubleSide }); world.add(m); counts.sunroofs = C.pav.length; }
   await ctx.yieldBatch();
   // timber look-outs with a rail to the sea, white disc umbrellas in groups, grey pebble seats
   { const G = [], tops = [], sides = []; for (const { p } of C.deck) { const q = smooth([...p, p[0]]).slice(0, -1); let A = 0; q.forEach((a, i) => { const b = q[(i + 1) % q.length]; A += a[0] * b[1] - b[0] * a[1]; }); if (A < 0) q.reverse(); tops.push(q);
@@ -435,9 +527,12 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
     solid(G, 'decks', true, 0); counts.decks = tops.length; }
   await ctx.yieldBatch();
   // the beach restaurants below the look-outs: square cloth roofs over tables
-  { const pts = []; for (const p of C.sail) { let sxx = 0, sxy = 0, syy = 0, cx = 0, cy = 0; for (const q of p) { cx += q[0] / p.length; cy += q[1] / p.length; } for (const q of p) { sxx += (q[0] - cx) ** 2; sxy += (q[0] - cx) * (q[1] - cy); syy += (q[1] - cy) ** 2; } const a = 0.5 * Math.atan2(2 * sxy, sxx - syy); for (let u = -30; u <= 30; u += 4.1) for (let v = -30; v <= 30; v += 4.1) { const x = cx + u * Math.cos(a) - v * Math.sin(a), y = cy + u * Math.sin(a) + v * Math.cos(a); if (inP(x, y, p) && !ctx.inside(x, y) && ctx.roadGap(x, y) > 2) pts.push([x, y, 0, a, 1]); } }
-    const cloth = mergeGeometries([hip(3.95, 3.95, 2.45, 0.75, 0xe3d9c2), ...[[0, 1], [0, -1], [1, 0], [-1, 0]].map(([x, z]) => box(x ? 0.03 : 3.95, 0.2, z ? 0.03 : 3.95, x * 1.97, 2.36, z * 1.97, 0xd8cdb3)), cyl(0.05, 0.05, 3.1, 0, 1.55, 0, 0x7a6248)]); cloth.name = 'sails'; many(cloth, paint, pts, 1100);
-    const tb = [box(0.8, 0.05, 0.8, 1.1, 0.72, 0.2, 0xb08a5e), cyl(0.04, 0.04, 0.7, 1.1, 0.36, 0.2, 0x555555)]; for (const [x, z, r] of [[1.75, 0.2, 0], [0.45, 0.2, Math.PI], [1.1, 0.85, -1.57], [1.1, -0.45, 1.57]]) tb.push(place(mergeGeometries([box(0.42, 0.05, 0.42, 0, 0.45, 0, 0xc9a274), box(0.05, 0.45, 0.42, 0.2, 0.68, 0, 0xc9a274), box(0.34, 0.42, 0.34, 0, 0.22, 0, 0x8d7049)]), x, -z, r)); const tg = mergeGeometries(tb); tg.name = 'tables'; many(tg, paint, pts, lowq ? 60 : 240); }
+  const bars = []; { const pts = []; for (const p of C.sail) { let sxx = 0, sxy = 0, syy = 0, cx = 0, cy = 0; for (const q of p) { cx += q[0] / p.length; cy += q[1] / p.length; } for (const q of p) { sxx += (q[0] - cx) ** 2; sxy += (q[0] - cx) * (q[1] - cy); syy += (q[1] - cy) ** 2; } const a = 0.5 * Math.atan2(2 * sxy, sxx - syy); for (let u = -30; u <= 30; u += 4.1) for (let v = -30; v <= 30; v += 4.1) { const x = cx + u * Math.cos(a) - v * Math.sin(a), y = cy + u * Math.sin(a) + v * Math.cos(a); if (inP(x, y, p) && !ctx.inside(x, y) && ctx.roadGap(x, y) > 2) pts.push([x, y, 0, a, 1]); } }
+    many(KIT.barRoof(3.95,2.42,.78,true),soft,pts,1100,null,!lowq,105,160);
+    if(!lowq)many(KIT.barRoof(),soft,pts,1100,null,true,105,0,160);
+    bars.push(...pts);
+    many(KIT.setOfFour(), soft, pts, lowq ? 60 : 200); }
+  const furniture = beachFurniture(C, bars);
   // tension roofs: a peaked cloth on masts
   { const G = []; for (const { c, r, h, n, t } of C.tent) { if (ctx.groundKind(c[0], c[1]) === 'water') continue; const big = r > 14, P = []; for (let k = 0; k < n; k++) { const a = k / n * 6.2832, b = (k + 1) / n * 6.2832, m = (a + b) / 2, e = [Math.cos(a) * r, big ? 3.6 : 2.8, Math.sin(a) * r], f = [Math.cos(b) * r, big ? 3.6 : 2.8, Math.sin(b) * r], q = [Math.cos(m) * r * (big ? 0.97 : 0.72), big ? 3.8 : 3.3, Math.sin(m) * r * (big ? 0.97 : 0.72)], top = [0, h, 0]; P.push(tris([e, top, q, q, top, f], k % 2 && big ? new THREE.Color(t).multiplyScalar(0.9) : t), cyl(0.09, 0.12, big ? 3.7 : 2.9, e[0], big ? 1.85 : 1.45, e[2], 0xb9bcbc)); } if (!big) P.push(cyl(0.1, 0.14, h, 0, h / 2, 0, 0xb9bcbc)); G.push(place(mergeGeometries(P), c[0], c[1], 0.2)); } solid(G, 'tents'); }
   // hard mats across the sand for wheelchairs
@@ -450,22 +545,41 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
   const ok = (x, y, g = 0.6) => !ctx.inside(x, y) && ctx.roadGap(x, y) > g && !ctx.groundKind(x, y);
   { const net = [box(0.12, 2.5, 0.12, 0, 1.25, -4.6, 0x8c7350), box(0.12, 2.5, 0.12, 0, 1.25, 4.6, 0x8c7350), box(0.03, 0.07, 9.1, 0, 2.42, 0, 0xf2e23c), box(0.03, 0.07, 9.1, 0, 1.5, 0, 0xf2e23c)]; for (let k = 0; k <= 22; k++) net.push(box(0.012, 0.9, 0.012, 0, 1.96, -4.5 + k * 0.41, 0xdadada)); for (let k = 1; k < 5; k++) net.push(box(0.012, 0.012, 9, 0, 1.5 + k * 0.18, 0, 0xdadada)); for (const [w, d, x, z] of [[16, 0.06, 0, 4], [16, 0.06, 0, -4], [0.06, 8, 8, 0], [0.06, 8, -8, 0]]) net.push(box(w, 0.015, d, x, 0.012, z, 0x2f63a8));
     const g = mergeGeometries(net); g.name = 'courts'; const L = [...C.court, [-2945, -2132, -27], [-2964, -2142, -27], [-2954, -2151, -27]].filter(([x, y]) => ok(x, y, 5)); many(g, paint, L.map(([x, y, a]) => [x, y, 0, a * Math.PI / 180, 1]), 700);
+    for (const [x, y, a] of L) furniture.add(footprint(x, y, a * Math.PI / 180, 8.1, 4.75));
   }
-  const item = (name, parts, L, reach) => { const g = mergeGeometries(parts); g.name = name; many(g, paint, L.filter(([x, y]) => ok(x, y)).map(([x, y, a = 0]) => [x, y, 0, a, 1]), reach); };
+  const item = (name, parts, L, reach) => {
+    const g = mergeGeometries(parts); g.name = name;
+    const places = L.filter(([x, y]) => ok(x, y)).map(([x, y, a = 0]) => [x, y, 0, a, 1]);
+    many(g, paint, places, reach);
+    g.computeBoundingBox();
+    const {min, max} = g.boundingBox, dx = (max.x + min.x) / 2, dy = -(max.z + min.z) / 2;
+    for (const [x, y, , a] of places) furniture.add(footprint(
+      x + dx*Math.cos(a) - dy*Math.sin(a), y + dy*Math.cos(a) + dx*Math.sin(a),
+      a, (max.x - min.x) / 2 + .1, (max.z - min.z) / 2 + .1));
+  };
   item('showers', [box(0.16, 2.3, 0.16, 0, 1.15, 0, 0x9ea5a7), ...[0, 1, 2, 3].map((k) => box(0.45, 0.05, 0.05, Math.cos(k * 1.571) * 0.22, 2.2, Math.sin(k * 1.571) * 0.22, 0x9ea5a7, k * 1.571)), cyl(1.5, 1.5, 0.06, 0, 0.03, 0, 0xc9c5ba, 16)], C.shower, 500);
-  item('playgrounds', [...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => box(0.16, 3.0, 0.16, x, 1.5, z, 0x9a7347)), box(2.1, 0.12, 2.1, 0, 1.45, 0, 0xb08a5a), hip(2.7, 2.7, 3.0, 0.9, 0x3f7f8c), box(2.6, 0.06, 0.6, 2.2, 0.78, 0, 0xd8b23c, 0, -0.56), box(2.6, 0.25, 0.05, 2.2, 0.9, 0.3, 0xc9482f, 0, -0.56), box(2.6, 0.25, 0.05, 2.2, 0.9, -0.3, 0xc9482f, 0, -0.56), ...[-0.5, 0, 0.5].map((h) => box(0.06, 0.06, 1.2, -1.1, 0.85 + h, 0, 0x9a7347)), box(3.4, 0.1, 0.1, 0, 2.3, 4, 0x9a7347), ...[-1.7, 1.7].flatMap((x) => [box(0.1, 2.4, 0.1, x, 1.2, 3.6, 0x9a7347), box(0.1, 2.4, 0.1, x, 1.2, 4.4, 0x9a7347)]), ...[-0.7, 0.7].flatMap((x) => [box(0.5, 0.05, 0.25, x, 0.5, 4, 0x2c2c2c), box(0.02, 1.8, 0.02, x - .22, 1.4, 4, 0x777777), box(0.02, 1.8, 0.02, x + .22, 1.4, 4, 0x777777)])], C.play.filter((_, i) => i !== 1), 600);
+  item('playgrounds', beachPlay(box,hip), C.play.filter((_, i) => i !== 1), 600);
 
   await ctx.yieldBatch();
   // ---- boats: a berth is taken where the aerial shows a boat beside the pier
   { const hull = (L, W, H, c, deck) => { const n = 7, P = [], D3 = [], half = (t) => W / 2 * Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, t), 2.4)), 0.8) * (t < -0.7 ? 1 - (-0.7 - t) * 0.5 : 1); const at = (i, s, low) => { const t = -1 + 2 * i / n, w = half(t) * (low ? 0.62 : 1); return [t * L / 2 - (low && i === n ? L * 0.08 : 0), low ? -0.15 : H + Math.max(0, t) ** 2 * 0.28, s * w]; };
       for (let i = 0; i < n; i++) { for (const s of [-1, 1]) P.push(at(i, s, 1), at(i + 1, s, 1), at(i + 1, s, 0), at(i, s, 1), at(i + 1, s, 0), at(i, s, 0)); D3.push(at(i, -1, 0), at(i + 1, 1, 0), at(i + 1, -1, 0), at(i, -1, 0), at(i, 1, 0), at(i + 1, 1, 0)); } P.push(at(0, -1, 1), at(0, 1, 1), at(0, 1, 0), at(0, -1, 1), at(0, 1, 0), at(0, -1, 0)); return [tris(P, c), tris(D3.map((q) => [q[0], q[1] - 0.12, q[2]]), deck)]; };
-    const yacht = mergeGeometries([...hull(10, 3.1, 1.05, 0xf3f3ef, 0xcdbf9f), box(3.6, 0.5, 1.7, 0.4, 1.2, 0, 0xeeeeea), box(2.6, 0.22, 1.74, 0.4, 1.26, 0, 0x2b3942), cyl(0.06, 0.08, 12.5, 1.0, 7.2, 0, 0xc6cacc), box(3.9, 0.3, 0.3, -1.0, 2.2, 0, 0x2f4f86), box(0.03, 0.05, 1.9, 1.0, 9.0, 0, 0xc6cacc), box(1.5, 0.5, 1.6, -3.0, 1.6, 0, 0x33527f), tris([[4.9, 1.2, 0], [1.0, 12.8, 0], [4.88, 1.2, 0.02]], 0x9a9ea0), tris([[-4.9, 1.0, 0], [1.0, 13.2, 0], [-4.88, 1.0, 0.02]], 0x9a9ea0)]); yacht.name = 'yachts';
-    const motor = mergeGeometries([...hull(8, 2.9, 1.1, 0xf5f5f2, 0xd9d6cc), box(3.2, 1.1, 1.9, 0.2, 1.5, 0, 0xf0f0ec), box(2.6, 0.5, 1.94, 0.35, 1.75, 0, 0x2a3740), box(2.2, 0.08, 2.0, -0.4, 2.7, 0, 0xf0f0ec), box(0.5, 0.8, 0.5, -3.9, 0.9, 0, 0x23282b)]); motor.name = 'motorboats';
-    const fish = mergeGeometries([...hull(9, 3.1, 1.25, 0x3f8fc4, 0xc9b48c), box(1.9, 1.7, 1.7, 0.6, 1.9, 0, 0xf1f0ea), box(1.95, 0.5, 1.74, 0.6, 2.25, 0, 0x2a3740), box(2.4, 0.1, 2.2, 0.4, 2.8, 0, 0x2f77ad), cyl(0.05, 0.07, 4.5, -0.6, 4.0, 0, 0x8b8f90), box(2.0, 0.5, 1.6, -2.7, 1.3, 0, 0x2f7f5a), box(0.06, 2.2, 0.06, -3.8, 2.1, 0.9, 0x8b8f90), box(0.06, 2.2, 0.06, -3.8, 2.1, -0.9, 0x8b8f90), box(0.06, 0.06, 1.9, -3.8, 3.2, 0, 0x8b8f90)]); fish.name = 'fishing boats';
+    const yacht = KIT.yacht, motor = KIT.motorYacht, fish = KIT.fishingBoat;
     const scout = mergeGeometries([...hull(6.4, 2.0, 0.75, 0xd9982a, 0xc8602c), box(0.3, 0.08, 1.8, 0.6, 0.72, 0, 0xc8602c), box(0.3, 0.08, 1.8, -1.2, 0.72, 0, 0xc8602c), cyl(0.05, 0.06, 7, 0.8, 3.9, 0, 0xc6cacc)]); scout.name = 'training boats';
-    const Y = [], M = [], F = [], S = []; C.boat.forEach(([x, y, a, L, k, j], i) => { if (ctx.groundKind(x, y) !== 'water') return; const yaw = a * Math.PI / 180, r = rnd(i * 1.7); if (j && y > -3730 && L < 9) S.push([x, y, 0.02, yaw, L / 6.4]); else if (j ? k === 1 || r < 0.45 : false) F.push([x, y, 0.02, yaw, L / 9]); else if (j ? r < 0.7 : r < 0.68) Y.push([x, y, 0.02, yaw, L / 10]); else M.push([x, y, 0.02, yaw, L / 8]); });
-    const tint = (l) => l.map((_, i) => lin(...[[1, 1, 1], [1, 1, 1], [0.9, 0.93, 0.95], [0.95, 0.9, 0.8]][Math.floor(rnd(i * 2.3) * 4)])); many(yacht, paint, Y, 1500, tint(Y)); many(motor, paint, M, 1500, tint(M)); many(fish, paint, F, 1500); many(scout, paint, S, 1500);
-    const G = [], pl = []; for (const f of C.pier) { const w = f[f.length - 1] / 10, p = pairs(f.slice(0, -1)); for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], [c, d] = p[i + 1], L = Math.hypot(c - a, d - b), r = Math.atan2(d - b, c - a); G.push(place(box(L, 0.5, w, 0, 0.3, 0, 0xb7b2a6), (a + c) / 2, (b + d) / 2, r)); for (let s = 5; s < L - 1; s += 11) G.push(place(box(0.22, 0.95, 0.22, 0, 1.0, (s % 2 ? 1 : -1) * (w / 2 - 0.25), 0x4e6f86), a + (c - a) * s / L, b + (d - b) * s / L, r)); } } solid(G, 'piers'); }
+    const Y = [], M = [], F = [], S = []; const jetty = C.pier.flatMap((f) => { const p = pairs(f.slice(0, -1)); return p.slice(1).map((q, i) => [...p[i], ...q, f[f.length - 1] / 20]); }); C.boat.forEach(([x, y, a, L, k, j], i) => { if (ctx.groundKind(x, y) !== 'water') return; const yaw = a * Math.PI / 180; { let nx = 0, ny = 0, most = 0; for (const [a0, b0, a1, b1, w] of jetty) for (const s of [-.46, 0, .46]) { const X = x + Math.cos(yaw) * L * s, Y = y + Math.sin(yaw) * L * s, dx = a1 - a0, dy = b1 - b0, t = Math.max(0, Math.min(1, ((X - a0) * dx + (Y - b0) * dy) / (dx * dx + dy * dy))), qx = a0 + dx * t, qy = b0 + dy * t, need = w + .4 + (s ? 0 : L * .16) - Math.hypot(X - qx, Y - qy); if (need > most) { const l = Math.hypot(x - qx, y - qy) || 1; most = need; nx = (x - qx) / l; ny = (y - qy) / l; } } x += nx * most; y += ny * most; } /* beside the pier, not through it */ const r = rnd(i * 1.7); if (j && y > -3730 && L < 9) S.push([x, y, 0.02, yaw, L / 6.4]); else if (j ? k === 1 || r < 0.45 : false) F.push([x, y, 0.02, yaw, L / 9]); else if (j ? r < 0.7 : r < 0.68) Y.push([x, y, 0.02, yaw, L / 10]); else M.push([x, y, 0.02, yaw, L / 8]); });
+    const tint = (l) => l.map((_, i) => lin(...[[1, 1, 1], [1, 1, 1], [0.9, 0.93, 0.95], [0.95, 0.9, 0.8]][Math.floor(rnd(i * 2.3) * 4)])); const hulls = levelMaterial(new Lit({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.42 })); for(const [name,build,boats] of [['sail',yacht,Y],['power',motor,M],['fish',fish,F]]){
+      const colors=tint(boats);
+      // Both levels use the same boats, groups and centres. Only one
+      // silhouette is ever visible, even when following a moving vehicle.
+      const close=lowq ? 148 : 233;
+      many(KIT.boatFar(name),hulls,boats,1500,colors,!lowq,120,close,0,true);
+      many(lowq?KIT.boatFar(name,true):build(),hulls,boats,1500,colors,!lowq,120,0,close);
+    } many(scout, hulls, S, 1500);
+    const spans=addMoorings({terrain:ctx.terrain,piers:C.pier, boats:{sail:Y,power:M,fish:F}, level, drop:DROP, chunks, lowq, Lit,
+      finish: m => grain(m,LAYER.concrete,1.9,.85)});
+    ctx.seaU.uBerths ??= { value:null };
+    ctx.seaU.uBerths.value=berthTexture({sail:Y,power:M,fish:F,scout:S},spans);
+  }
 
   await ctx.yieldBatch();
   // ---- single things people know
@@ -479,8 +593,9 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
     for (const [x, y, c, s] of [[-4082.9, -3521.4, 0x1f8a55, 1], [-4042.4, -3516.8, 0xc42a2a, 0], [-4072.1, -3502.7, 0xc42a2a, 0]]) G.push(place(mergeGeometries([cyl(0.55, 0.7, 0.8, 0, 0.35, 0, c, 10), s ? cyl(0.05, 0.4, 1.5, 0, 1.5, 0, c, 8) : cyl(0.35, 0.35, 1.2, 0, 1.3, 0, c, 8)]), x, y, 0)); // harbour buoys
     // Andromeda's rocks: low brown reef in the surf, one boulder with the flag
     G.push(place(mergeGeometries([cyl(0.05, 0.07, 10.3, 0, 5.4, 0, 0xdedede), box(1.6, 1.1, 0.02, 0.82, 9.9, 0, 0xf6f6f4), box(1.6, 0.16, 0.03, 0.82, 10.25, 0, 0x1f4fa8), box(1.6, 0.16, 0.03, 0.82, 9.55, 0, 0x1f4fa8), ...[0, 1, 2].flatMap((k) => [0, 1].map((m) => { const a = k * 2.0944 + (m ? Math.PI : 0) + Math.PI / 2, s = box(0.3, 0.035, 0.03, 0, 0, 0, 0x1f4fa8, 0, a + Math.PI / 2); s.translate(0.82 + Math.cos(a) * 0.088, 9.9 + Math.sin(a) * 0.088, 0); return s; }))]), -4048.6, -3478.7, 0.4));
-    // Wauchope Bridge over the mouth of the Yarkon: a timber deck between cream steel rails
-    for (const [a, b, W, c] of [[[-1613.5, 1590.2], [-1515.5, 1664.2], 5.2, 0xd6cfb6], [[-1593, 2098.9], [-1613.5, 2033.8], 4.4, 0x7d8386], [[-1613.5, 2033.8], [-1622, 1994.2], 4.4, 0x7d8386], [[-1572, 2148.9], [-1593, 2098.9], 4.4, 0x7d8386]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), r = Math.atan2(b[1] - a[1], b[0] - a[0]), g = [], Z = W / 2 + 0.15; g.push(box(L, 0.1, W, 0, 0.02, 0, 0x8d7f6c)); for (const s of [-1, 1]) { g.push(box(L, 0.2, 0.22, 0, 1.3, s * Z, c), box(L, 0.28, 0.3, 0, 0.12, s * Z, c)); for (let q = -L / 2; q <= L / 2; q += 5) g.push(box(0.26, 1.3, 0.26, q, 0.65, s * Z, c)); for (let q = -L / 2; q < L / 2; q += 0.32) g.push(box(0.03, 1.05, 0.03, q, 0.75, s * Z, 0xb8ae8f)); } G.push(place(mergeGeometries(g), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, r)); }
+    G.push(...coastalBridges(box));
+    const banks = mouthBanks(ctx.D.areas[297], DROP);
+    if (banks) G.push(banks);
     await ctx.yieldBatch();
     // Gordon Pool: an oval timber deck round the pools, square cream parasols, a mesh fence
     { const cx = -2334, cy = -151, A = 40, Bq = 27, t = 1.24, at = (u, v) => [cx + Math.cos(t) * u - Math.sin(t) * v, cy + Math.sin(t) * u + Math.cos(t) * v], el = (k, n = 64) => Array.from({ length: n }, (_, i) => at(Math.cos(i / n * 6.2832) * A * k, Math.sin(i / n * 6.2832) * Bq * k)); flat([el(1)], 0.0605, plankFlat()); const U = []; for (const k of [0.92, 0.80]) { const n = k > .9 ? 44 : 30; el(k, n).forEach(([x, y], i) => { if (i % 11 !== 3 && ctx.groundKind(x, y) !== 'water' && ok(x, y, 0.5) && [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ctx.groundKind(x + a, y + b) !== 'water')) U.push([x, y, 0, i, 1]); }); }
@@ -506,7 +621,7 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
     await ctx.yieldBatch();
     solid(G, 'landmarks');
     await ctx.yieldBatch();
-    buildShore.reefs = C.andro.map((f) => pairs(f)).filter((p) => p[0][1] > -3900); counts.shore = buildShore({ world, Lit, grain, LAYER, lowq, flat, surface, inside: ctx.inside, roadGap: ctx.roadGap, groundKind: ctx.groundKind, pathGap: ctx.pathGap, many, paint }); counts.oldJaffa = buildOldJaffa({ world, Lit, grain, LAYER, lowq, list: ctx.list, open: (x, y) => ctx.roadGap(x, y) > 0.3 }); }
+    buildShore.reefs = C.andro.map((f) => pairs(f)).filter((p) => p[0][1] > -3900); counts.shore = buildShore({ pathFree: ctx.pathFree, world, Lit, grain, LAYER, lowq, flat, surface, inside: ctx.inside, roadGap: ctx.roadGap, groundKind: ctx.groundKind, pathGap: ctx.pathGap, many, paint }); counts.oldJaffa = buildOldJaffa({ world, Lit, grain, LAYER, lowq, list: ctx.list, open: (x, y) => ctx.roadGap(x, y) > 0.3 }); }
   function plankFlat() { return plankMat(1.24, 0xc2b09c); }
 
   await ctx.yieldBatch();
@@ -530,16 +645,35 @@ export async function buildCoast(ctx) { const tB = performance.now(); // { D, pr
     many(sail, paint, A1, 700); many(seat, paint, B1, 320); many(recl, paint, C1, 320); solid(G, 'dolphinarium park'); counts.dolph = [A1.length, B1.length, C1.length]; }
 
   // ---- breakers with real height around the viewer
-  let ridge = null; if (!lowq) { const g = new THREE.PlaneGeometry(124, 124, 124, 124); g.rotateX(-Math.PI / 2); ridge = new THREE.Mesh(g, seaMaterial(new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70, specular: 0x54707c }), ctx.seaU, SH, false, ctx.skyU, true)); ridge.frustumCulled = false; ridge.visible = false; ridge.raycast = () => {}; ridge.userData.noPhoto = true; world.add(ridge); }
-  // the sand bar at the mouth of the Yarkon
-  flat([smooth([[-1662, 1658], [-1640, 1671], [-1618, 1677], [-1598, 1675], [-1586, 1663], [-1597, 1646], [-1613, 1638], [-1607, 1618], [-1588, 1597], [-1570, 1577], [-1558, 1548], [-1553, 1530], [-1562, 1537], [-1580, 1556], [-1600, 1577], [-1622, 1598], [-1643, 1622], [-1658, 1642]])], 0.0605, surface(new Lit({ color: 0xcbb88e, side: THREE.DoubleSide }), 5));
+  let ridge = null;
+  if(!lowq){
+    const surface=waterBody(false,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-160});
+    ridge=wavePatch(seaMaterial(surface,ctx.seaU,SH,false,ctx.skyU,true));
+    world.add(ridge);
+  }
+  // The Yarkon bar and its wet fringe are now part of the water surface (estuary.mjs).
   // the concrete wall along the inner side of the Jaffa breakwater, and the sea wall of the Tel Aviv Port deck with its slanting rail
   { const W = [], inner = line([[-4086, -3546], [-4126, -3632], [-4167, -3710], [-4207.5, -3785], [-4239, -3860], [-4257, -3910], [-4266, -3975]], 6), N = normals(inner), e = inner.map(([x, y], i) => { let d = 1; while (d < 14 && ctx.groundKind(x + N[i][0] * d, y + N[i][1] * d) !== 'water') d += 0.5; return [x + N[i][0] * d, y + N[i][1] * d]; }); const sm = e.map((q, i) => { const a = e[Math.max(0, i - 2)], b = e[Math.max(0, i - 1)], c = e[Math.min(e.length - 1, i + 1)], d = e[Math.min(e.length - 1, i + 2)]; return [(a[0] + b[0] + q[0] + c[0] + d[0]) / 5, (a[1] + b[1] + q[1] + c[1] + d[1]) / 5]; });
     for (let i = 0; i + 1 < sm.length; i++) { const [a, b] = sm[i], [c, d] = sm[i + 1], L = Math.hypot(c - a, d - b), r = Math.atan2(d - b, c - a), t = i % 3 ? 0xb8ab8e : 0xa99c80; W.push(place(mergeGeometries([box(L + 0.1, 1.3, 3.4, 0, 0.4, 0, t), box(L - 0.06, 1.0, 1.3, 0, 1.55, -1.1 * 1, i % 2 ? 0xbfb294 : 0xb3a688)]), (a + c) / 2, (b + d) / 2, r)); }
     const port = line([[-1949, 1257], [-1880, 1352], [-1815, 1441], [-1783, 1494]], 3), port2 = line([[-1747, 1556], [-1722, 1600], [-1697, 1641]], 3); for (const p of [port, port2]) for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], [c, d] = p[i + 1], L = Math.hypot(c - a, d - b), r = Math.atan2(d - b, c - a), x = (a + c) / 2, y = (b + d) / 2; if (ctx.pathGap(x, y) < 1) continue; W.push(place(mergeGeometries([box(L + 0.02, 0.75, 0.55, 0, 0.37, 0, 0xa3947b), box(0.06, 0.6, 0.06, 0, 1.0, 0.12, 0xb59a4e), box(L + 0.02, 0.07, 0.07, 0, 1.28, 0.22, 0xc4a44f)]), x, y, r)), W[W.length - 1].userData.lv = 0; } solid(W, 'sea walls'); }
 
-  let tk = 0; counts.ms = Math.round(performance.now() - tB); return { night(k) { if (E2) E2.night(k); }, counts, log: ctx.prep.log, para: para.length, edges,
-    tick(x, y, dist, on) { if (tk++ % 2) return; const D2 = Math.max(0, dist - 40); for (const c of chunks) c.m.visible = on && Math.hypot(c.x - x, c.y - y) < c.reach + 90 && (D2 < c.reach || c.reach >= 1000) && D2 < c.reach * 1.6;
-      const near = on && dist < 170; if (!near) { if (beds.count) { beds.count = 0; bx = 1e9; } } else if (Math.hypot(x - bx, y - by) > 9) { bx = x; by = y; layBeds(x, y); }
-      if (ridge) { ridge.visible = on && dist < 260; ridge.position.set(Math.round(x), -DROP, -Math.round(y)); } } };
+  await ctx.yieldBatch();
+  // ---- people on the sand and in the water, tracks, the river
+  const beach = createBeach({ world, Lit, lowq, furniture, groundKind: ctx.groundKind, inside: ctx.inside, roadGap: ctx.roadGap, pathGap: ctx.pathGap, areas: ctx.D.areas, para: (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of pgrid.get((Math.floor(x / 20) + i) * 100003 + Math.floor(y / 20) + j) || []) if (Math.hypot(q[0] - x, q[1] - y) < r) return true; return false; } });
+  const seatsNear = loungerLayout(pgrid, furniture, beach.sand, rnd);
+  if (!lowq) { const m = new THREE.Mesh(tracks(beach, [[-2400, 700], [2350, 3600]]), trackMaterial(Lit)); m.receiveShadow = true; m.userData.kind = 'area'; m.userData.noPhoto = true; flatLayer(m, 0.0135); world.add(m); }
+  await ctx.yieldBatch(); const river = await buildRiver({ many, Lit, world, lowq, chunks, bankFinish: m => grain(m, LAYER.grass, 2.4), roadGap: ctx.roadGap, pathGap: lowq ? ctx.pathGap : () => 9, yieldBatch: ctx.yieldBatch }); if (river) counts.reeds = river.count;
+  const atBars = (out, cx, cy, sit) => { if (Math.hypot(cx + 2700, cy + 1000) > 2600) return; for (const [x, y, , a] of bars) { if (Math.hypot(x - cx, y - cy) > 60) continue; for (const [k, lx, lz] of [[0, 1.84, .2], [1, .36, .2], [2, 1.1, .94], [3, 1.1, -.54]]) { if (rnd(x * 3 + y + k * 7) > out * .62) continue; const X = lx * Math.cos(a) + lz * Math.sin(a), Z = lz * Math.cos(a) - lx * Math.sin(a), tx = 1.1 * Math.cos(a) + .2 * Math.sin(a), tz = .2 * Math.cos(a) - 1.1 * Math.sin(a); sit(Math.floor(rnd(x + y * 2 + k) * 8), rnd(x + k * 3) < .5 ? 'sit' : 'talk', x + X, y - Z, .53, Math.atan2(Z - tz, tx - X), 0, 1); } } };
+
+  chunks.publish();
+  let tk = 0; counts.ms = Math.round(performance.now() - tB); return { beach, river, run(t, x, y, dist, on) { if (on && dist < 170) beach.play(t); if (!river) return;
+      if (!on || dist >= (lowq ? 245 : 700) || x < -1900 || x > 1500 || y < 300 || y > 2700) {
+        river.tick(t,x,y,false,beach);
+        return;
+      }
+      if (!river.high && this.trees) { river.high = true; river.heights(this.trees(), ctx.list); } { const h=this.hour?.() ?? 13, rain=surfaceWeather.uDrops.value; river.tick(t,x,y,h>6 && h<19.5 && rain<.25,beach,ctx.skyU.uNight?.value ?? 0,rain,dist); } }, still(out, cx, cy, sit) { beach.still(out, cx, cy, sit); atBars(out, cx, cy, sit); }, night(k) { if (E2) E2.night(k); for (const f of nightly) f(k); }, counts, log: ctx.prep.log, para: para.length, edges,
+    tick(x, y, dist, on) { if (tk++ % 2) return; chunks.tick(x,y,dist,on);
+      const near = on && dist < 170; if (!near) { if (beds.count || bedsFar?.count) { beds.count = 0; if (bedsFar) bedsFar.count = 0; bx = 1e9; } } else if (Math.hypot(x - bx, y - by) > 9) { bx = x; by = y; layBeds(x, y); }
+      beach.tick(x, y, near, this.hour?.() ?? 13, surfaceWeather.uDrops.value);
+      if (ridge) { ridge.visible = on && dist < 260; ridge.position.set(Math.round(x), -DROP, -Math.round(y));  } } };
 }
