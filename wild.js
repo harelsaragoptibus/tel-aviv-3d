@@ -1,6 +1,6 @@
 // Life that nobody planned: street cats by their bowls and the bins, pigeons and crows on the squares, and people who stop: friends in a
 // ring talking, somebody on a ledge, buyers and traders at the stalls. Everyone keeps off the lines where others walk.
-import { CATS } from './fauna.js?v=142';
+import { CATS } from './fauna.js?v=143';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453), TAU = Math.PI * 2;
 
 // People at market and in the squares use the same standing rows as a

@@ -1,7 +1,7 @@
 // Smooth, broad topography for districts outside the 24 m Jaffa field.
 // The CPU and all cameras use the same quadratic spline as the GPU. Keep the
 // coefficients in one 14 KiB uniform block, with no additional texture unit.
-import {C,X,Y,W,H,STEP,controls} from './city-heights.mjs?v=142';
+import {C,X,Y,W,H,STEP,controls} from './city-heights.mjs?v=143';
 const grid=Uint8Array.from(atob(controls),c=>c.charCodeAt(0));
 export const site={x0:X+.5*C,y0:Y+.5*C,x1:X+(W-1.5)*C,y1:Y+(H-1.5)*C};
 export const maxHeight=grid.reduce((a,b)=>Math.max(a,b),0)*STEP;

@@ -5,11 +5,11 @@
 // Switches: ?gfx=0 turns all off (the old drawing), ?gfx=taa,meter only those; at run time __city.gfx.set({ taa: false }).
 // How it hooks in: every built-in shader of three.js passes through the chunks fog_pars_* and fog_*, which carry the motion of each point;
 // numbers that all materials share are plain Float32Arrays, because three.js copies vectors and matrices for each material but not those.
-import { motionRows } from './motion-rows.mjs?v=142';
-import { occlusion } from './occlusion.mjs?v=142';
+import { motionRows } from './motion-rows.mjs?v=143';
+import { occlusion } from './occlusion.mjs?v=143';
 import * as THREE from 'three';
-import { SHADE_GLSL } from './shade.js?v=142';
-import { surfU } from './surf.js?v=142';
+import { SHADE_GLSL } from './shade.js?v=143';
+import { surfU } from './surf.js?v=143';
 const Q = new URLSearchParams(location.search).get('gfx');
 export const SW = { taa: 1, place: 1, meter: 1, surf: 1, shade: 1, mirror: 1, glass: 1, walls: 1, hide: 1 }; // hide: what stands behind the houses is not drawn (occlusion.mjs) // mirror: invented houses in glass and lacquer; glass: the real ones, once a module hands them over (street)
 if (Q != null) for (const k in SW) SW[k] = Q.split(',').includes(k) ? 1 : 0;

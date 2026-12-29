@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {film,wetGLSL} from './damp.js?v=142';
-import {MAT_GLSL} from './look.js?v=142';
-import {area,inPoly,edgeD} from './roof-layout.mjs?v=142';
+import {film,wetGLSL} from './damp.js?v=143';
+import {MAT_GLSL} from './look.js?v=143';
+import {area,inPoly,edgeD} from './roof-layout.mjs?v=143';
 
 // The boards curve with the long, continuous promenade. Work in metres
 // about the centre of the north apron. No texture tiling or double layer

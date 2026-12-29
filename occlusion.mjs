@@ -1,4 +1,4 @@
-import {includesBox} from './elevation-range.mjs?v=142';
+import {includesBox} from './elevation-range.mjs?v=143';
 import * as THREE from 'three';
 
 // What stands behind the first row of houses is not drawn. After each
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // - the boxes are larger than what they hold, so that a batch comes back
 //   before its first pixel would show, also for a walking viewer;
 // - it is hidden only from the picture itself, never from a shadow map.
-import {hillBox} from './hill.js?v=142';
+import {hillBox} from './hill.js?v=143';
 const VS = `#version 300 es
 in vec3 p; uniform mat4 m; uniform vec3 a, b; void main(){ gl_Position = m * vec4(mix(a, b, p), 1.0); }`;
 const FS = `#version 300 es

@@ -2,14 +2,14 @@
 // from photographs and the municipal aerial. Three steps, called by app.js: shapeKirya changes the volumes of the
 // buildings here before the city is raised, plantKirya replaces survey trees where the ground has been rebuilt since,
 // createKirya adds everything that is not an extrusion. Sources and measurements: README.md, "Landmark and Sarona".
-import { lampHalo } from './night.js?v=142';
+import { lampHalo } from './night.js?v=143';
 import * as THREE from 'three';
-import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=142';
-import { A as LA, TREES, CLEAR, SARONA, HOUSES } from './kirya_data.js?v=142';
-import { shapeSarona, buildSarona } from './kirya_sarona.js?v=142';
-import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=142';
-import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=142';
-import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=142';
+import { Bag, COL, rnd, bench, lounger, picnic, lamp, bin, bollard, hoop, stakes, tuft, shrub, hedge, planter, sail } from './kirya_kit.js?v=143';
+import { A as LA, TREES, CLEAR, SARONA, HOUSES } from './kirya_data.js?v=143';
+import { shapeSarona, buildSarona } from './kirya_sarona.js?v=143';
+import { shapeTowers, buildTowers, COURT, ccw, edges } from './kirya_towers.js?v=143';
+import { shapeStreet, buildStreet, laneMid } from './kirya_street.js?v=143';
+import { shapeAzrieli, buildAzrieli } from './kirya_azrieli.js?v=143';
 
 // ---- Landmark tower A in its own frame: s runs north to south along the long side, t west to east, z up
 const FA = (() => { const [NE, NW, SW, SE] = LA.corners, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = m(NE, NW), s = m(SE, SW), c = m(n, s), hl = Math.hypot(s[0] - n[0], s[1] - n[1]) / 2, ux = (s[0] - n[0]) / hl / 2, uy = (s[1] - n[1]) / hl / 2, wx = -uy, wy = ux, hw = Math.hypot(NE[0] - NW[0], NE[1] - NW[1]) / 2;

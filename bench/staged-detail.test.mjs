@@ -196,7 +196,7 @@ test('local light accumulation and finish use the preview target with an indepen
     if (oldLocation === undefined) delete globalThis.location;
     else globalThis.location = oldLocation;
   });
-  const {createPlace} = await import('../place.js?v=142');
+  const {createPlace} = await import('../place.js?v=143');
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), sun = new T.DirectionalLight();
   scene.add(sun);
   scene.environment = new T.Texture();

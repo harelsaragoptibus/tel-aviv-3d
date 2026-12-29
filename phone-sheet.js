@@ -1,5 +1,5 @@
 // What the buses and the search of the phone edition share: their words, the colours of the operators, the stops, and the info sheet at the bottom.
-import { fetchPacked } from './phone-transit.js?v=142';
+import { fetchPacked } from './phone-transit.js?v=143';
 const WORDS = {
   en: { searchPh: 'Search lines, stops, addresses, places', connect: 'Connecting to the live bus feed…', find: 'Finding the newest bus data…', load: 'Downloading live bus positions…', place: 'Placing buses on the streets…', live: 'LIVE', offline: 'OFFLINE', loading: 'LOADING', onMap: '{n} on the map',
     note: 'Real positions from the Ministry of Transport SIRI feed via Open Bus. The feed itself runs about {m} min behind; between GPS reports each bus moves along its route. Tap a bus to follow it.', noSnapshot: 'No recent bus locations are available. You can keep exploring the map.', fail: "Can't reach the live bus feed.", old: "The live feed isn't answering. Showing the last known positions.", again: 'Trying again in {s} s', liveBuses: '{n} live buses', tap: 'Tap a bus to follow it', loadFail: "Live buses couldn't load", retry: 'Try again',

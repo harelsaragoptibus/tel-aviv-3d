@@ -2,10 +2,10 @@
 // trees, awnings and balconies are drawn as seen from there, one side per picture; a point that is hidden from a side gets no sky from it, but
 // what the wall or the ground in that direction throws back, more if the sun is on it. After the last side the sums go to three volume
 // pictures that every material reads (gfAt in gfx.js). The box is made anew when the viewer has gone 14 m or the sun has turned.
-import { drawCasters } from './casters.mjs?v=142';
+import { drawCasters } from './casters.mjs?v=143';
 import * as THREE from 'three';
-import { placeU } from './gfx.js?v=142';
-import { hillAt } from './hill.js?v=142';
+import { placeU } from './gfx.js?v=143';
+import { hillAt } from './hill.js?v=143';
 export const extras = []; // more maps of the sun's kind, drawn right after the sun's own: { l: light, still: without what moves }
 const N = 96, NY = 20, CELL = 1.5, SIDE = N * CELL, HIGH = NY * 1.4, COLS = 5, ROWS = NY / COLS, DIRS = 48, REACH = 104;
 export function createPlace(renderer, { sun, focus, ready }) { // focus(): { x, z, on }: where the viewer looks; sun: the light of the sun

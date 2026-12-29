@@ -12,7 +12,7 @@ const app = source.replace('loadDistricts(dataRelease)', 'null')
   .replace('lampClearance(plan,lampId)', 'null, window.lampRecord')
   .replace('loadPlan(dataRelease)', 'null').replace('await prepareCrowns();', `
   await prepareCrowns();
-  const { encodePlan } = await import('./tree-plan.mjs?v=142');
+  const { encodePlan } = await import('./tree-plan.mjs?v=143');
   const counts = [treesOnRoad, treesInBuilding, treesOffGround, treesMoved, treesInLane];
   window.lampRecord = { lamps: [] };
   window.finishPlan = () => {

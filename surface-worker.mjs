@@ -1,4 +1,4 @@
-import { decodeSurface } from './surface-loader.mjs?v=142';
+import { decodeSurface } from './surface-loader.mjs?v=143';
 
 self.onmessage = async ({data}) => {
   try {

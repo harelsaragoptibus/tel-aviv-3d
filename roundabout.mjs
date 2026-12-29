@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {bx,cy,ext,ln,mg,sp,tone,tor} from './furniture-kits.js?v=142';
+import {bx,cy,ext,ln,mg,sp,tone,tor} from './furniture-kits.js?v=143';
 
 // Red and cream canopy on the north boardwalk, centred on the survey
 // outline of building 37254. The ride models, gearing and trim are estimates.

@@ -2,7 +2,7 @@
 // support from a triangle's centroid, which can cross the building outline
 // halfway across a beam, or find two different owners for the same roof.
 import { BufferAttribute } from 'three';
-import { houseLift, hillAt } from './hill.js?v=142';
+import { houseLift, hillAt } from './hill.js?v=143';
 
 // Entries refer to the same building numbers as tw.json. Zero denotes a
 // ground-following model. Unlisted models keep the default HILL behavior.

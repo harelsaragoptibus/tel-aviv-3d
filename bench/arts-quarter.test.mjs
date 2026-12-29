@@ -4,7 +4,7 @@ import { Group, MeshStandardMaterial, MeshDepthMaterial, Ray, Texture, Vector3 }
 import { Kit } from '../towers.js';
 import { createCivic } from '../civic.js';
 import { buildKnown, dressKnown } from '../known.js';
-import { setHouses, watch } from '../hill.js?v=142';
+import { setHouses, watch } from '../hill.js?v=143';
 import { amirWing, mainMuseum } from '../arts-museum.mjs';
 import { operaGate, courtSeat, courtPlanter, courtShrub, courtClay } from '../arts-court.mjs';
 

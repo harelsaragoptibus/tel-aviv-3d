@@ -1,12 +1,12 @@
-import {distantChassis} from './fleet-distance.mjs?v=142';
-import { busCoat, coachTrim } from './vehicle-finish.js?v=142';
+import {distantChassis} from './fleet-distance.mjs?v=143';
+import { busCoat, coachTrim } from './vehicle-finish.js?v=143';
 // Operator models, metres. Local +X is the windscreen, +Z the boarding side.
-import { hillAt } from './hill.js?v=142';
+import { hillAt } from './hill.js?v=143';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { articulatedDoors } from './bus-sizes.js?v=142';
+import { articulatedDoors } from './bus-sizes.js?v=143';
 
 // Main paint, lower stripe, lettering and a fictional fleet identifier.
 const styles = {

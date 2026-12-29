@@ -2,7 +2,7 @@
 // Materials are detail layers: each pixel says how much lighter or darker (and which way the surface leans) than the
 // average of the real thing, so a building keeps its own colour and gains the grain of real plaster, concrete or stone.
 import * as THREE from 'three';
-import { SCANS, surfU, SURF_GLSL } from './surf.js?v=142';
+import { SCANS, surfU, SURF_GLSL } from './surf.js?v=143';
 
 export const LAYER = { asphalt: 0, pavers: 1, slabs: 2, yard: 3, grass: 4, sand: 5, gravel: 6, plaster: 7, concrete: 8, stained: 9, tiles: 10, bark: 11, palm: 12, plane: 13, clean: 14 };
 const N = 15;

@@ -1,6 +1,6 @@
-import { streetArrays, patterns } from './mesh-arrays.mjs?v=142';
+import { streetArrays, patterns } from './mesh-arrays.mjs?v=143';
 import * as THREE from 'three';
-import { Column } from './packed-columns.mjs?v=142';
+import { Column } from './packed-columns.mjs?v=143';
 
 // One position per corner for the station, fence and park tiles. The deck
 // pass adjusts these points before expansion. Normals are calculated on

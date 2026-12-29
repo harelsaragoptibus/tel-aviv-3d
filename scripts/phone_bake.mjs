@@ -1,5 +1,5 @@
 // The phone edition's near detail, step 1: walk the full map in Chrome and write down what stands where (raw files, one set per tile of 256 m).
-//   node scripts/phone_bake.mjs PORT RAWDIR [max=N] [minutes=M] [only=i_j,i_j] [ground=1: only the ground again] [kerb=1: only the kerb stones] [low=1: things seen from close by]
+//   node scripts/phone_bake.mjs PORT RAWDIR [max=N] [minutes=M] [only=i_j,i_j] [ground=1: only the ground again] [kerb=1: only the kerb stones] [low=1: things seen from close by] [wide=1: as a computer draws them, not as a phone did]
 // PORT serves this folder. Needs playwright: PLAYWRIGHT=/path/to/node_modules/playwright/index.mjs. Step 2, phone_pack.mjs, makes phone/ from RAWDIR.
 // The page is narrower than 760 px, so it draws what a phone gets today; only the kerbs are read from the wide page, which works them out farther around the eye.
 // Can be stopped (make a file STOP in RAWDIR) and started again: tiles whose files are there are left out.
@@ -11,7 +11,7 @@ const page0 = readFileSync(new URL('./phone_bake_page.js', import.meta.url), 'ut
 const PLACES = [[-1900, -1200], [-1880, -2640], [-300, -1700], [-3750, -3700], [-2311, -3439], [-1840, 1100], [-2700, -905], [-1300, 1500], [-189, -1442], [-1000, -700], [800, 2830], [420, -410], [-2500, -2300]];
 const names = 'buildingInputs twTab FRONTS THREE R M ST tgrid KIND LAMPS buildTileSteps farShapes'.split(' ');
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--js-flags=--max-old-space-size=8000'] });
-const session = async () => { const p = await b.newPage({ viewport: { width: o.kerb ? 1000 : 640, height: 480 }, deviceScaleFactor: 1 }); p.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 200)));
+const session = async () => { const p = await b.newPage({ viewport: { width: o.kerb || o.wide ? 1000 : 640, height: 480 }, deviceScaleFactor: 1 }); p.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 200)));
   await p.exposeFunction('__save', (f, s) => { writeFileSync(f, Buffer.from(s, 'base64')); return 1; });
   await p.route(/\/app\.js/, async (r) => { const q = await r.fetch(), h = q.headers(); delete h['content-length']; await r.fulfill({ response: q, headers: h, body: await q.text() + '\nwindow.__bk = {' + names.map((n) => `get ${n}(){ return ${n}; }`).join(',') + '};\n' }); }); // the full map keeps its workings to itself; the baker may look
   await p.goto(`http://127.0.0.1:${port}/?full=1#c=-1900,-1200,120,0.5,1.0&t=day&l=he`); await p.waitForFunction('window.__city && window.__city.life && window.__city.street', null, { timeout: 180000 }); await p.waitForTimeout(2000); await p.evaluate(page0); await p.evaluate((d) => { window.__phoneBake.dir = d; return window.__phoneBake.city(); }, dir); return p; };

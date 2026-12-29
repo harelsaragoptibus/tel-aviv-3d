@@ -3,9 +3,9 @@
 // Edges read from the municipal aerial against paths 4255, 9954, 14518.
 // [northing, west, east]. Individual stones and plant groups inferred.
 import * as T from 'three';
-import {publicGround,greenLawn} from './plaza-surface.mjs?v=142';
-import {rockGeometry,rockMaterial} from './rocks.js?v=142';
-import {hs} from './roof-layout.mjs?v=142';
+import {publicGround,greenLawn} from './plaza-surface.mjs?v=143';
+import {rockGeometry,rockMaterial} from './rocks.js?v=143';
+import {hs} from './roof-layout.mjs?v=143';
 
 export const banks=[
   [[9,-2260.2,-2253.1],[27,-2259.1,-2249.6],[48,-2255.9,-2245.9],

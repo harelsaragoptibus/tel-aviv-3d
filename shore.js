@@ -1,9 +1,9 @@
-import { shoreCloth } from './park-sails.mjs?v=142';
-import {portPoint,kiosks,portKiosk,portShade} from './port-square.mjs?v=142';
+import { shoreCloth } from './park-sails.mjs?v=143';
+import {portPoint,kiosks,portKiosk,portShade} from './port-square.mjs?v=143';
 // Single places along the shore and in Jaffa, traced on the municipal aerial of 2022 and shaped after photographs: shade
 // roofs, parasols, the Manta Ray, the clock tower, the front of the New Saraya, reefs, the pier at Alma, the port square.
 import * as THREE from 'three';
-import { level } from './level.js?v=142';
+import { level } from './level.js?v=143';
 const fr = (v) => v - Math.floor(v), rnd = (n) => fr(Math.sin(n * 127.1 + 311.7) * 43758.5453);
 const inP = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if ((b > y) !== (e > y) && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
 // smooth noise of a place, 0..1

@@ -16,14 +16,14 @@ test('nothing of the full map is asked for by name', () => { for (const f of rea
 
 test('files stay small', () => {
   const near = sizes('phone/n/', (f) => f.endsWith('.bin')), bin = sizes('phone/mid/', (f) => /^-?\d+_-?\d+\.bin$/.test(f)), pic = sizes('phone/mid/', (f) => f.endsWith('.webp'));
-  assert.ok(near.length > 3000); assert.ok(Math.max(...near) < 130e3, 'largest near square ' + Math.max(...near)); assert.ok(sum(near) / near.length < 25e3); assert.ok(Math.max(...bin) + Math.max(...pic) < 900e3); 
-  assert.ok(sum(near) + sum(sizes('phone/mid/')) + sum(sizes('phone/', (f) => /\./.test(f))) < 130e6);
+  assert.ok(near.length > 3000); assert.ok(Math.max(...near) < 130e3, 'largest near square ' + Math.max(...near)); assert.ok(sum(near) / near.length < 34e3); assert.ok(Math.max(...bin) + Math.max(...pic) < 900e3); 
+  assert.ok(sum(near) + sum(sizes('phone/mid/')) + sum(sizes('phone/', (f) => /\./.test(f))) < 175e6); // the owner's rule: a phone gets the detail of the computer; it still downloads only what is near
 });
 
-test('the opening costs less than 7 MB', () => { // everything asked for before the opening view is complete; three.js counts 0.7 MB
-  const js = sum([...reach('phone.js')].map(size)), shared = sum(['phone/near.bin', 'phone/near_c.webp', 'phone/near_n.webp', 'phone/near_leaf.webp', 'phone/near_cars.webp', 'phone/land.bin', 'phone/hill.bin', 'phone/mid/kits.bin', 'phone/mid/look.bin', 'phone/mid/index.json', 'ground_s.webp', 'coast_shore.webp', 'preview/index.json', 'style.css', 'index.html'].map(size));
+test('the opening costs less than 8 MB', () => { // everything asked for before the opening view is complete; three.js counts 0.7 MB
+  const js = sum([...reach('phone.js')].map(size)), shared = sum(['phone/near.bin', 'phone/near_c.webp', 'phone/near_n.webp', 'phone/near_leaf.webp', 'mdl/cars.webp', 'phone/land.bin', 'phone/hill.bin', 'phone/mid/kits.bin', 'phone/mid/look.bin', 'phone/mid/index.json', 'ground_s.webp', 'coast_shore.webp', 'preview/index.json', 'style.css', 'index.html'].map(size));
   const far = sizes('preview/', (f) => f.endsWith('.bin')).sort((a, b) => b - a).slice(0, 6), I = []; for (const f of readdirSync(new URL('phone/mid/', home))) { const m = /^(-?\d+)_(-?\d+)\.bin$/.exec(f); if (m) { const x = (+m[1] + .5) * 512, y = (+m[2] + .5) * 512; if (Math.hypot(x + 2461, y + 700) < 700) I.push(size('phone/mid/' + f) + size(`phone/mid/g${m[1]}_${m[2]}.webp`)); } }
-  const all = js + shared + sum(far) * .6 + sum(I) + .7e6; assert.ok(all < 7e6, 'opening ' + Math.round(all / 1e3) + ' kB');
+  const all = js + shared + sum(far) * .6 + sum(I) + .7e6; assert.ok(all < 8e6, 'opening ' + Math.round(all / 1e3) + ' kB');
 });
 
 test('squares and the list of them agree', () => {

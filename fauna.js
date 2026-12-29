@@ -1,7 +1,7 @@
 // The animals of the street: dogs on their leads, street cats, pigeons and hooded crows. One skin per shape (scripts/fauna.mjs), many
 // coats, legs that walk in the four-beat order of a real walk. Drawn as instances, only near the viewer, never on phones.
 import * as THREE from 'three';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
 
 const lin = (hex) => new THREE.Color(hex);
 // coat: first colour, second colour, pattern (0 plain, 1 pale belly and paws, 2 tabby, 3 patches)

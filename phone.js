@@ -15,17 +15,19 @@
 //   map metres: x east, y north; three.js: (x, height, -y). Materials of the parts may use the scene's lights, fog and shadow map (castShadow, receiveShadow).
 // The near view tells what it replaces: near.tileSize (metres), near.x0, near.y0 and near.hides('i_j') for square i = floor((x - x0) / tileSize), j likewise with y.
 // A house belongs to the square that holds the middle of its bounding box. hides() is read again a few times a second; call ctx.invalidate() when it changes.
-import { openAtView } from './find.js?v=142';
-import { unpack, readHill } from './phone-hill.js?v=142';
-import { firstLanguage, panels, trouble, calm } from './phone-panel.js?v=142';
+import { openAtView } from './find.js?v=143';
+import { unpack, readHill } from './phone-hill.js?v=143';
+import { firstLanguage, panels, trouble, calm } from './phone-panel.js?v=143';
 
 const params = new URLSearchParams(location.hash.slice(1)), $ = (id) => document.getElementById(id), clamp = (a, b, v) => Math.max(a, Math.min(b, v)), started = performance.now();
 let lang = firstLanguage(params); document.documentElement.lang = lang; document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'; if (lang === 'he' && $('load-msg')) $('load-msg').textContent = 'טוען את תל אביב…';
 
 // ---- how much this phone can take: 0 all, 1 no shadows and fewer tiles, 2 only the far city. A page that was killed while open starts one step lower.
 const MEMO = 'tlv3d-phone'; const memo = (() => { try { return JSON.parse(sessionStorage.getItem(MEMO)) || {}; } catch { return {}; } })(), save = (o) => { Object.assign(memo, o); try { sessionStorage.setItem(MEMO, JSON.stringify(memo)); } catch {} };
-let level = clamp(0, 2, (memo.level || 0) + (memo.alive && Date.now() - memo.alive < 60000 ? 1 : 0)); save({ level, alive: Date.now() }); setInterval(() => { if (!document.hidden) save({ alive: Date.now() }); }, 10000);
-addEventListener('pagehide', () => save({ alive: 0 })); addEventListener('pageshow', () => save({ alive: Date.now() }));
+// The full quality is for everyone. A phone starts lower only after it really failed: the page died twice in a row within seconds of being used, or the graphics card or the memory gave out today. A reload is no failure, and a good minute clears the record.
+const died = memo.beat && Date.now() - memo.beat < 15000 ? (memo.died || 0) + 1 : 0, hurt = memo.hurt && Date.now() - memo.hurt < 864e5 ? memo.rung || 0 : 0;
+let level = clamp(0, 2, Math.max(hurt, died >= 4 ? 2 : died >= 2 ? 1 : 0)); save({ level, died, beat: Date.now(), alive: 0 }); setTimeout(() => save({ died: 0 }), 60000); setInterval(() => { if (!document.hidden) save({ beat: Date.now() }); }, 5000);
+addEventListener('pagehide', () => save({ beat: 0, died: 0 })); addEventListener('visibilitychange', () => save({ beat: document.hidden ? 0 : Date.now() }));
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), get = async (url, tries = 4) => { for (let i = 0; ; i++) { try { const c = new AbortController(), stop = setTimeout(() => c.abort(), 25000); const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Error(url + ' ' + r.status); return { r, stop }; } catch (e) { if (i >= tries) throw e; await wait(500 * 2 ** i); } } };
 const json = async (url) => { const { r, stop } = await get(url); try { return await r.json(); } finally { clearTimeout(stop); } };
@@ -36,7 +38,7 @@ const indexSoon = json('preview/index.json?v=1'); indexSoon.catch(() => {});
 async function main() {
   let THREE, MapControls;
   try { [THREE, { MapControls }] = await Promise.all([import('three'), import('three/addons/controls/MapControls.js')]); } catch (e) { console.warn(e); return trouble(lang, 'errNet', () => location.reload()); }
-  const [{ createLight }, { createCity }, { touch }] = await Promise.all([import('./phone-light.js?v=142'), import('./phone-city.js?v=142'), import('./phone-touch.js?v=142')]);
+  const [{ createLight }, { createCity }, { touch }] = await Promise.all([import('./phone-light.js?v=143'), import('./phone-city.js?v=143'), import('./phone-touch.js?v=143')]);
   let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: level < 2, powerPreference: 'high-performance', stencil: false }); } catch (e) { console.warn(e); return trouble(lang, 'errGl', () => location.reload()); }
   const canvas = renderer.domElement, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 2, 30000), controls = new MapControls(camera, canvas); $('scene').append(canvas); renderer.info.autoReset = false;
   Object.assign(controls, { maxPolarAngle: 1.42, minDistance: 22, maxDistance: 11000, zoomToCursor: true, screenSpacePanning: false, enableDamping: true, dampingFactor: .16 });
@@ -89,12 +91,13 @@ async function main() {
   // ---- drawing: only when something changed. Sharpness and rhythm follow what the phone manages.
   let moving = false, still = 0, last = 0, drew = 0, slow = 0, fast = 0, every = 1, raised = 0, ceiling = TOP, lookAt = 0, n = 0, moved_ = false, beats = new Float32Array(24), count = 0; const prev = new THREE.Matrix4(), told = { x: 1e9, y: 0, d: 0 };
   // One picture stays under a million triangles: where a place holds more, far and small things thin out first (thrift 0: all, 1: the least).
-  let thrift = 0, weighed = 0; function weigh(now) { if (now - weighed < 350) return; weighed = now; const n = renderer.info.render.triangles, was = thrift; if (n > 965e3) thrift = Math.min(1, thrift + (n > 1.2e6 ? .3 : .12)); else if (n < 800e3) thrift = Math.max(0, thrift - .06); if (thrift !== was) dirty = true; }
+  let thrift = 0, weighed = 0; function weigh(now) { if (now - weighed < 350) return; weighed = now; const n = renderer.info.render.triangles, was = thrift; if (n > 2.6e6) thrift = Math.min(1, thrift + (n > 3.2e6 ? .3 : .12)); else if (n < 2.2e6) thrift = Math.max(0, thrift - .06); if (thrift !== was) dirty = true; }
   function render(now) {
+    try { if (mirror && near && shown_ && !fly && mirror.step(moving)) dirty = true; else if (mirror && near && shown_ && now - still < 1500) dirty = true; } catch (e) { console.warn('phone: mirror', e); mirror?.dispose(); mirror = null; }
     const px = H / (2 * Math.tan(camera.fov * Math.PI / 360)), y = Math.min(camera.position.y - height(camera.position.x, -camera.position.z), camera.position.y - controls.target.y + 4), near_ = clamp(.5, 60, y * .09); if (Math.abs(near_ - camera.near) > camera.near * .15) { camera.near = near_; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(); light.frame(now, dist(), controls.target.y); city.leaf.uniforms.uScale.value = px * renderer.getPixelRatio(); city.lod(px, thrift); if (shown_) light.shadows(controls.target.x, -controls.target.z, dist()); renderer.info.reset(); const shade = renderer.shadowMap.needsUpdate; renderer.render(scene, camera); count++; if (!shade) weigh(now); ui?.place(project, height); if (ring) ring.scale.setScalar(clamp(.5, 12, dist() / 380));
   }
-  let shown_ = false;
+  let shown_ = false, mirror = null; import('./phone-mirror.js?v=143').then((m) => { if (!level) mirror = m.createMirror(ctx); }).catch((e) => console.warn(e)); on('drop', () => { mirror?.dispose(); mirror = null; });
   function pace(ms) { // called for two pictures drawn one right after the other
     if (ms > 200) return; beats[n] = ms; if (++n < 24) return; n = 0; const mean = beats.sort((a, b) => a - b)[14]; const goal = every * 16.7;
     if (mean > goal * 1.32) { fast = 0; if (++slow >= 2) { slow = 0; if (pr > LOW + .01) { ceiling = pr - .01; pr = Math.max(LOW, pr - .25); } else if (every === 1) every = 2; else if (mean > 48) lower('slow'); } }
@@ -124,12 +127,12 @@ async function main() {
 
   // ---- budget: count what is kept, give up detail before the browser gives up the page
   const bytesOf = (o) => { try { const s = o?.stats?.() || {}; return s.bytes || s.gpuBytes || 0; } catch { return 0; } };
-  function keep(now) { if (now - kept < 3000) return; kept = now; const g = city.bytes + bytesOf(near) + bytesOf(mid) + bytesOf(buses) + bytesOf(signs); const most = level ? 110e6 : 180e6; if (g > most) { city.cap = Math.max(16e6, city.bytes - (g - most * .92)); if (city.bytes <= 17e6) lower('memory'); } else if (g < most * .7) city.cap = Math.min(level ? 30e6 : 52e6, city.bytes + (most * .9 - g)); hash(); }
-  function lower(why) { if (level >= 2) return; level++; save({ level }); console.warn('phone: level', level, why); if (level === 1) { light.noShadows(); city.cap = 30e6; pr = Math.min(pr, 1.25); } if (level === 2) { try { near?.dispose(); } catch {} near = null; city.cap = 24e6; } emit('drop', level); dirty = true; }
+  let held = 0; function keep(now) { if (now - kept < 3000) return; kept = now; const g = city.bytes + bytesOf(near) + bytesOf(mid) + bytesOf(buses) + bytesOf(signs); held = g; const most = level ? 260e6 : 460e6; if (g > most) { city.cap = Math.max(16e6, city.bytes - (g - most * .92)); if (city.bytes <= 17e6 && g > most * 1.15) lower('memory'); } else if (g < most * .85) city.cap = Math.min(level ? 30e6 : 52e6, city.bytes + Math.max(0, most * .9 - g)); hash(); }
+  function lower(why) { if (level >= 2) return; level++; save(why === 'slow' ? { level } : { level, rung: level, hurt: Date.now() }); console.warn('phone: level', level, why); if (level === 1) { light.noShadows(); city.cap = 30e6; pr = Math.min(pr, 1.25); } if (level === 2) { try { near?.dispose(); } catch {} near = null; city.cap = 24e6; } emit('drop', level); dirty = true; }
   function broken(name, e) { console.warn('phone: ' + name + ' stopped', e); if (name === 'near') { try { near?.dispose(); } catch {} near = null; } if (name === 'mid') { try { mid?.dispose(); } catch {} mid = null; } }
 
   // ---- the graphics card can be taken away at any time; everything on it is then made again from the small files
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; level = Math.min(2, level + 1); save({ level, lost: (memo.lost || 0) + 1, lostAt: Date.now() }); try { near?.dispose(); } catch {} try { mid?.dispose(); } catch {} try { signs?.dispose(); } catch {} near = mid = signs = null; city.clear(); light.clearLand(city.trim.remove); setTimeout(() => { if (lost) trouble(lang, 'errGpu', () => location.reload()); }, 5000); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; level = Math.min(2, level + 1); save({ level, rung: level, hurt: Date.now(), lost: (memo.lost || 0) + 1, lostAt: Date.now() }); try { near?.dispose(); } catch {} try { mid?.dispose(); } catch {} try { signs?.dispose(); } catch {} near = mid = signs = null; city.clear(); light.clearLand(city.trim.remove); setTimeout(() => { if (lost) trouble(lang, 'errGpu', () => location.reload()); }, 5000); });
   canvas.addEventListener('webglcontextrestored', () => { calm(); lost = false; for (const w of warm.values()) if (w !== true) for (const q of w) q.layers.mask = 1; /* the card went while their programs were being made */ warm.clear(); city.cap = level > 1 ? 24e6 : 30e6; if (level) light.noShadows(); loadGround(); pr = Math.min(pr, 1.25); sharp = false; ratio(pr); loadMid().then(loadNear).then(loadSigns); emit('drop', level); emit('restored'); dirty = true; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); relight(); city.retry(); } else hash(); });
 
@@ -149,13 +152,13 @@ async function main() {
     setInterval(() => { if (!document.hidden && light.mode === 'now') relight(); }, 60000); parts();
   }
   let wx = null; const soon = () => new Promise((r) => { const go = () => r(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 60); });
-  async function loadNear() { if (near || level > 1) return; try { const m = await again((i) => import('./phone-near.js?v=142' + (i ? '&r=' + i : ''))); near = await m.createNear(ctx); near.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { near = null; console.warn('phone: near view', e?.message || e); } }
-  async function loadMid() { if (mid) return; try { const m = await again((i) => import('./phone-mid.js?v=142' + (i ? '&r=' + i : ''))); mid = await m.createMid(ctx); mid.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { mid = null; console.warn('phone: middle view', e?.message || e); } }
-  async function loadSigns() { if (signs) return; try { const m = await again((i) => import('./phone-signs.js?v=142' + (i ? '&r=' + i : ''))); signs = await m.createSigns(ctx, { fetchBytes: async (f) => { const { r, stop } = await get(f), b = await unpack(r); clearTimeout(stop); return new Uint8Array(b.buffer || b); }, picture: async (f) => { const { r, stop } = await get(f), b = await r.blob(); clearTimeout(stop); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } }); } catch (e) { signs = null; console.warn('phone: signs', e?.message || e); } }
+  async function loadNear() { if (near || level > 1) return; try { const m = await again((i) => import('./phone-near.js?v=143' + (i ? '&r=' + i : ''))); near = await m.createNear(ctx); near.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { near = null; console.warn('phone: near view', e?.message || e); } }
+  async function loadMid() { if (mid) return; try { const m = await again((i) => import('./phone-mid.js?v=143' + (i ? '&r=' + i : ''))); mid = await m.createMid(ctx); mid.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { mid = null; console.warn('phone: middle view', e?.message || e); } }
+  async function loadSigns() { if (signs) return; try { const m = await again((i) => import('./phone-signs.js?v=143' + (i ? '&r=' + i : ''))); signs = await m.createSigns(ctx, { fetchBytes: async (f) => { const { r, stop } = await get(f), b = await unpack(r); clearTimeout(stop); return new Uint8Array(b.buffer || b); }, picture: async (f) => { const { r, stop } = await get(f), b = await r.blob(); clearTimeout(stop); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } }); } catch (e) { signs = null; console.warn('phone: signs', e?.message || e); } }
   async function parts() {
     await soon(); const nearSoon = loadMid().then(loadNear); await Promise.race([nearSoon, wait(4000)]); await soon();
-    (async () => { try { const m = await again((i) => import('./phone-bus.js?v=142' + (i ? '&r=' + i : ''))); buses = await m.createBuses(ctx) || null; } catch (e) { buses = null; console.warn('phone: buses', e?.message || e); $('t-buses').closest('label').hidden = $('t-labels').closest('label').hidden = true; } ui.status(); dirty = true; await soon();
-      try { const m = await again((i) => import('./phone-find.js?v=142' + (i ? '&r=' + i : ''))); find = await m.createFind(ctx, buses); } catch (e) { console.warn('phone: search', e?.message || e); $('search').hidden = true; } })();
+    (async () => { try { const m = await again((i) => import('./phone-bus.js?v=143' + (i ? '&r=' + i : ''))); buses = await m.createBuses(ctx) || null; } catch (e) { buses = null; console.warn('phone: buses', e?.message || e); $('t-buses').closest('label').hidden = $('t-labels').closest('label').hidden = true; } ui.status(); dirty = true; await soon();
+      try { const m = await again((i) => import('./phone-find.js?v=143' + (i ? '&r=' + i : ''))); find = await m.createFind(ctx, buses); } catch (e) { console.warn('phone: search', e?.message || e); $('search').hidden = true; } })();
     // complete: everything the view needs is on the graphics card
     const t0 = performance.now(), nearBusy = () => { try { return [near, mid].some((o) => { const s = o?.stats?.() || {}; return s.ready === false || s.loading || s.pending || s.busy; }); } catch { return false; } };
     while (performance.now() - t0 < 60000 && (city.busy || nearBusy())) await wait(60); performance.mark('phone-complete'); settled = true; loadSigns();

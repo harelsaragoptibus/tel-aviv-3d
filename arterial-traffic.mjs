@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {readArteries} from './arterial-plan.mjs?v=142';
-import {eachCar,flowSections} from './arterial-motion.mjs?v=142';
-import {clearanceGrid} from './vehicle-spacing.mjs?v=142';
-import {parkingBody} from './distant-parking.mjs?v=142';
-import {uploadInstances} from './dynamic-buffers.mjs?v=142';
+import {readArteries} from './arterial-plan.mjs?v=143';
+import {eachCar,flowSections} from './arterial-motion.mjs?v=143';
+import {clearanceGrid} from './vehicle-spacing.mjs?v=143';
+import {parkingBody} from './distant-parking.mjs?v=143';
+import {uploadInstances} from './dynamic-buffers.mjs?v=143';
 
 function paintFinish(sh,lights){
   // Only the painted panels receive the individual body colour. Glass and

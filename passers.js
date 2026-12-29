@@ -1,4 +1,4 @@
-import { passViewer } from './viewer-space.mjs?v=142';
+import { passViewer } from './viewer-space.mjs?v=143';
 // Who walks by: the wardrobe that makes many people out of eight, arms that push, carry and hold a lead, and the order in which
 // people keep to their side of the pavement, let each other pass and turn round. streetlife.js finds where a pavement is free; this
 // file fills it. Nobody here ever leaves the free strip of a walk.

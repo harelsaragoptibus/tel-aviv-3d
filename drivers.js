@@ -1,7 +1,7 @@
-import {driverField, reportAt as target, advanceReport, lineDistance} from './driver-field.mjs?v=142';
-import {waitForPlan} from './driver-cadence.mjs?v=142';
-import { tramPath } from './tram-path.mjs?v=142';
-import {boarding} from './boarding.mjs?v=142';
+import {driverField, reportAt as target, advanceReport, lineDistance} from './driver-field.mjs?v=143';
+import {waitForPlan} from './driver-cadence.mjs?v=143';
+import { tramPath } from './tram-path.mjs?v=143';
+import {boarding} from './boarding.mjs?v=143';
 // A driver for every live bus and tram. Its path is a chain of directed road edges, its state is a place on its own lane line and a
 // speed, and the place only ever grows. The feed gives the target: ahead, it drives faster; behind, it slows down and waits. A vehicle
 // owns the ground up to where it can stop, so two never touch. Logic only: nothing is drawn here. Map metres, x east, y north.

@@ -3,8 +3,8 @@
 // into phone/mid/. Here only the squares the view needs are kept, on the graphics card alone. The walls are painted by the full map's own shader
 // (phone-mid-glsl.js is taken from it by the same script), so windows, shops, shutters, curtain walls and lit rooms are the same ones.
 //   createMid(ctx) -> { tileSize, x0, y0, hides('i_j'), height(x, y), update(x, y, dist), stats(), dispose() }   square i = floor(x / 512), j = floor(y / 512)
-import { HOUSE_VERT, HOUSE_FRAG } from './phone-mid-glsl.js?v=142';
-import { createTrim } from './phone-trim.js?v=142';
+import { HOUSE_VERT, HOUSE_FRAG } from './phone-mid-glsl.js?v=143';
+import { createTrim } from './phone-trim.js?v=143';
 const T = 512, V = '?v=2', LIMIT = [14, 10, 7], REACH = [1900, 1250, 900];
 
 export async function createMid(ctx) {

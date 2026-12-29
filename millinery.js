@@ -1,7 +1,7 @@
 // Goods for the textile section at the northern end of HaCarmel.
 // All shapes made here, instanced by carmel.js. Local +Z faces the aisle.
 import { LatheGeometry,Vector2,BufferGeometry,Float32BufferAttribute } from 'three';
-import { bx,ln,tone,cy } from './furniture-kits.js?v=142';
+import { bx,ln,tone,cy } from './furniture-kits.js?v=143';
 
 const cream=0xfff3d6;
 const felt=[0xe8bb68,0xd0a871,0xe1c9a8,0xb79662,0xa97348,0x384050,0x33312e,cream,0xeeb224,0xe38988,0xe8d0bb];

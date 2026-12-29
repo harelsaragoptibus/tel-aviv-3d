@@ -1,15 +1,15 @@
-import { TREE_SURFACE, BARK, WOOD_NORMAL, LEAF_ROUGH } from './material-detail.js?v=142';
-import { seatField } from './hill.js?v=142';
-import { uploadInstances, uploadSpan } from './dynamic-buffers.mjs?v=142';
-import { notNear, shadowShape } from './casters.mjs?v=142';
+import { TREE_SURFACE, BARK, WOOD_NORMAL, LEAF_ROUGH } from './material-detail.js?v=143';
+import { seatField } from './hill.js?v=143';
+import { uploadInstances, uploadSpan } from './dynamic-buffers.mjs?v=143';
+import { notNear, shadowShape } from './casters.mjs?v=143';
 // Detail that exists only around the viewer: full tree crowns with trunks and branches, and street-lamp posts.
 // Far away the city keeps its light stand-ins; within a short radius of the camera those are swapped for these, so
 // the cost follows what is on screen and nothing heavy is built for the whole city up front.
 import * as THREE from 'three';
-import { matU, MAT_GLSL } from './look.js?v=142';
+import { matU, MAT_GLSL } from './look.js?v=143';
 import { mergeGeometries as mergeG } from 'three/addons/utils/BufferGeometryUtils.js';
-import { leafSheet, nearModels, oldModel } from './trees.js?v=142';
-import { grows, growTree, formOf, sprayCells, plants } from './grow.js?v=142';
+import { leafSheet, nearModels, oldModel } from './trees.js?v=143';
+import { grows, growTree, formOf, sprayCells, plants } from './grow.js?v=143';
 
 // every piece carries uv: leaves and fronds point into the leaf sheet, wood is marked with a negative u
 function mergeGeometries(list) { for (const g of list) if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(-1), 2)); return mergeG(list.map((g) => (g.index ? g.toNonIndexed() : g))); }
@@ -43,7 +43,7 @@ const LEAF_LIGHT = `#include <lights_fragment_end>
 const GATHER_MOVE = `{ float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23, hgt = max(0.0, position.y - 2.2); gfLocal = vec3(sin(uTime * 1.1 + ph + position.y * 0.6) - sin(uTimeP * 1.1 + ph + position.y * 0.6), 0.0, 0.0) * 0.012 * hgt; gfLocal.z = (cos(uTime * 0.9 + ph * 1.3 + position.x * 0.5) - cos(uTimeP * 0.9 + ph * 1.3 + position.x * 0.5)) * 0.01 * hgt; }`;
 const leafScan = () => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = 'tex/scan/leaf.webp?v=80'; }); // scanned leaves; without them the drawn ones do
 
-import { opticalReach, crownDistance, foregroundCrowns } from './local-optics.mjs?v=142';
+import { opticalReach, crownDistance, foregroundCrowns } from './local-optics.mjs?v=143';
 export async function createNear(ctx) {
   const RW = ctx.lowq ? 40 : 150, /* trees of a closed wood: full crowns only close by */ R = ctx.lowq ? 70 : 300, RL = ctx.lowq ? 120 : 260, RH = ctx.lowq ? 0 : 56, RM = 125; // full models within RH, lighter ones to RM (all the rest on phones), the lightest to R
   const uTime = { value: 0 }, uTimeP = { value: 0 }, fine = !ctx.lowq, scan = fine && await leafScan();

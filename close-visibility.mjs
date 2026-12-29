@@ -1,7 +1,7 @@
-import { shadowRegion } from './shadow-region.mjs?v=142';
-import { uploadSpan } from './dynamic-buffers.mjs?v=142';
+import { shadowRegion } from './shadow-region.mjs?v=143';
+import { uploadSpan } from './dynamic-buffers.mjs?v=143';
 import * as THREE from 'three';
-import { hillBall } from './hill.js?v=142';
+import { hillBall } from './hill.js?v=143';
 
 // A moving camera can leave the visible instances unchanged. Only rewrite
 // rows whose values changed, even when a simulation rebuilt its source batch.

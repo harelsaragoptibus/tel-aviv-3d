@@ -1,4 +1,4 @@
-import {surfaceWeather} from './daylight.mjs?v=142';
+import {surfaceWeather} from './daylight.mjs?v=143';
 
 // Height variation in metres on a mesh that has no UV set. The derivatives
 // are in view space, so this also follows curved and sloping furniture parts.

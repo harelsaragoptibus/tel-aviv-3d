@@ -1,6 +1,6 @@
-import {barePaving} from './cycle-siting.mjs?v=142';
-import { railShelter } from './rail-shelters.mjs?v=142';
-import { fixtureTiles } from './fixture-tiles.mjs?v=142';
+import {barePaving} from './cycle-siting.mjs?v=143';
+import { railShelter } from './rail-shelters.mjs?v=143';
+import { fixtureTiles } from './fixture-tiles.mjs?v=143';
 // Corrections to the building list, decided by looking at every doubtful footprint in the city's aerial photograph:
 // houses that are not there, sun roofs drawn as flats, sheds as tall as the tree beside them, wrong storeys. Data: fixes.json.
 import * as THREE from 'three';

@@ -1,8 +1,8 @@
 // Light of the phone edition: time of day, sky with clouds and stars, haze, sea, ground, and one sun with one small shadow map.
-import { daylight, weatherState, smooth, cityHour } from './daylight.mjs?v=142';
-import { previewSea } from './preview-sea.js?v=142';
-import { seaSheet } from './sky.js?v=142';
-import { HILL } from './phone-hill.js?v=142';
+import { daylight, weatherState, smooth, cityHour } from './daylight.mjs?v=143';
+import { previewSea } from './preview-sea.js?v=143';
+import { seaSheet } from './sky.js?v=143';
+import { HILL } from './phone-hill.js?v=143';
 
 const DAY = daylight(Date.UTC(2026, 2, 22, 6, 35)).dir; // the fixed day of the full map: a spring morning, the sun still low and warm
 // The same light as the full map on a phone (TOD in app.js): colour and strength of the sun, of the sky and of the light from the ground; ACES tone curve.
@@ -14,8 +14,10 @@ const TOD = {
 
 // The haze takes the colour of the sky just above the horizon in the same direction, so that land and sky meet without a line.
 export const SKY_GLSL = `
-  uniform vec3 uSun, uSunC, uSky, uGnd, uHor, uTop, uGlow; uniform float uNight, uLamps, uFog, uCloud, uTime;
+  uniform vec3 uSun, uSunC, uSky, uGnd, uHor, uTop, uGlow; uniform float uNight, uLamps, uFog, uCloud, uTime, uEnvOn; uniform samplerCube uEnv;
   vec3 skyAt(vec3 d) { float k = 1. - exp(-max(d.y, 0.) * 4.6), s = max(dot(d, uSun), 0.), s4 = s * s * s * s; return mix(uHor, uTop, k) + uGlow * (s4 * s4 * .5 + s4 * .16) * (1. - .7 * k); }
+  // what is seen in that direction from where the viewer stands: the real street (phone-mirror.js), or only the sky where it was not taken
+  vec3 envAt(vec3 d, float rough) { vec3 s = skyAt(vec3(d.x, abs(d.y), d.z)); if (uEnvOn < .5) return s; vec3 e = textureLod(uEnv, d, rough * 6.).rgb; e = pow(e, vec3(2.2)); return e * (1. + .5 * e); }
   vec3 haze(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v), f = d * uFog; return mix(c, skyAt(vec3(v.x / d, .012, v.z / d)), 1. - exp(-f * f)); }
   vec3 leafTone(vec3 c) { float g = dot(c, vec3(.3, .59, .11)); return mix(vec3(g), c, .66) * vec3(1.04, .90, .80); }
   float h21(vec2 p) { p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
@@ -34,7 +36,7 @@ export function createLight(THREE, { scene, camera, renderer, level, hill }) {
   const chunk = THREE.ShaderChunk; if (!chunk.shadowmap_pars_fragment.includes('getShadowSlow')) chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace('float getShadow(', 'float getShadowSlow(').replace(/#endif\s*$/, TAPS + '\n#endif\n');
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.16;
   const C = () => new THREE.Color(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-  const U = { uSun: { value: V(0, 1, 0) }, uSunC: { value: C() }, uSky: { value: C() }, uGnd: { value: C() }, uHor: { value: C() }, uTop: { value: C() }, uGlow: { value: C() }, uNight: { value: 0 }, uLamps: { value: 0 }, uFog: { value: .00016 }, uCloud: { value: .25 }, uTime: { value: 0 }, uHill: { value: null }, uHillAt: { value: new THREE.Vector4(hill.x0, hill.y0, hill.step, 0) } };
+  const U = { uSun: { value: V(0, 1, 0) }, uSunC: { value: C() }, uSky: { value: C() }, uGnd: { value: C() }, uHor: { value: C() }, uTop: { value: C() }, uGlow: { value: C() }, uNight: { value: 0 }, uLamps: { value: 0 }, uFog: { value: .00016 }, uCloud: { value: .25 }, uTime: { value: 0 }, uEnv: { value: null }, uEnvOn: { value: 0 }, uHill: { value: null }, uHillAt: { value: new THREE.Vector4(hill.x0, hill.y0, hill.step, 0) } };
   { const t = new THREE.DataTexture(hill.data, hill.w, hill.h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; U.uHill.value = t; }
   const lit = (extra) => Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), U, extra);
 
@@ -136,7 +138,7 @@ export function createLight(THREE, { scene, camera, renderer, level, hill }) {
         else if (vT.x < 3.5) { fine = big * .3 + .16 * (vnoise(p * 5.) - .5) * near; }
         else if (vT.x < 4.5) { fine = big * .45 + .2 * (vnoise(p * 3.1) - .5) * near; }
         c *= 1. + fine; vec3 l = uSky + uSunC * max(uSun.y, 0.) * sunlit(); c = c * l + (c * .5 + .02) * uLamps * vec3(1., .6, .28) * (vT.x > 1.5 && vT.x < 3.5 ? .16 : .03) * (.4 + 1.2 * vnoise(p * .05));
-        if (vT.x > 4.5 && vT.x < 5.5) { vec3 v = (cameraPosition - vW) / d; vec2 s = vec2(vnoise(p * .6 + uTime * .4) - .5, vnoise(p * .55 - uTime * .33 + 7.) - .5) * .09 * k; vec3 r = reflect(-v, normalize(vec3(s.x, 1., s.y))); r.y = abs(r.y); c = mix(c, skyAt(r), min(.7, .04 + .96 * pow(1. - max(v.y, 0.), 5.))) + uGlow * pow(max(dot(r, uSun), 0.), 120.) * .8; }
+        if (vT.x > 4.5 && vT.x < 5.5) { vec3 v = (cameraPosition - vW) / d; vec2 s = vec2(vnoise(p * .6 + uTime * .4) - .5, vnoise(p * .55 - uTime * .33 + 7.) - .5) * .09 * k; vec3 r = reflect(-v, normalize(vec3(s.x, 1., s.y))); r.y = abs(r.y); c = mix(c, envAt(r, .05), min(.8, .04 + .96 * pow(1. - max(v.y, 0.), 5.))) + uGlow * pow(max(dot(r, uSun), 0.), 120.) * .8; }
         gl_FragColor = vec4(haze(c, vW, cameraPosition), 1.);
         ${OUT}
       }` });

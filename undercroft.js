@@ -2,8 +2,8 @@
 // boxes, meters, pipes under the ceiling, wheeled bins, bicycles, washing on a rack, striped posts beside the cars. And the garden
 // walls of the yards: plaster that the rain has run down, a cap on top, a pier where a wall ends.
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tb, tor, mg, tone } from './furniture-kits.js?v=142';
-import { TYPICAL, rackGeo } from './typical.js?v=142';
+import { bx, cy, sp, ln, tb, tor, mg, tone } from './furniture-kits.js?v=143';
+import { TYPICAL, rackGeo } from './typical.js?v=143';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + 3.1) * 43758.5453), AL = 0x7d8386, lin = (a) => a.map((v) => v * v);
 const V = { w: 1, d: 1.5, h: 2.32 }; // the hall: a metre wide (stretched), a metre and a half deep
 // Mortar flares by roughly 25 mm at grade. Share the phone's two

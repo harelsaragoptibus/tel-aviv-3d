@@ -1,6 +1,6 @@
-import { promenadeBlocks, promenadeDetails, loungers } from './promenade.mjs?v=142';
-import { operaBlocks, operaDetails } from './opera-terraces.mjs?v=142';
-import { centreWings, geulaDetails } from './centre-wings.mjs?v=142';
+import { promenadeBlocks, promenadeDetails, loungers } from './promenade.mjs?v=143';
+import { operaBlocks, operaDetails } from './opera-terraces.mjs?v=143';
+import { centreWings, geulaDetails } from './centre-wings.mjs?v=143';
 
 // HaYarkon at HaRav Kook. Municipal building outlines, roof elevations and
 // IView2Ortho2023 orthophoto. The frame arrangement and materials are interpreted from

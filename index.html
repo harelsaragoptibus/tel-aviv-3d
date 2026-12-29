@@ -23,8 +23,8 @@
   } });
   document.head.append(map);
   function early(rel, href, as) { var l = document.createElement('link'); l.rel = rel; l.href = href; if (as) { l.as = as; l.crossOrigin = 'anonymous'; } document.head.append(l); }
-  if (!phone) return ['preview.js?v=142', 'app.js?v=142'].forEach(function (f) { early('modulepreload', f); });
-  ['phone.js?v=142', 'phone-panel.js?v=142', 'phone-words.js?v=142', 'find.js?v=142', three + 'build/three.module.min.js', three + 'examples/jsm/controls/MapControls.js', three + 'examples/jsm/controls/OrbitControls.js', 'phone-light.js?v=142', 'phone-city.js?v=142', 'phone-touch.js?v=142', 'phone-hill.js?v=142', 'daylight.mjs?v=142', 'preview-sea.js?v=142', 'sky.js?v=142'].forEach(function (f) { early('modulepreload', f); });
+  if (!phone) return ['preview.js?v=143', 'app.js?v=143'].forEach(function (f) { early('modulepreload', f); });
+  ['phone.js?v=143', 'phone-panel.js?v=143', 'phone-words.js?v=143', 'find.js?v=143', three + 'build/three.module.min.js', three + 'examples/jsm/controls/MapControls.js', three + 'examples/jsm/controls/OrbitControls.js', 'phone-light.js?v=143', 'phone-city.js?v=143', 'phone-touch.js?v=143', 'phone-hill.js?v=143', 'daylight.mjs?v=143', 'preview-sea.js?v=143', 'sky.js?v=143'].forEach(function (f) { early('modulepreload', f); });
   early('preload', 'preview/index.json?v=1', 'fetch'); early('preload', 'phone/hill.bin?v=1', 'fetch');
 })();
 </script>
@@ -122,7 +122,7 @@
 <div id="hint" class="card" data-i18n="hint">Drag to pan · right-drag to rotate · scroll to zoom</div>
 
 <script>
-document.write(document.documentElement.classList.contains('phone') ? '<script type="module" src="phone.js?v=142"><\/script>' : '<script type="module" src="preview.js?v=142"><\/script><script type="module" src="app.js?v=142"><\/script>');
+document.write(document.documentElement.classList.contains('phone') ? '<script type="module" src="phone.js?v=143"><\/script>' : '<script type="module" src="preview.js?v=143"><\/script><script type="module" src="app.js?v=143"><\/script>');
 </script>
 
 </html>

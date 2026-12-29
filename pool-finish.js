@@ -1,4 +1,4 @@
-import { surfaceWeather } from './daylight.mjs?v=142';
+import { surfaceWeather } from './daylight.mjs?v=143';
 
 // Reflection and lighting come from Lit. This shader only perturbs the
 // water normal in metres, before the common mirror and lamp calculations.

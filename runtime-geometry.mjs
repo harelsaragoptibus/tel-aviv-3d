@@ -1,6 +1,6 @@
-import { buildTile } from './geometry.mjs?v=142';
-import { bridgeArrays, landmarkArrays, streetArrays } from './mesh-arrays.mjs?v=142';
-import { landArrays } from './land-arrays.mjs?v=142';
+import { buildTile } from './geometry.mjs?v=143';
+import { bridgeArrays, landmarkArrays, streetArrays } from './mesh-arrays.mjs?v=143';
+import { landArrays } from './land-arrays.mjs?v=143';
 
 // Input is a private structured clone. Return only flat transferable arrays
 // and draw ranges, never the survey, scene, or simulation objects.

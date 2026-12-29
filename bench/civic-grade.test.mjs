@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { Kit } from '../towers.js';
-import { watch, hillAt, setHouses } from '../hill.js?v=142';
+import { watch, hillAt, setHouses } from '../hill.js?v=143';
 import { createCivic, applyCivic } from '../civic.js';
 import { civicGrade, addCivic } from '../civic-grade.mjs';
 
