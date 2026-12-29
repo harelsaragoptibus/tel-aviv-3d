@@ -1,7 +1,7 @@
 // Playground equipment as the city buys it today: round galvanised or robinia posts, powder-coated panels a few summers old, moulded
 // slides with real side walls, rope nets, rubber seats. Same names and sizes as the pieces of the municipal list in furniture-kits.js.
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tb, tor, mg, ext, tone } from './furniture-kits.js?v=142';
+import { bx, cy, sp, ln, tb, tor, mg, ext, tone } from './furniture-kits.js?v=143';
 const RED = 0x9c4034, SUN = 0xb98f3c, TEAL = 0x3d7078, BLUE = 0x3c5f86, LIME = 0x7f9150, STEEL = 0x9aa0a3, WOOD = 0x9b7b56, WOOD2 = 0x7d6244, ROPE = 0x2b3646, RUB = 0x1f2123, PALE = 0xcfc7b4, P2 = Math.PI * 2;
 const post = (x, z, h, c = STEEL, r = .052) => [cy(r, r, h, x, 0, z, c, 12), sp(r * 1.06, x, h, z, RUB, 1, .55, 1, 8), cy(r + .035, r + .045, .035, x, 0, z, 0x6d7173, 12)];
 const panel = (w, h, x, y, z, c, ry = 0, hole = .16) => { const s = new THREE.Shape(), R = .07, a = w / 2, b = h / 2; s.moveTo(-a + R, -b); s.lineTo(a - R, -b); s.quadraticCurveTo(a, -b, a, -b + R); s.lineTo(a, b - R); s.quadraticCurveTo(a, b, a - R, b); s.lineTo(-a + R, b); s.quadraticCurveTo(-a, b, -a, b - R); s.lineTo(-a, -b + R); s.quadraticCurveTo(-a, -b, -a + R, -b); if (hole) { const q = new THREE.Path(); q.absarc(0, .02, hole, 0, P2, true); s.holes.push(q); } const g = new THREE.ExtrudeGeometry(s, { depth: .018, bevelEnabled: false, curveSegments: 7 }).translate(0, 0, -.009); if (ry) g.rotateY(ry); g.translate(x, y + b, z); return tone(g, c); };

@@ -3,8 +3,8 @@
 // shows an earlier phase with three round cores and a hooked access court.
 // Keep its service loop, court, tree stands and public western entrance.
 // The equipment and exact gate positions represent the fit-out phase.
-import {ParkKit} from './luna-kit.mjs?v=142';
-import {crawler,tipper} from './site-plant.mjs?v=142';
+import {ParkKit} from './luna-kit.mjs?v=143';
+import {crawler,tipper} from './site-plant.mjs?v=143';
 
 // Limit stationary groups and pigeons to the garden between the two
 // buildings. Keep the full named plaza for the map and search.

@@ -1,6 +1,6 @@
-import {faces,mole} from './harbour.mjs?v=142';
+import {faces,mole} from './harbour.mjs?v=143';
 import * as THREE from 'three';
-import {bx,cy,ln,mg,sp,tor} from './furniture-kits.js?v=142';
+import {bx,cy,ln,mg,sp,tor} from './furniture-kits.js?v=143';
 
 // Old port crane, 1938. Pivot at OSM node 8264333595. The jib points
 // ESE in the orthophoto. Sizes, component colours and lighting inferred

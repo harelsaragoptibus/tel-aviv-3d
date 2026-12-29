@@ -1,14 +1,14 @@
-import {portRoof,warehouseBay} from './port-roofs.mjs?v=142';
-import {coveredPermit} from './eshkol-plan.mjs?v=142';
-import {clayCourse,ridgeCaps} from './ridge-tiles.mjs?v=142';
-import { roofPlanes, edgeKnots } from './roof-planes.mjs?v=142';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import {portRoof,warehouseBay} from './port-roofs.mjs?v=143';
+import {coveredPermit} from './eshkol-plan.mjs?v=143';
+import {clayCourse,ridgeCaps} from './ridge-tiles.mjs?v=143';
+import { roofPlanes, edgeKnots } from './roof-planes.mjs?v=143';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
 // Places with a look of their own: churches, the halls of Jaffa port, the Rabin Centre, a walled compound, and close to the
 // viewer painted roller doors (own abstract designs) and the triple arches of Ajami. Data: kinds.json (own, old, walled,
 // trees). Also the tiled hip roof laid on the real outline of a house, with an edge of its own thickness.
 import * as THREE from 'three';
-import { offsetRing } from './towers.js?v=142';
-import { bayOf } from './fronts.js?v=142';
+import { offsetRing } from './towers.js?v=143';
+import { bayOf } from './fronts.js?v=143';
 
 const fr = (x) => x - Math.floor(x), hs = (i, k = 0) => fr(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; }, ccw = (p) => (area(p) < 0 ? p.slice().reverse() : p);

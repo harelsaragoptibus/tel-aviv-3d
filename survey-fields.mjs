@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { observations } from './osm-buildings.mjs?v=142';
+import { observations } from './osm-buildings.mjs?v=143';
 
 // Keep explicit colours traceable, but allow for diffuse wall reflectance.
 // A 'white' tag does not mean 100 percent reflectance. Named colours

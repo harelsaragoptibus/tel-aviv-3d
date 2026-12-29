@@ -1,6 +1,6 @@
-import {surfaceWeather} from './daylight.mjs?v=142';
+import {surfaceWeather} from './daylight.mjs?v=143';
 import * as THREE from 'three';
-import {boxOf,area,edgeD,inPoly,hs} from './roof-layout.mjs?v=142';
+import {boxOf,area,edgeD,inPoly,hs} from './roof-layout.mjs?v=143';
 
 // Tel Aviv Port, not Jaffa Port. Indexed by the original building table.
 // [id, reported peak m, rise m, ridge bearing from east CCW, clerestory].

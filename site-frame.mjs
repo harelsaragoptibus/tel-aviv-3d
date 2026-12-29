@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {fieldXY,heading} from './eshkol-plan.mjs?v=142';
+import {fieldXY,heading} from './eshkol-plan.mjs?v=143';
 
 const structure=0x9d988c,brown=0x695542,slab=0xc5c0b2,panel=0xd4a73c;
 const iron=0x5b6061,rust=0x8b4934,red=0xaa4932,light=0xc7c7ba;

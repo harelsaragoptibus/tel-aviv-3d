@@ -1,9 +1,9 @@
-import {worker} from './worker.mjs?v=142';
+import {worker} from './worker.mjs?v=143';
 // Street sculptures and memorials from the municipal register (layer 606) and OpenStreetMap. The well-known ones are
 // built in their own form, after photographs and the 2022 aerial; the others are a plain mass of the recorded material.
 import * as THREE from 'three';
-import { tone, bx, cy, sp, ln, tb, tor, mg, ext } from './furniture-kits.js?v=142';
-import { MORE } from './sculptures-more.js?v=142';
+import { tone, bx, cy, sp, ln, tb, tor, mg, ext } from './furniture-kits.js?v=143';
+import { MORE } from './sculptures-more.js?v=143';
 const MAT = { steel: 0x7d8489, stainless: 0xbfc5c9, corten: 0x5d3424, bronze: 0x3c4238, stone: 0xcdc0a2, marble: 0xe6e2d8, basalt: 0x3f4042, granite: 0x86827e, concrete: 0xb5afa2, white: 0xebe7dc, glass: 0x9cc3c9, wood: 0x7a5537, alu: 0xc9cdcf, grc: 0xf0c419, red: 0xc02c26, blue: 0x2f64a6, yellow: 0xe8b925, black: 0x26282a, ceramic: 0x6e8f9e };
 const R = Math.PI / 180, put = (list, x, y, z, ry = 0, s = 1) => { const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)); return list.flat(9).map((g) => g.applyMatrix4(m)); };
 const hull = (pts, c) => { const g = new THREE.BufferGeometry(), v = []; for (const t of pts) for (const p of t) v.push(...p); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return tone(g, c); };

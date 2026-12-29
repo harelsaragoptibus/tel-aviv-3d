@@ -1,10 +1,10 @@
 // The light-rail works on Allenby: rough track concrete with cast joints, rail grooves with the rails in them, dug earth on both sides,
 // grey fences with printed sheets, and what stands about on such a site: pipes, pallets, cones, a skip, sacks, steel mats.
 import * as THREE from 'three';
-import { bx, cy, sp, ln, tor, mg, ext, tone } from './furniture-kits.js?v=142';
-import { TYPICAL } from './typical.js?v=142';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
-import {workHash as h,rootBreaks} from './allenby-site.mjs?v=142';
+import { bx, cy, sp, ln, tor, mg, ext, tone } from './furniture-kits.js?v=143';
+import { TYPICAL } from './typical.js?v=143';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
+import {workHash as h,rootBreaks} from './allenby-site.mjs?v=143';
 const KIT = {
   cone: [TYPICAL.cone[0], 60], pallet: [TYPICAL.pallet[0], 30],
   pipes: [() => mg([...[0, 1, 2, 3].map((i) => pipe(-.33 + i * .22, .11, 0x23262a, 0x2f5f9a)), ...[0, 1, 2].map((i) => pipe(-.22 + i * .22, .30, 0x23262a, 0x2f5f9a)), ...[-1.4, 1.4].map((x) => bx(.08, .06, 1.1, x, 0, 0, 0x8a6b45))]), 16],

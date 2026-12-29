@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {inZone} from './eshkol-plan.mjs?v=142';
-import {roadbeds} from './sde-ground.mjs?v=142';
+import {inZone} from './eshkol-plan.mjs?v=143';
+import {roadbeds} from './sde-ground.mjs?v=143';
 
 // Long, fluted piles waiting for sampling and short conical heaps beside
 // the access tracks. Regions interpreted from the northern aerial of

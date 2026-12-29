@@ -38,7 +38,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') console.warn(m.text().slice(0, 500)); });
   const at = await page.goto(origin + '/');
   if (!at.ok()) throw new Error('Local bake page unavailable');
-  const data = await page.evaluate(async () => (await import('/scripts/trees/far_page.js?v=142')).bakeFarTrees());
+  const data = await page.evaluate(async () => (await import('/scripts/trees/far_page.js?v=143')).bakeFarTrees());
   for (const name of ['colour', 'normal']) {
     const bytes = Buffer.from(data[name], 'base64');
     if (bytes.length !== data.w * data.h * 4) throw new Error('Incomplete ' + name + ' atlas');

@@ -1,4 +1,4 @@
-import { vertexStage } from './shader-stage.mjs?v=142';
+import { vertexStage } from './shader-stage.mjs?v=143';
 // The road lies one kerb lower than the pavement. The map stays flat: places, routes, walkers and picking know nothing of it.
 // Only the picture does, near the viewer and far away alike:
 // - the asphalt (SK_ROAD) keeps its outline in the plane of the pavement, which is the hole one looks into, but each of its points is taken
@@ -7,7 +7,7 @@ import { vertexStage } from './shader-stage.mjs?v=142';
 // - paint (SK_PAINT) and all that stands or drives sink by what a map of the drawn asphalt round the viewer says about their place;
 // - all other flat layers (SK_OFF) stay where they are; streets.js draws the kerb stones between the two levels.
 import * as THREE from 'three';
-import { DEPTH } from './kerb-profile.mjs?v=142';
+import { DEPTH } from './kerb-profile.mjs?v=143';
 export const SINK = DEPTH; // metres from the top of a kerb to the road
 const SIDE = 192, PX = 1536, STEP = 12, UNIT = 31; // the map: 12.5 cm a pixel, moved on every 12 m; a texture unit of its own
 export const sinkFor = (dist, on = true) => { if (!on) return 0; const t = Math.max(0, Math.min(1, (dist - 120) / 140)); return SINK * (1 - t * t * (3 - 2 * t)); }; // from the air 12 cm are less than a pixel

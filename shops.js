@@ -1,5 +1,5 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
-import { seatCopies } from './hill.js?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
+import { seatCopies } from './hill.js?v=143';
 // Real shop names over real shop fronts: the city's business licence register, street level only (shops.json), and shops
 // mapped in OpenStreetMap that the register lacks (fronts.json). fronts.js gives each name its bay. The nearest signs share one text atlas, so the city's five thousand names cost one small texture.
 import * as THREE from 'three';

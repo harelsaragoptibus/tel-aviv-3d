@@ -1,6 +1,6 @@
-import {area,boxOf,hs,inPoly} from './roof-layout.mjs?v=142';
-import {offsetRing} from './towers.js?v=142';
-import {houseTone} from './houses.js?v=142';
+import {area,boxOf,hs,inPoly} from './roof-layout.mjs?v=143';
+import {offsetRing} from './towers.js?v=143';
+import {houseTone} from './houses.js?v=143';
 
 // Buildings with OSM outlines outside the municipal register. Keep
 // style=0, year=0 and the original estimated-height flag. The decisions

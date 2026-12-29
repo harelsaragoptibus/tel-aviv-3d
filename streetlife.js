@@ -1,15 +1,15 @@
-import { inViewer } from './viewer-space.mjs?v=142';
-import {insideLot,parkingLines,lotJobs} from './parking-plan.mjs?v=142';
-import {distantParking} from './distant-parking.mjs?v=142';
-import {neighbourhoodWork, splitPath, widen} from './pavement-paths.mjs?v=142';
-import { carBody, roofBoxes } from './car-finish.js?v=142';
-import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=142';
-import { shadowShape } from './casters.mjs?v=142';
+import { inViewer } from './viewer-space.mjs?v=143';
+import {insideLot,parkingLines,lotJobs} from './parking-plan.mjs?v=143';
+import {distantParking} from './distant-parking.mjs?v=143';
+import {neighbourhoodWork, splitPath, widen} from './pavement-paths.mjs?v=143';
+import { carBody, roofBoxes } from './car-finish.js?v=143';
+import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=143';
+import { shadowShape } from './casters.mjs?v=143';
 // Parked cars and people on the pavements around the viewer.
 // Published CC BY car models (see scripts/cars and the README). Order and weights come from the packed metadata.
 // People: Microsoft Rocketbox avatars (MIT), thinned, with a recorded walk stored as positions per frame.
 import * as THREE from 'three';
-import { dress, cloth, wear, armature, ARM_VERT, parties, locate, tangents, Manners, PERSON } from './passers.js?v=142';
+import { dress, cloth, wear, armature, ARM_VERT, parties, locate, tangents, Manners, PERSON } from './passers.js?v=143';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453);
 // what is actually parked on an Israeli street: mostly white, silver and grey
 export const PAINT = [[.68, .69, .69], [.71, .705, .68], [.64, .655, .67], [.46, .475, .49], [.40, .41, .42], [.20, .21, .225], [.115, .12, .13], [.014, .014, .016], [.024, .027, .036], [.026, .055, .15], [.24, .012, .014], [.36, .335, .285], [.055, .095, .10]];
@@ -25,7 +25,7 @@ export async function loadStreetModels(v) {
   return { ch, ph };
 }
 
-import { seatWalkCycle } from './contact.mjs?v=142';
+import { seatWalkCycle } from './contact.mjs?v=143';
 export function decodeCar(l, cb) {
   let o = l.o; const take = (T, n, b) => { const a = new T(cb, o, n*b/T.BYTES_PER_ELEMENT); o += Math.ceil(n * b / 4) * 4; return a; };
   const p = take(Int16Array, l.v, 6), n = take(Int8Array, l.v, 4), u = take(Uint16Array, l.v, 4), i = take(Uint16Array, l.i, 2);

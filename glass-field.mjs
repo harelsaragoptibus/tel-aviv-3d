@@ -2,9 +2,9 @@
 // are uploaded. No additional scene render, cube cameras or depth pass.
 // Columns hold top, ground floor, reflectance and a material/seed byte.
 import * as THREE from 'three';
-import {vehicleField,TRAFFIC_GLSL} from './reflected-traffic.mjs?v=142';
-import {tileClass} from './tile-memory.mjs?v=142';
-import {reflectedCity} from './reflected-city.mjs?v=142';
+import {vehicleField,TRAFFIC_GLSL} from './reflected-traffic.mjs?v=143';
+import {tileClass} from './tile-memory.mjs?v=143';
+import {reflectedCity} from './reflected-city.mjs?v=143';
 const N=320, pitch=2, half=N*pitch/2;
 const bytes=N*N*4;
 

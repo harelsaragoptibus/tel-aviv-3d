@@ -1,4 +1,4 @@
-import { fillSurface } from './surface-edge.mjs?v=142';
+import { fillSurface } from './surface-edge.mjs?v=143';
 
 // The square class map is followed by a smaller bearing field, padded
 // to the same width. Preserve those rows verbatim through downsampling.
@@ -44,7 +44,7 @@ function local(data) {
 }
 function start() {
   if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return null;
-  return new Worker(new URL('./surface-worker.mjs?v=142', import.meta.url), { type: 'module' });
+  return new Worker(new URL('./surface-worker.mjs?v=143', import.meta.url), { type: 'module' });
 }
 
 // Keep only one expanded RGBA image at a time. Fetches can finish out of

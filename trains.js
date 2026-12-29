@@ -1,11 +1,11 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
 // The trains of Israel Railways, from their own reports in the live feed. Every ride of operator 2 whose points lie along the railway is
 // a train (the feed's vehicle is the train number); one whose points do not is a replacement bus and stays with the buses. A train is
 // laid onto the mapped tracks: the likeliest chain of tracks through all its reports, on the left as Israel Railways runs, and between
 // two reports it moves along that chain by the times and speeds reported. Where the feed says nothing, nothing is drawn.
 import * as THREE from 'three';
-import { rideLevel } from './level.js?v=142';
-import { trainKit, LEN } from './trains-kit.js?v=142';
+import { rideLevel } from './level.js?v=143';
+import { trainKit, LEN } from './trains-kit.js?v=143';
 
 const CELL = 40, REACH = 26, GAP = 270, EXT = 340, V_MAX = 48; // metres; seconds without a report after which the train is not drawn; metres of track known beyond both ends; m/s
 const NEAR = 45, BOGIE = { hcEnd: 9.3, hcMid: 9.3, dd: 9.6, ddCab: 9.6, traxx: 5.2, jt42: 5.6 };

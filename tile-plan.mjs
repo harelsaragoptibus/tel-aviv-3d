@@ -1,6 +1,6 @@
-import { shadowShell } from './shadow-shell.mjs?v=142';
-import { curvedEdges } from './geometry.mjs?v=142';
-import { homeRoofs } from './roof-layout.mjs?v=142';
+import { shadowShell } from './shadow-shell.mjs?v=143';
+import { curvedEdges } from './geometry.mjs?v=143';
+import { homeRoofs } from './roof-layout.mjs?v=143';
 
 // Compute the city-wide inputs for roofs and street life without triangulating
 // distant walls. Bounds include setbacks, sloping towers and open ground floors.

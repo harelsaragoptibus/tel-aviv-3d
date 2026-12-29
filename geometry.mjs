@@ -1,4 +1,4 @@
-import { homeRoofs, boxOf } from './roof-layout.mjs?v=142';
+import { homeRoofs, boxOf } from './roof-layout.mjs?v=143';
 // Geometry kernels shared by module workers and the no-worker fallback.
 // No DOM, renderer or scene objects cross the worker boundary.
 export const signedArea = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };

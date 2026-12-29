@@ -1,7 +1,7 @@
-import {bridgeFinish} from './projected-detail.mjs?v=142';
-import { bridgeArrays } from './mesh-arrays.mjs?v=142';
+import {bridgeFinish} from './projected-detail.mjs?v=143';
+import { bridgeArrays } from './mesh-arrays.mjs?v=143';
 import * as THREE from 'three';
-import { Column } from './packed-columns.mjs?v=142';
+import { Column } from './packed-columns.mjs?v=143';
 
 // Store each corner once and each colour once per quad. Recreate the original
 // six vertices so non-planar quads keep both of their flat face normals.

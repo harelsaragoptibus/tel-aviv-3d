@@ -1,6 +1,6 @@
-import { exteriorEdge } from './exterior-edge.mjs?v=142';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
-import { seatCopies } from './hill.js?v=142';
+import { exteriorEdge } from './exterior-edge.mjs?v=143';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
+import { seatCopies } from './hill.js?v=143';
 // What a building is for, and the form that goes with it: offices, workshops, garages, halls, schools, kindergartens,
 // hospitals, synagogues, hotels, malls, car parks. Data: kinds.json (use from the municipal register of business
 // premises, OpenStreetMap and the school layers; courtyards, hall roofs, solar fields and sails read off the aerial).
@@ -8,13 +8,13 @@ import { seatCopies } from './hill.js?v=142';
 // roof plant, pitched, sawtooth and barrel roofs, courtyards, set-back top floors, shade sails, doors and canopies.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { offsetRing } from './towers.js?v=142';
-import { houseTone, calm } from './houses.js?v=142'; // tones by age and quarter
-import { buildPlaces, createNear } from './quarters.js?v=142'; // churches, port halls, painted doors
+import { offsetRing } from './towers.js?v=143';
+import { houseTone, calm } from './houses.js?v=143'; // tones by age and quarter
+import { buildPlaces, createNear } from './quarters.js?v=143'; // churches, port halls, painted doors
 
 const SKIN = 11, SOLID = 6, PLASTER = 9;
-import { fr, hs, clamp, pick, area, inPoly, edgeD, boxOf } from './roof-layout.mjs?v=142';
-export { boxOf, homeRoofs } from './roof-layout.mjs?v=142';
+import { fr, hs, clamp, pick, area, inPoly, edgeD, boxOf } from './roof-layout.mjs?v=143';
+export { boxOf, homeRoofs } from './roof-layout.mjs?v=143';
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), hex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
 const shade = (h, k) => hex(rgb(h).map((v) => v * k));
 // ---- looks: glass, wall, accent; c module, p pier, s sill, t head, u panes, n fins, k balconies, m flags (see towers.js)

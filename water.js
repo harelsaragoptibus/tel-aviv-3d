@@ -1,4 +1,4 @@
-import { swimmingSurface } from './pool-finish.js?v=142';
+import { swimmingSurface } from './pool-finish.js?v=143';
 // Pools, ponds, fountains and planted basins, each drawn as what the aerial photograph shows (pools.json), not as a blue patch.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

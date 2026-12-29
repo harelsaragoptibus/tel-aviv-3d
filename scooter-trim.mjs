@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { part, tube, box } from './rides.js?v=142';
+import { part, tube, box } from './rides.js?v=143';
 
 const brushed = { metal:.81, rough:.31 }, mirror = { metal:.94, rough:.12 };
 const lens = { rough:.14 }, rubber = { rough:.85 };

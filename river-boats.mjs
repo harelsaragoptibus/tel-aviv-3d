@@ -1,7 +1,7 @@
 import * as T from 'three';
-import * as K from './beachkit.js?v=142';
-import {riverWake} from './river-wake.mjs?v=142';
-import {Kit} from './towers.js?v=142';
+import * as K from './beachkit.js?v=143';
+import {riverWake} from './river-wake.mjs?v=143';
+import {Kit} from './towers.js?v=143';
 
 // River reaches in map metres taken from cross-sections of the two
 // water polygons. Individual craft and launch times are illustrative.

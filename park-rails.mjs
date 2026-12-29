@@ -2,7 +2,7 @@
 // do not contain vertical geometry. Bridge layers, the 35.5m shuttle peak,
 // track type and crossing order constrain these illustrative curves.
 import * as T from 'three';
-import {shuttle,family,spin} from './luna-plan.mjs?v=142';
+import {shuttle,family,spin} from './luna-plan.mjs?v=143';
 const at=(xy,h)=>new T.Vector3(xy[0],h,-xy[1]);
 const mapPoint=(p,q,t,h)=>at([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t],h);
 export function shuttleRoute(){

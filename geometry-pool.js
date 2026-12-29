@@ -1,6 +1,6 @@
-import { planTile } from './tile-plan.mjs?v=142';
-import { evenLamps } from './night.js?v=142';
-import { buildTile, fitCrowns } from './geometry.mjs?v=142';
+import { planTile } from './tile-plan.mjs?v=143';
+import { evenLamps } from './night.js?v=143';
+import { buildTile, fitCrowns } from './geometry.mjs?v=143';
 
 // Each lane has at most one outstanding tile. Keep the small input available
 // for recovery if a worker fails to start, stalls or cannot clone a record.
@@ -15,7 +15,7 @@ export function geometryPool(three, mobile, yieldBatch) {
       worker = null;
     }
     try {
-      worker = new Worker(new URL('./geometry-worker.js?v=142', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./geometry-worker.js?v=143', import.meta.url), { type: 'module' });
     } catch (error) {
       console.warn('Geometry worker unavailable', error);
     }

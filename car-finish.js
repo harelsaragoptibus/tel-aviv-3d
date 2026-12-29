@@ -1,12 +1,12 @@
-import {phoneField} from './glass-field.mjs?v=142';
-import { carCoat } from './vehicle-finish.js?v=142';
+import {phoneField} from './glass-field.mjs?v=143';
+import { carCoat } from './vehicle-finish.js?v=143';
 // The finish of the cars: lacquer, glass, lamps, plates and tyres as they look from two to ten metres.
 // One set of shader pieces for four materials: the body (all distances), and, close to the viewer only, the real cabin and
 // the clear panes over it. The street round the car comes from the shared probe (bus-models.js); its light from the scene.
 //   aKind of a vertex: 0 body, 1 window, 2 lamp, 3 wheel, 4 tyre, -2 number plate, -3 mirror glass, -4 lamp cover
 import * as THREE from 'three';
-import { carDetails } from './car-details.js?v=142';
-import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=142';
+import { carDetails } from './car-details.js?v=143';
+import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=143';
 
 export const REACH = 12; // metres from the eye within which a car has its real cabin and clear glass
 export const finishU = { uCarEye: { value: new THREE.Vector3(1e6, 0, 0) }, uCarReach: { value: 0 }, uCarInk: { value: null }, uCarTime: { value: 0 } };

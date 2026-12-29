@@ -1,4 +1,4 @@
-import { uploadSpan, uploadPrefix } from './dynamic-buffers.mjs?v=142';
+import { uploadSpan, uploadPrefix } from './dynamic-buffers.mjs?v=143';
 
 // Vehicle and pedestrian writers regenerate a prefix each tick, even for
 // parked vehicles. Compare the actual Float32 bits so nearly equal positions

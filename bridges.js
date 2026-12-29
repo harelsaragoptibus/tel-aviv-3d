@@ -1,21 +1,21 @@
-import {marinaApproach} from './boathouse.mjs?v=142';
-import {excavations} from './eshkol-plan.mjs?v=142';
-import {riverSilt,laidStone} from './site-finish.mjs?v=142';
-import {siteCut} from './site-plan.mjs?v=142';
-import {siteWorks} from './vertical-city.mjs?v=142';
-import {channelDepth,sideRun} from './channel-section.mjs?v=142';
-import {channelWater} from './channel-water.mjs?v=142';
-import {parkMast} from './mesila-section.mjs?v=142';
-import { positionBox } from './geometry-steps.mjs?v=142';
-import { Column } from './packed-columns.mjs?v=142';
-import { BridgeTile } from './bridge-tile.mjs?v=142';
+import {marinaApproach} from './boathouse.mjs?v=143';
+import {excavations} from './eshkol-plan.mjs?v=143';
+import {riverSilt,laidStone} from './site-finish.mjs?v=143';
+import {siteCut} from './site-plan.mjs?v=143';
+import {siteWorks} from './vertical-city.mjs?v=143';
+import {channelDepth,sideRun} from './channel-section.mjs?v=143';
+import {channelWater} from './channel-water.mjs?v=143';
+import {parkMast} from './mesila-section.mjs?v=143';
+import { positionBox } from './geometry-steps.mjs?v=143';
+import { Column } from './packed-columns.mjs?v=143';
+import { BridgeTile } from './bridge-tile.mjs?v=143';
 // Roads, tracks and paths above each other: the walled channel of the Ayalon with its lanes, railway and stream, the slip roads in and out
 // of it, the viaduct over the Yarkon and Rokach, the streets that pass over, and every bridge of the city that is raised. The heights
 // live in level.js (setDecks); this file takes the affected pieces out of the flat street layers, draws them at their height, and builds
 // what holds them: walls, slabs, piers, parapets, barriers, sign gantries, overhead line, lamp masts.
 import * as THREE from 'three';
-import { shoulder } from './ramp-crossings.mjs?v=142';
-import { setDecks, bodyLevel } from './level.js?v=142';
+import { shoulder } from './ramp-crossings.mjs?v=143';
+import { setDecks, bodyLevel } from './level.js?v=143';
 
 const LAY = { sidewalk: 0, walk: 1, plazaWalk: 1, tramBed: 1, ballast: 1, cycle: 2, asphalt: 3, motorway: 4, kerb: 2.5, kerbK: 2.5, kerbD: 2.5, kerbFace: 2.6, /* under the asphalt, as in town: where a link road runs into the street, the street lies over its kerbs */ tact: 6, bike: 6, rail: 7, mark: 8, zebra: 8, arrow: 8, yell: 8 };
 const TUNNEL = new Set([14330, 753]); // Shtrit and Wallenberg Streets, which pass below Pinhas Rosen in a tunnel that the road data leave out

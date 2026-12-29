@@ -1,4 +1,4 @@
-import { surfaceWeather } from './daylight.mjs?v=142';
+import { surfaceWeather } from './daylight.mjs?v=143';
 
 // Paint is a dielectric top coat even over a metal body. Cut aluminium,
 // the elastic tread and the painted hub belong to different finishes.

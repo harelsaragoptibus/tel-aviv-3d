@@ -1,15 +1,15 @@
-import {bindShape,geometryBinding} from './instance-bindings.mjs?v=142';
+import {bindShape,geometryBinding} from './instance-bindings.mjs?v=143';
 // What stands on the roofs. Three things for the whole town, drawn simply from afar and fully round the viewer:
 // water heaters, stair houses and their plant rooms. And round the viewer only, worked out block by block as the
 // view moves: parapet copings, pipes, vent stacks, condensers, aerials, dishes, pergolas, washing lines, pots, junk.
 // What a roof carries follows from the age, the height and the use of the house. Image-based positions have priority, then estimates use the hash of the
 // building number; the heaters turn to the south, the dishes to the south-west, as in the real town.
-import { shadowShape } from './casters.mjs?v=142';
+import { shadowShape } from './casters.mjs?v=143';
 import * as THREE from 'three';
-import { roofSeat, roofContacts, solarFinish } from './roof-mount.mjs?v=142';
+import { roofSeat, roofContacts, solarFinish } from './roof-mount.mjs?v=143';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
-import { hs, pick, area, inPoly, edgeD, boxOf, homeRoofs, stairSpan } from './roof-layout.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
+import { hs, pick, area, inPoly, edgeD, boxOf, homeRoofs, stairSpan } from './roof-layout.mjs?v=143';
 
 const R_HEAT = 105, R_ROOM = 130, R_KIT = 170, R_LOW = 120, R_CELL = 735, CELL = 150, SLOTS = 88, SLOT = 1500; // metres; R_LOW: pipes, vents and copings, too thin to be seen farther off; the last two: blocks held at once, and simple boxes in one block
 const tone = (g, c) => { for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (g.index) g = g.toNonIndexed(); const k = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };

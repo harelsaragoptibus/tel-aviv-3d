@@ -1,5 +1,5 @@
-import {nordauRows,nordauExtra} from './nordau-crowns.mjs?v=142';
-import {sightings} from './palm-sightings.mjs?v=142';
+import {nordauRows,nordauExtra} from './nordau-crowns.mjs?v=143';
+import {sightings} from './palm-sightings.mjs?v=143';
 
 // Only trees with inferred species. Dated sources and limitations in
 // README. Local refinements use the kerb, alternating round / pinnate

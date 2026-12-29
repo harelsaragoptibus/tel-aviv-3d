@@ -1,7 +1,7 @@
-import { runtimeGeometry } from './runtime-geometry.mjs?v=142';
-import { planTile } from './tile-plan.mjs?v=142';
-import { evenLamps } from './night.js?v=142';
-import { buildTile, fitCrowns } from './geometry.mjs?v=142';
+import { runtimeGeometry } from './runtime-geometry.mjs?v=143';
+import { planTile } from './tile-plan.mjs?v=143';
+import { evenLamps } from './night.js?v=143';
+import { buildTile, fitCrowns } from './geometry.mjs?v=143';
 
 // Workers have no document import map. Use the exact URL resolved by the page.
 let three;

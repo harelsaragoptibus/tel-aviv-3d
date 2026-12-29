@@ -1,4 +1,4 @@
-import {half,depth,rand,placeCraft,craftIndex} from './fair-layout.mjs?v=142';
+import {half,depth,rand,placeCraft,craftIndex} from './fair-layout.mjs?v=143';
 
 // Small stalls in the artists' market. Positive v is the public side.
 // Geometry is in metres and batches with the existing street materials.

@@ -1,16 +1,16 @@
-import {downpipeBase, displayFits} from './front-clearance.mjs?v=142';
-import { uploadInstances } from './dynamic-buffers.mjs?v=142';
-import { turns } from './turns.mjs?v=142';
+import {downpipeBase, displayFits} from './front-clearance.mjs?v=143';
+import { uploadInstances } from './dynamic-buffers.mjs?v=143';
+import { turns } from './turns.mjs?v=143';
 // Real depth on the houses around the viewer: balconies with parapets or railings, window frames and sills, roller
 // shutter boxes, air conditioners, shop awnings, planters and drainpipes. The wall shader decides where the openings
 // are; this puts solid things exactly on them. Built per building once, drawn only near the viewer.
-import { shadowShape } from './casters.mjs?v=142';
+import { shadowShape } from './casters.mjs?v=143';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { openAt, edgeOf, skH } from './skin.js?v=142';
-import { balconyKits, weather, glassMat } from './balconies.js?v=142'; // slabs, railings and what stands on balconies
-import { bayOf } from './fronts.js?v=142';
-import { laundryGeometry, lampGlow, FACT } from './entrances.js?v=142';
+import { openAt, edgeOf, skH } from './skin.js?v=143';
+import { balconyKits, weather, glassMat } from './balconies.js?v=143'; // slabs, railings and what stands on balconies
+import { bayOf } from './fronts.js?v=143';
+import { laundryGeometry, lampGlow, FACT } from './entrances.js?v=143';
 
 const fr = (x) => x - Math.floor(x), h1 = (n) => fr(Math.sin(n) * 43758.5453123);
 const box = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); return tone(g, c); };
@@ -58,7 +58,7 @@ function kits() {
     ]),
   };
 }
-import { frontRange } from './local-optics.mjs?v=142';
+import { frontRange } from './local-optics.mjs?v=143';
 export function createFacades(ctx) { // ctx: world, Lit, grain(mat), cells(x, y, r) -> buildings, street(x, y) -> asphalt nearby, blocked(x, y) -> cannot stand there, lowq
   const R = ctx.lowq ? 55 : 150, CAP = ctx.lowq ? { mid: 200, capR: 160, capL: 160, louvreFar: 200, solid: 260, rail: 260, pane: 200, frame: 0, shutter: 500, ac: 260, awning: 80, crates: 20, rack: 12, plant: 120, pipe: 160 } : { mid: 1500, capR: 900, capL: 900, louvre: 900, louvreFar: 2600, screen: 420, leafs: 1500, strip: 700, laundry: 240, solid: 10, rail: 900, pane: 10, sill: 6000, shutter: 3000, slab: 3600, para: 5200, low: 1800, bars: 5200, tubes: 2600, gpane: 3600, ghold: 3600, glaz: 1500, glazf: 1500, closet: 260, chair: 420, dryer: 200, shade: 260, ac: 2600, awning: 700, crates: 150, rack: 90, plant: 1500, pipe: 1400 };
   const mat = weather(lampGlow(ctx.grain(new ctx.Lit({ vertexColors: true }))), ctx.lowq), glass = ctx.lowq ? null : glassMat(ctx.Lit), cloth = lampGlow(new ctx.Lit({ vertexColors: true, side: THREE.DoubleSide })), K = { ...kits(), ...(ctx.lowq ? {} : balconyKits()) }, M = {}; if (!ctx.lowq) delete K.frame;

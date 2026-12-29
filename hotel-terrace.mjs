@@ -1,6 +1,6 @@
-import {builder,fans,palmTrunk} from './trees.js?v=142';
-import {offsetRing} from './towers.js?v=142';
-import {roofFits,roofRect,roofSeparation,hs} from './roof-layout.mjs?v=142';
+import {builder,fans,palmTrunk} from './trees.js?v=143';
+import {offsetRing} from './towers.js?v=143';
+import {roofFits,roofRect,roofSeparation,hs} from './roof-layout.mjs?v=143';
 
 // UV coordinates are metres on the common hotel baseline. The pool
 // footprints come from areas.json. Rows and furniture are interpretations

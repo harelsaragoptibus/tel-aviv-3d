@@ -2,7 +2,7 @@
 // straight canopy belongs to the foyer. This higher, fan-shaped cover
 // sits a full bay behind the white service roof. Both curved edges were
 // traced on the municipal ortho. The crossfall between them is estimated.
-import {T} from './habima-kit.js?v=142';
+import {T} from './habima-kit.js?v=143';
 
 export function hallPoint(t,r){
   const s=t*t;

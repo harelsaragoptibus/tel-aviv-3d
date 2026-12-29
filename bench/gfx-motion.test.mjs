@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { motionRows } from '../motion-rows.mjs?v=142';
-import { shadowShape, forgetCaster } from '../casters.mjs?v=142';
+import { motionRows } from '../motion-rows.mjs?v=143';
+import { shadowShape, forgetCaster } from '../casters.mjs?v=143';
 
 function put(m, i, x, y, z, angle = 0) {
   m[16*i] = Math.cos(angle); m[16*i+2] = -Math.sin(angle);
@@ -65,7 +65,7 @@ test('empty and frozen shadow passes leave the city queue and cached sun untouch
   const original = globalThis.location;
   globalThis.location = { search: '' };
   t.after(() => { if (original === undefined) delete globalThis.location; else globalThis.location = original; });
-  const { createPlace, extras } = await import('../place.js?v=142');
+  const { createPlace, extras } = await import('../place.js?v=143');
   const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), extra = new THREE.DirectionalLight();
   const moving = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
   const fixed = new THREE.InstancedMesh(moving.geometry, moving.material, 1);

@@ -1,6 +1,6 @@
-import {includesBall,includesBox} from './elevation-range.mjs?v=142';
+import {includesBall,includesBox} from './elevation-range.mjs?v=143';
 import * as THREE from 'three';
-import { hillBall, hillBox } from './hill.js?v=142';
+import { hillBall, hillBox } from './hill.js?v=143';
 
 // Project the complete camera frustum into the directional light's texture.
 // Its convex hull covers every visible receiver at every height. Include

@@ -1,161 +1,161 @@
-import { streetNear } from './viewer-space.mjs?v=142';
-import {shelterInLane} from './cycle-siting.mjs?v=142';
-import {fleetView} from './fleet-view.mjs?v=142';
-import {createLabelLayout,vehicleAnchor} from './route-labels.mjs?v=142';
-import {bindShape} from './instance-bindings.mjs?v=142';
-import {buildPark,lunaOutline,parkRoutes,trackTreeScale} from './luna.js?v=142';
-import {waterBody} from './water-base.mjs?v=142';
-import {distantChassis} from './fleet-distance.mjs?v=142';
-import {loadMatches} from './route-matches.mjs?v=142';
-import {isRefuge} from './traffic-refuge.mjs?v=142';
-import {edgeSearch} from './edge-search.mjs?v=142';
-import { skyProbe } from './sky-probe.js?v=142';
-import {stopRange} from './stop-range.mjs?v=142';
-import { wetGLSL, film } from './damp.js?v=142';
-import { fairPaint } from './street-section.mjs?v=142';
-import { createCab } from './cab.js?v=142';
-import { distantRoads, roadGround } from './road-distance.mjs?v=142';
-import { horizonPalette, horizonVolume } from './horizon-skin.mjs?v=142';
-import { phoneField, WINDOW_FIELD } from './glass-field.mjs?v=142';
-import { reflectedCity } from './reflected-city.mjs?v=142';
-import { horizonFacades } from './horizon-facades.mjs?v=142';
-import { districtShadows } from './district-shadows.mjs?v=142';
-import { createPace } from './pace.mjs?v=142';
-import { notNear, shadowShape } from './casters.mjs?v=142';
-import { attachedCoach } from './driver-field.mjs?v=142';
-import { articulatedDoors } from './bus-sizes.js?v=142';
-import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=142';
-import { trimRoadMarks } from './street-paint.mjs?v=142';
-import { followDisplay as followRaw, evenly, forgiving } from './frame-pacing.mjs?v=142';
-import { finishBounds } from './geometry-steps.mjs?v=142';
-import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=142';
-import { simulationAssets } from './simulation-assets.mjs?v=142';
-import { readCollectors } from './collector-plan.mjs?v=142';
-import { ordinaryRoofs } from './beyond.mjs?v=142';
-import {roofLightU,roofLighting,roofLightingPass} from './roof-light.mjs?v=142';
-import { createRooftops } from './rooftops.js?v=142'; // heaters, stair houses, pipes, aerials and the rest
-import { ROOF_GLSL, tiled, haze, thin } from './roof-skin.js?v=142';
-import { roofPages } from './roof-pages.mjs?v=142';
-import { neighborhood, fetchLayer } from './neighborhood.mjs?v=142';
-import { surveys, loadPacked } from './packed-assets.mjs?v=142';
-import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=142';
-import { loadDistricts } from './road-districts.mjs?v=142';
-import { spatialStream } from './spatial-stream.mjs?v=142';
-import { Strip } from './packed-columns.mjs?v=142';
-import { streetGrids, routeCell } from './street-grids.mjs?v=142';
-import { loadArteries } from './arterial-plan.mjs?v=142';
-import { loadLanes } from './lane-plan.mjs?v=142';
-import { loadPlan, decodePlan, surveyId, offsetTree, lampLayoutId, lampClearance } from './tree-plan.mjs?v=142';
-import { roadClearance } from './clearance.mjs?v=142';
-import { warmGPU, warmRest } from './gpu-warmup.mjs?v=142';
-import { skipEmptyBatches } from './instance-updates.mjs?v=142';
-import { closeVisibility } from './close-visibility.mjs?v=142';
-import { surfacePages } from './surface-pages.mjs?v=142';
+import { streetNear } from './viewer-space.mjs?v=143';
+import {shelterInLane} from './cycle-siting.mjs?v=143';
+import {fleetView} from './fleet-view.mjs?v=143';
+import {createLabelLayout,vehicleAnchor} from './route-labels.mjs?v=143';
+import {bindShape} from './instance-bindings.mjs?v=143';
+import {buildPark,lunaOutline,parkRoutes,trackTreeScale} from './luna.js?v=143';
+import {waterBody} from './water-base.mjs?v=143';
+import {distantChassis} from './fleet-distance.mjs?v=143';
+import {loadMatches} from './route-matches.mjs?v=143';
+import {isRefuge} from './traffic-refuge.mjs?v=143';
+import {edgeSearch} from './edge-search.mjs?v=143';
+import { skyProbe } from './sky-probe.js?v=143';
+import {stopRange} from './stop-range.mjs?v=143';
+import { wetGLSL, film } from './damp.js?v=143';
+import { fairPaint } from './street-section.mjs?v=143';
+import { createCab } from './cab.js?v=143';
+import { distantRoads, roadGround } from './road-distance.mjs?v=143';
+import { horizonPalette, horizonVolume } from './horizon-skin.mjs?v=143';
+import { phoneField, WINDOW_FIELD } from './glass-field.mjs?v=143';
+import { reflectedCity } from './reflected-city.mjs?v=143';
+import { horizonFacades } from './horizon-facades.mjs?v=143';
+import { districtShadows } from './district-shadows.mjs?v=143';
+import { createPace } from './pace.mjs?v=143';
+import { notNear, shadowShape } from './casters.mjs?v=143';
+import { attachedCoach } from './driver-field.mjs?v=143';
+import { articulatedDoors } from './bus-sizes.js?v=143';
+import { followHinge, fleetStyle, panel, coachModel, reflections, rolling, busPose, trailerGeometry, bellowsGeometry, positionRib } from './bus-models.js?v=143';
+import { trimRoadMarks } from './street-paint.mjs?v=143';
+import { followDisplay as followRaw, evenly, forgiving } from './frame-pacing.mjs?v=143';
+import { finishBounds } from './geometry-steps.mjs?v=143';
+import { uploadInstances, uploadPrefix, uploadSpan } from './dynamic-buffers.mjs?v=143';
+import { simulationAssets } from './simulation-assets.mjs?v=143';
+import { readCollectors } from './collector-plan.mjs?v=143';
+import { ordinaryRoofs } from './beyond.mjs?v=143';
+import {roofLightU,roofLighting,roofLightingPass} from './roof-light.mjs?v=143';
+import { createRooftops } from './rooftops.js?v=143'; // heaters, stair houses, pipes, aerials and the rest
+import { ROOF_GLSL, tiled, haze, thin } from './roof-skin.js?v=143';
+import { roofPages } from './roof-pages.mjs?v=143';
+import { neighborhood, fetchLayer } from './neighborhood.mjs?v=143';
+import { surveys, loadPacked } from './packed-assets.mjs?v=143';
+import { clippedRoads, registerRoads, roadLayers } from './road-surfaces.mjs?v=143';
+import { loadDistricts } from './road-districts.mjs?v=143';
+import { spatialStream } from './spatial-stream.mjs?v=143';
+import { Strip } from './packed-columns.mjs?v=143';
+import { streetGrids, routeCell } from './street-grids.mjs?v=143';
+import { loadArteries } from './arterial-plan.mjs?v=143';
+import { loadLanes } from './lane-plan.mjs?v=143';
+import { loadPlan, decodePlan, surveyId, offsetTree, lampLayoutId, lampClearance } from './tree-plan.mjs?v=143';
+import { roadClearance } from './clearance.mjs?v=143';
+import { warmGPU, warmRest } from './gpu-warmup.mjs?v=143';
+import { skipEmptyBatches } from './instance-updates.mjs?v=143';
+import { closeVisibility } from './close-visibility.mjs?v=143';
+import { surfacePages } from './surface-pages.mjs?v=143';
 import * as THREE from 'three';
-import { buildTileSteps, signedArea, packFootprints } from './geometry.mjs?v=142';
-import { geometryPool } from './geometry-pool.js?v=142';
-import { renderer, camera, controls, LOWQ, PR_MAX, previewRequested, previewReady, finishPreview, groundU, tick, initialLanguage, PLACE_HE } from './preview.js?v=142';
-import { softCrown } from './softcrown.js?v=142';
-import { loadFarTrees, createFarTrees } from './fartrees.js?v=142'; // trees beyond the near models
-import { CLOUD_GLSL, seaSheet } from './sky.js?v=142';
-import { PLACES, withBare, weigh, arrange, goodView, placeOf, placeDistance, openAtView, viewDistance, norm, searchQuery, searchInput, addressBook, addressHits, englishStreet } from './find.js?v=142';
-import { passengerCalls, currentCall, remainingToStop, signOffset, SIGN_PERIOD } from './route-calls.mjs?v=142';
-import { stopEnglish, stopAliases, destination, lineDestinations, lineSubtitle } from './transit-english.mjs?v=142';
-import { stopGroups, linkShelters } from './passenger-stops.mjs?v=142';
+import { buildTileSteps, signedArea, packFootprints } from './geometry.mjs?v=143';
+import { geometryPool } from './geometry-pool.js?v=143';
+import { renderer, camera, controls, LOWQ, PR_MAX, previewRequested, previewReady, finishPreview, groundU, tick, initialLanguage, PLACE_HE } from './preview.js?v=143';
+import { softCrown } from './softcrown.js?v=143';
+import { loadFarTrees, createFarTrees } from './fartrees.js?v=143'; // trees beyond the near models
+import { CLOUD_GLSL, seaSheet } from './sky.js?v=143';
+import { PLACES, withBare, weigh, arrange, goodView, placeOf, placeDistance, openAtView, viewDistance, norm, searchQuery, searchInput, addressBook, addressHits, englishStreet } from './find.js?v=143';
+import { passengerCalls, currentCall, remainingToStop, signOffset, SIGN_PERIOD } from './route-calls.mjs?v=143';
+import { stopEnglish, stopAliases, destination, lineDestinations, lineSubtitle } from './transit-english.mjs?v=143';
+import { stopGroups, linkShelters } from './passenger-stops.mjs?v=143';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fleetMirror, mirU, MIRROR_GLSL, createMirror } from './mirror.js?v=142'; // the real street in glass and lacquer
-import { createGfx, install as gfxInstall, wanted as gfxWanted, moves as gfxMoves, lively, street as glassStreet, SW as gfxSW } from './gfx.js?v=142'; // pictures gathered over time, light by place, metered exposure
-import * as HILL from './hill.js?v=142'; // Old Jaffa stands on its hill
-import * as SINKS from './sink.js?v=142'; // the road lies a kerb lower than the pavement
-import { buildStairs, plantLate } from './jaffa.js?v=142'; // its stairs, terraces, lights and the trees of the port
-import { createShade, stabilise } from './shade.js?v=142';
-import { createPlace } from './place.js?v=142';
-import { SCANS, loadScans } from './surf.js?v=142'; // scans of the street's skin
-import { createNear } from './near.js?v=142';
-import { observePalms } from './avenue-palms.mjs?v=142';
-import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=142';
-import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=142';
-import { createFacades, wallColour } from './facades.js?v=142';
-import { createRelief, reliefU, RELIEF_GLSL, RELIEF_SHADE } from './relief.js?v=142'; // the same balconies as plain solids, out to 900 m
-import { createStreetLife, loadStreetModels } from './streetlife.js?v=142';
-import { createLife, loadLifeModels } from './life.js?v=142';
-import { lampU, litByLamps, createLight } from './light.js?v=142';
-import { createCompany } from './company.js?v=142';
-import { createFauna } from './fauna.js?v=142';
-import { createWild, phoneMarket } from './wild.js?v=142';
-import { createMarketNight } from './markets_night.js?v=142';
-import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=142';
-import { createShops } from './shops.js?v=142';
-import { nCells, FRONT_GLSL, FRONT_MAIN, planArcades, arcadePiers, planFronts, planGates, createGates } from './fronts.js?v=142';
-import { railInterference } from './rail-shelters.mjs?v=142';
-import { applyFixes, buildFixes } from './fixes.js?v=142';
-import { spoilBanks } from './spoil-banks.mjs?v=142';
-import { buildEshkol } from './eshkol.mjs?v=142';
-import { siteAt } from './eshkol-plan.mjs?v=142';
-import { controlBlocks,controlDetail,controlId } from './sde-tower.mjs?v=142';
-import { airportPlots,airfield,airfieldMask } from './sde-ground.mjs?v=142';
-import { rabinSquare } from './rabin-square.mjs?v=142';
-import { createWater } from './water.js?v=142';
-import { shapeKirya, plantKirya, createKirya } from './kirya.js?v=142';
-import {lampSources} from './lamp-optics.mjs?v=142';
-import { parseFurniture, placeLamps, createFurniture, headsOf } from './furniture.js?v=142';
-import { prepareHuts } from './huts.js?v=142';
-import { sandU, SAND_GLSL, troddenSand } from './ocean.js?v=142';
-import { riverWater } from './river.js?v=142';
-import { createFloodlights } from './floodlight.js?v=142';
-import { prepareCoast, shoreLookup, seaMaterial, openWater, buildCoast } from './coast.js?v=142';
-import {renewPort} from './port-square.mjs?v=142';
-import {shelterGround} from './shelter-ground.mjs?v=142';
-import { addLamps } from './shore.js?v=142';
-import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=142'; // the beach lies lower than the town
-import { standingCoaches } from './trains-kit.js?v=142';
-import { createTrains } from './trains.js?v=142'; // the trains of the live feed, on their tracks
-import { nordauFinish } from './nordau-walk.mjs?v=142';
-import { crossingBars, rampCrossings } from './ramp-crossings.mjs?v=142';
-import { createBridges } from './bridges.js?v=142'; // the Ayalon in its channel, viaducts, ramps, footbridges
+import { fleetMirror, mirU, MIRROR_GLSL, createMirror } from './mirror.js?v=143'; // the real street in glass and lacquer
+import { createGfx, install as gfxInstall, wanted as gfxWanted, moves as gfxMoves, lively, street as glassStreet, SW as gfxSW } from './gfx.js?v=143'; // pictures gathered over time, light by place, metered exposure
+import * as HILL from './hill.js?v=143'; // Old Jaffa stands on its hill
+import * as SINKS from './sink.js?v=143'; // the road lies a kerb lower than the pavement
+import { buildStairs, plantLate } from './jaffa.js?v=143'; // its stairs, terraces, lights and the trees of the port
+import { createShade, stabilise } from './shade.js?v=143';
+import { createPlace } from './place.js?v=143';
+import { SCANS, loadScans } from './surf.js?v=143'; // scans of the street's skin
+import { createNear } from './near.js?v=143';
+import { observePalms } from './avenue-palms.mjs?v=143';
+import { KIND, CANOPY, CROWN_R, SPECIES_LABEL, farShapes, createPlanting } from './trees.js?v=143';
+import { LAYER, matU, MAT_GLSL, loadMaterials, createPost } from './look.js?v=143';
+import { createFacades, wallColour } from './facades.js?v=143';
+import { createRelief, reliefU, RELIEF_GLSL, RELIEF_SHADE } from './relief.js?v=143'; // the same balconies as plain solids, out to 900 m
+import { createStreetLife, loadStreetModels } from './streetlife.js?v=143';
+import { createLife, loadLifeModels } from './life.js?v=143';
+import { lampU, litByLamps, createLight } from './light.js?v=143';
+import { createCompany } from './company.js?v=143';
+import { createFauna } from './fauna.js?v=143';
+import { createWild, phoneMarket } from './wild.js?v=143';
+import { createMarketNight } from './markets_night.js?v=143';
+import { lampHalo, POOL, litBus, busU, openAt } from './night.js?v=143';
+import { createShops } from './shops.js?v=143';
+import { nCells, FRONT_GLSL, FRONT_MAIN, planArcades, arcadePiers, planFronts, planGates, createGates } from './fronts.js?v=143';
+import { railInterference } from './rail-shelters.mjs?v=143';
+import { applyFixes, buildFixes } from './fixes.js?v=143';
+import { spoilBanks } from './spoil-banks.mjs?v=143';
+import { buildEshkol } from './eshkol.mjs?v=143';
+import { siteAt } from './eshkol-plan.mjs?v=143';
+import { controlBlocks,controlDetail,controlId } from './sde-tower.mjs?v=143';
+import { airportPlots,airfield,airfieldMask } from './sde-ground.mjs?v=143';
+import { rabinSquare } from './rabin-square.mjs?v=143';
+import { createWater } from './water.js?v=143';
+import { shapeKirya, plantKirya, createKirya } from './kirya.js?v=143';
+import {lampSources} from './lamp-optics.mjs?v=143';
+import { parseFurniture, placeLamps, createFurniture, headsOf } from './furniture.js?v=143';
+import { prepareHuts } from './huts.js?v=143';
+import { sandU, SAND_GLSL, troddenSand } from './ocean.js?v=143';
+import { riverWater } from './river.js?v=143';
+import { createFloodlights } from './floodlight.js?v=143';
+import { prepareCoast, shoreLookup, seaMaterial, openWater, buildCoast } from './coast.js?v=143';
+import {renewPort} from './port-square.mjs?v=143';
+import {shelterGround} from './shelter-ground.mjs?v=143';
+import { addLamps } from './shore.js?v=143';
+import { level, rideLevel, setLevel, DROP, twoLevels, onRamps, lineLevel } from './level.js?v=143'; // the beach lies lower than the town
+import { standingCoaches } from './trains-kit.js?v=143';
+import { createTrains } from './trains.js?v=143'; // the trains of the live feed, on their tracks
+import { nordauFinish } from './nordau-walk.mjs?v=143';
+import { crossingBars, rampCrossings } from './ramp-crossings.mjs?v=143';
+import { createBridges } from './bridges.js?v=143'; // the Ayalon in its channel, viaducts, ramps, footbridges
 let BR = null;
-import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=142';
-import { gardenPaths } from './plant-clearance.mjs?v=142';
-import { layBeds, plantBeds } from './road-gardens.mjs?v=142';
-import {craftFloor,craftAisle} from './binyamin-row.mjs?v=142';
-import {buildCraftWalk} from './binyamin.js?v=142';
-import {streetPlan,streetLevels,marmorekFronts} from './street-frontage.mjs?v=142';
-import {housePlan,clubBuilding,shellHouse,boathouseApron,onApron} from './boathouse.mjs?v=142';
-import { portBlocks, portDetails, portFinish } from './port-halls.mjs?v=142';
-import { mole } from './harbour.mjs?v=142';
-import { oldCrane, quayHardware } from './quay-crane.mjs?v=142';
-import { makeRoundabout, byRide } from './roundabout.mjs?v=142';
-import { timberDeck,portRim,deckLights } from './deck.mjs?v=142';
-import { plazaEdges } from './plaza-edges.mjs?v=142';
-import { terraceFinish } from './terrace-finish.js?v=142';
-import { spiegelBlocks,spiegelSeat,pool as spiegelPool } from './spiegel-hotel.mjs?v=142';
-import {stationRefuges} from './rokach.mjs?v=142';
-import {parkBluffs} from './park-bluffs.mjs?v=142';
-import { spiegelDetails } from './spiegel-details.mjs?v=142';
-import { kauDeck, kaufmannBlocks, hotelDetails, hotelLevels } from './kaufmann.mjs?v=142';
-import { ramatBlocks, ramatDetails, atFountain } from './ramat-aviv.mjs?v=142';
-import { coastalBlocks, buildCourt, frameOf, seaCourt } from './coastal-blocks.mjs?v=142';
-import { Kit as TowerKit, SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=142';
-import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=142';
-import { applyCivic, createCivic } from './civic.js?v=142';
-import { sinkMesila, applyPlaces, clearBridgeLamps, PALMS, plazaVisits, medinaGround } from './showplaces.js?v=142'; // Shlush bridge, and records of well-known buildings read again from photographs
-import { CLAD, CLAD_GLSL } from './cladding.js?v=142'; // blank walls: panels, sheet, stone
-import { raiseHouses, prepareHouses } from './houses.js?v=142';
-import { dressKnown, dressHangars, buildKnown } from './known.js?v=142'; // openings, lettering and paving of known places
-import * as HABIMA from './habima.js?v=142'; // Habima Square, whole
-import { createStreets } from './streets.js?v=142';
-import { createStreets3d, allenbySite } from './streets3d.js?v=142';
-import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL, quarterOf, boxOf } from './kinds.js?v=142';
-import { scannedDetail, limestone } from './material-detail.js?v=142';
-import { finishSurvey } from './survey-skins.mjs?v=142';
-import { roofSampleMask, buildingEvidence } from './building-evidence.mjs?v=142';
-import { readSurvey } from './survey-fields.mjs?v=142';
-import { tileRoof } from './quarters.js?v=142';
-import { prepareGrounds, createGrounds } from './grounds.js?v=142';
-import { coachAlpha } from './lens-clearance.mjs?v=142';
-import { createDrivers, fading } from './drivers.js?v=142'; // a driver for every live bus and tram
-import { shelterKit } from './stopkit.js?v=142'; // bus shelters: frame, glass, posters
-import { skinU, SKIN_LAYOUT, SKIN_WIN, SKIN_OPEN, SKIN_NORMAL, siteSeed } from './skin.js?v=142'; // windows with depth
+import { readPlots, readEntrances, isOpenGround, floorH, pillarsOf, lobbyBox, lampGlow, createEntrances } from './entrances.js?v=143';
+import { gardenPaths } from './plant-clearance.mjs?v=143';
+import { layBeds, plantBeds } from './road-gardens.mjs?v=143';
+import {craftFloor,craftAisle} from './binyamin-row.mjs?v=143';
+import {buildCraftWalk} from './binyamin.js?v=143';
+import {streetPlan,streetLevels,marmorekFronts} from './street-frontage.mjs?v=143';
+import {housePlan,clubBuilding,shellHouse,boathouseApron,onApron} from './boathouse.mjs?v=143';
+import { portBlocks, portDetails, portFinish } from './port-halls.mjs?v=143';
+import { mole } from './harbour.mjs?v=143';
+import { oldCrane, quayHardware } from './quay-crane.mjs?v=143';
+import { makeRoundabout, byRide } from './roundabout.mjs?v=143';
+import { timberDeck,portRim,deckLights } from './deck.mjs?v=143';
+import { plazaEdges } from './plaza-edges.mjs?v=143';
+import { terraceFinish } from './terrace-finish.js?v=143';
+import { spiegelBlocks,spiegelSeat,pool as spiegelPool } from './spiegel-hotel.mjs?v=143';
+import {stationRefuges} from './rokach.mjs?v=143';
+import {parkBluffs} from './park-bluffs.mjs?v=143';
+import { spiegelDetails } from './spiegel-details.mjs?v=143';
+import { kauDeck, kaufmannBlocks, hotelDetails, hotelLevels } from './kaufmann.mjs?v=143';
+import { ramatBlocks, ramatDetails, atFountain } from './ramat-aviv.mjs?v=143';
+import { coastalBlocks, buildCourt, frameOf, seaCourt } from './coastal-blocks.mjs?v=143';
+import { Kit as TowerKit, SKIN_PARS, SKIN_READ, SKIN_MAIN, skinTable, applyTowers, createTowers } from './towers.js?v=143';
+import { stadium, OUTLINE as BLOOM_OUT } from './bloomfield.js?v=143';
+import { applyCivic, createCivic } from './civic.js?v=143';
+import { sinkMesila, applyPlaces, clearBridgeLamps, PALMS, plazaVisits, medinaGround } from './showplaces.js?v=143'; // Shlush bridge, and records of well-known buildings read again from photographs
+import { CLAD, CLAD_GLSL } from './cladding.js?v=143'; // blank walls: panels, sheet, stone
+import { raiseHouses, prepareHouses } from './houses.js?v=143';
+import { dressKnown, dressHangars, buildKnown } from './known.js?v=143'; // openings, lettering and paving of known places
+import * as HABIMA from './habima.js?v=143'; // Habima Square, whole
+import { createStreets } from './streets.js?v=143';
+import { createStreets3d, allenbySite } from './streets3d.js?v=143';
+import { addKindTrees, prepareKinds, dressKinds, createKinds, setBack, KIND_LABEL, quarterOf, boxOf } from './kinds.js?v=143';
+import { scannedDetail, limestone } from './material-detail.js?v=143';
+import { finishSurvey } from './survey-skins.mjs?v=143';
+import { roofSampleMask, buildingEvidence } from './building-evidence.mjs?v=143';
+import { readSurvey } from './survey-fields.mjs?v=143';
+import { tileRoof } from './quarters.js?v=143';
+import { prepareGrounds, createGrounds } from './grounds.js?v=143';
+import { coachAlpha } from './lens-clearance.mjs?v=143';
+import { createDrivers, fading } from './drivers.js?v=143'; // a driver for every live bus and tram
+import { shelterKit } from './stopkit.js?v=143'; // bus shelters: frame, glass, posters
+import { skinU, SKIN_LAYOUT, SKIN_WIN, SKIN_OPEN, SKIN_NORMAL, siteSeed } from './skin.js?v=143'; // windows with depth
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -166,7 +166,7 @@ const rand = rng(1909);
 // ------------------------------------------------------------------ load
 // live-feed loading state, shown in a non-blocking pill over the map
 let liveStage = 'stConnect', liveT0 = performance.now(), liveErr = '', placeT0 = 0, placeN = 0, placeNt = 0, toastDone = false, toastDoneAt = 0;
-import {snapshotTime} from './live-snapshot.mjs?v=142';
+import {snapshotTime} from './live-snapshot.mjs?v=143';
 // start fetching live bus positions right away, in parallel with the city data (the feed can take 10-30 s to answer)
 let earlyLiveP = (async () => {
   try {
@@ -452,7 +452,7 @@ await tick();
 // ---- the sea: shallow turquoise at the beach deepening to blue offshore, a slow swell, and surf where it meets the land.
 // How far each point is from the shore comes from a 10 m grid over the sea polygon, measured once at load.
 const seaU = { swellWind:{value:new THREE.Vector2(1,0)}, uT: { value: 0 }, uSeaMap: { value: null }, uSeaRect: { value: new THREE.Vector4(0, 0, 1, 1) } };
-import { seaAir as clearAir } from './sea-air.mjs?v=142';
+import { seaAir as clearAir } from './sea-air.mjs?v=143';
 async function seaPatch(mat) {
   if (!seaU.uSeaMap.value) { groundKind(0, 0); const P = nogoGrid.sea; if (!P) return mat;
     const C = 10, nx = Math.ceil((P.x1 - P.x0) / C) + 2, ny = Math.ceil((P.y1 - P.y0) / C) + 2, d = new Float32Array(nx * ny), BIG = 1e6;
@@ -469,7 +469,7 @@ async function seaPatch(mat) {
     seaU.uSeaMap.value = tex; seaU.uSeaRect.value.set(P.x0 - C, P.y0 - C, nx * C, ny * C); }
   return clearAir(seaMaterial(mat, seaU, SHORE, LOWQ, skyU)); // coast.js
 }
-import {surfaceDepth,shellOrder,earlyShells} from './ground-pass.mjs?v=142';
+import {surfaceDepth,shellOrder,earlyShells} from './ground-pass.mjs?v=143';
 const wallsFirst = !LOWQ && gfxWanted;
 function flatLayer(m, y) {
   SINKS.mark(m.material,'SK_OFF');
@@ -2063,8 +2063,8 @@ function instanced(list, geo, mat, kind, rotOf) {
 }
 const boxAt = (w, h, d, x = 0, y = 0, z = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); return g; };
 const SHELTER = shelterKit(Lit, LOWQ), shelterGeo = SHELTER.frame, shelterRest = (list, kind) => { const all = [], g = instanced(list, SHELTER.glass, SHELTER.panes, kind, (p) => p.rot); g.castShadow = false; g.renderOrder = 2; g.userData.mirrored = 1; all.push(g); SHELTER.posters.forEach((geo, k) => { const L = list.filter((p) => SHELTER.pick(p) === k); if (L.length) { const m = instanced(L, geo, SHELTER.adMat, kind, (p) => p.rot); m.castShadow = false; m.userData.mirrored = 1; all.push(m); } }); return all; }; // the frame, the panes, the posters: stopkit.js
-import { makeSignals } from './signal-heads.js?v=142';
-import { signalLayout } from './signal-layout.mjs?v=142';
+import { makeSignals } from './signal-heads.js?v=143';
+import { signalLayout } from './signal-layout.mjs?v=143';
 const signalGeo = makeSignals(colored,boxAt,LOWQ);
 const benchGeo = mergeGeometries([0.12, 0.26, 0.4].map((z) => colored(boxAt(1.8, 0.04, 0.1, 0, 0.43, z - 0.26), 0x8a6446)).concat([0.52, 0.68].map((y) => colored(boxAt(1.8, 0.1, 0.03, 0, y, -0.28), 0x8a6446)), [-0.75, 0.75].flatMap((x) => [colored(boxAt(0.05, 0.45, 0.42, x, 0, -0.06), 0x3b4046), colored(boxAt(0.05, 0.4, 0.04, x, 0.42, -0.28), 0x3b4046)])));
 const bikeGeo = mergeGeometries([colored(boxAt(3.6, 0.06, 0.08, 0, 0.02, 0), 0x6a7075), ...[-1.5, -0.9, -0.3, 0.3, 0.9, 1.5].map((x) => colored(boxAt(0.1, 0.75, 0.14, x, 0, 0), 0x2f8f3a)), colored(boxAt(0.32, 1.5, 0.22, -2.0, 0, 0), 0x2a7d26), colored(boxAt(0.26, 0.3, 0.02, -2.0, 1.05, 0.12), 0xe9efe6)]); // a docking rail with six green docks and the pay post
@@ -2882,7 +2882,7 @@ function endLights(x, y, yaw, bx, by, byaw, head, tail) { // the lamps of a long
   if (nLights + 2 > HL_MAX) return; const zf = rideLevel(x, y, yaw), zb = rideLevel(bx, by, byaw);
   for (const sd of [1, -1]) { const i = nLights * 3; headArr[i] = x + Math.cos(yaw) * 0.15 + Math.sin(yaw) * 0.75 * sd; headArr[i + 1] = head ? 1.65 + zf : -1000; headArr[i + 2] = -(y + Math.sin(yaw) * 0.15 - Math.cos(yaw) * 0.75 * sd); tailArr[i] = bx - Math.cos(byaw) * 0.15 + Math.sin(byaw) * 0.75 * sd; tailArr[i + 1] = tail ? 1.65 + zb : -1000; tailArr[i + 2] = -(by - Math.sin(byaw) * 0.15 - Math.cos(byaw) * 0.75 * sd); nLights++; }
 }
-import {routeSupplement,operatorFallback,dateOfService} from './route-supplement.mjs?v=142';
+import {routeSupplement,operatorFallback,dateOfService} from './route-supplement.mjs?v=143';
 const liveRides = new Map();
 const routeCache=routeSupplement(async(refs,date)=>{
   const query=new URLSearchParams({limit:'1000',line_refs:refs.join(','),date_from:date,date_to:date});
@@ -3629,7 +3629,7 @@ function updateToast() {
 refreshLive(); setInterval(refreshLive, 60e3);
 
 // ------------------------------------------------------------------ time of day
-import { cityHour, daylight, easeWeather, smooth, weatherState, visibility as fogRange, surfaceWeather } from './daylight.mjs?v=142';
+import { cityHour, daylight, easeWeather, smooth, weatherState, visibility as fogRange, surfaceWeather } from './daylight.mjs?v=143';
 // Fixed day uses the same ephemeris as the clock. A spring morning
 // lights the inland façades of the hotels and casts shadows toward the sea.
 const daySample=Date.UTC(2026,2,22,7,10);
@@ -4598,7 +4598,7 @@ await tick();
 const lampLight = createLight({ lamps: lampPos, size: LAMPS.size, gain: LAMPS.gain, shops: shops.placed, open: openAt, extra: marketNight.lights });
 
 let cityUp = false; const around = (reach) => () => ({ x: controls.target.x, z: controls.target.z, on: camera.position.distanceTo(controls.target) < reach });
-import { visibleWorld } from './visible-world.mjs?v=142';
+import { visibleWorld } from './visible-world.mjs?v=143';
 const mainView = visibleWorld(world, () => renderer.render(scene, camera));
 const post = LOWQ ? null : !gfxWanted ? createPost(renderer, scene, camera) : createGfx(renderer, scene, camera, () => [scene],
   createPlace(renderer, { sun, focus: around(420), ready: () => cityUp }), createShade({ sun, district:districtDepth, camera: HILL.eye(camera), focus: around(6000), ready: () => cityUp, version: () => stream.version }), mainView);

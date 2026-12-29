@@ -1,4 +1,4 @@
-import {area,inPoly,edgeD} from './roof-layout.mjs?v=142';
+import {area,inPoly,edgeD} from './roof-layout.mjs?v=143';
 
 // Some paved squares are exported twice, as an area and as a pedestrian
 // way on its boundary. A full road ribbon on that line covers the bank,
