@@ -1,12 +1,12 @@
-import {fieldLevel} from './eshkol-plan.mjs?v=141';
-import {digLevel} from './site-plan.mjs?v=141';
-import {bedOffset} from './channel-section.mjs?v=141';
+import {fieldLevel} from './eshkol-plan.mjs?v=142';
+import {digLevel} from './site-plan.mjs?v=142';
+import {bedOffset} from './channel-section.mjs?v=142';
 // Two levels: the town at 0 and, west of one line, the sand, the harbours and the sea 2.4 m lower. The line was read from the
 // municipal aerial; for each stretch it says what stands there: a quay, a retaining wall, terraces, a cafe front, stones or a bank.
 import * as THREE from 'three';
-import { harbourLevels, breakwaterLevels, quayFinish } from './harbour.mjs?v=141';
-import { outletLevels } from './estuary.mjs?v=141';
-import { mouth } from './coastal-bridges.mjs?v=141';
+import { harbourLevels, breakwaterLevels, quayFinish } from './harbour.mjs?v=142';
+import { outletLevels } from './estuary.mjs?v=142';
+import { mouth } from './coastal-bridges.mjs?v=142';
 export const DROP = 2.4;
 const TREAD = 0.88, WIDTH = { 0: 0, 1: 0, 2: TREAD * 4, 3: 0, 4: 4.2, 5: 7 };
 let at = () => 0, MAT = null, touches = () => false;

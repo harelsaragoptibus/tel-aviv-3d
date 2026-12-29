@@ -1,32 +1,32 @@
-import {tileMemory,restoreTile,tileClass} from './tile-memory.mjs?v=141';
-import {pavingAt} from './tree-wells.mjs?v=141';
-import {surfaceLoader} from './surface-loader.mjs?v=141';
-import {tilePrograms} from './gpu-warmup.mjs?v=141';
-import {edgeSample,pavedJoint,looseEdge} from './surface-edge.mjs?v=141';
-import {craftFloor} from './binyamin-row.mjs?v=141';
-import {marmorek} from './street-frontage.mjs?v=141';
-import {bikeLine,paintLimits} from './cycle-siting.mjs?v=141';
-import { walkwayClearance } from './walkway-clearance.mjs?v=141';
-import { parkingLines, depth as bayDepth } from './parking-plan.mjs?v=141';
-import { wetGLSL, film } from './damp.js?v=141';
-import { canopies, shadeAt, coverShader, bedFinish, leafFall } from './soil-cover.mjs?v=141';
-import { nordauWalk } from './nordau-walk.mjs?v=141';
-import { fairPaint, crossings } from './street-section.mjs?v=141';
-import {stationApproach} from './rokach.mjs?v=141';
-import { ownership, markingPlan, rectangle, emit, half, area } from './street-paint.mjs?v=141';
-import { kerbClearance } from './clearance.mjs?v=141';
+import {tileMemory,restoreTile,tileClass} from './tile-memory.mjs?v=142';
+import {pavingAt} from './tree-wells.mjs?v=142';
+import {surfaceLoader} from './surface-loader.mjs?v=142';
+import {tilePrograms} from './gpu-warmup.mjs?v=142';
+import {edgeSample,pavedJoint,looseEdge} from './surface-edge.mjs?v=142';
+import {craftFloor} from './binyamin-row.mjs?v=142';
+import {marmorek} from './street-frontage.mjs?v=142';
+import {bikeLine,paintLimits} from './cycle-siting.mjs?v=142';
+import { walkwayClearance } from './walkway-clearance.mjs?v=142';
+import { parkingLines, depth as bayDepth } from './parking-plan.mjs?v=142';
+import { wetGLSL, film } from './damp.js?v=142';
+import { canopies, shadeAt, coverShader, bedFinish, leafFall } from './soil-cover.mjs?v=142';
+import { nordauWalk } from './nordau-walk.mjs?v=142';
+import { fairPaint, crossings } from './street-section.mjs?v=142';
+import {stationApproach} from './rokach.mjs?v=142';
+import { ownership, markingPlan, rectangle, emit, half, area } from './street-paint.mjs?v=142';
+import { kerbClearance } from './clearance.mjs?v=142';
 // The street surface as it really is: kerbs where the aerial shows them, painted in the colours that say who may park,
 // the ground of every pavement, yard and park by what it is made of, and the paint on the road.
 // Everything flat is drawn on top of or beside the roads of app.js; no road moves.
 import * as THREE from 'three';
-import { mark as sinkMark } from './sink.js?v=141';
-import { DEPTH, WIDE, RAMP, SECTION, topAt, kerbHeight, paveHeight } from './kerb-profile.mjs?v=141';
-import { SCANS } from './surf.js?v=141';
-import { pinskerApproach, upFacing, rideSections } from './approach.mjs?v=141';
-import { beginMedian, dividerGaps } from './begin-median.mjs?v=141';
-import { sideStreets } from './side-streets.mjs?v=141';
-import { createLanes } from './lanes.js?v=141';
-import { LAYER, matU, MAT_GLSL } from './look.js?v=141';
+import { mark as sinkMark } from './sink.js?v=142';
+import { DEPTH, WIDE, RAMP, SECTION, topAt, kerbHeight, paveHeight } from './kerb-profile.mjs?v=142';
+import { SCANS } from './surf.js?v=142';
+import { pinskerApproach, upFacing, rideSections } from './approach.mjs?v=142';
+import { beginMedian, dividerGaps } from './begin-median.mjs?v=142';
+import { sideStreets } from './side-streets.mjs?v=142';
+import { createLanes } from './lanes.js?v=142';
+import { LAYER, matU, MAT_GLSL } from './look.js?v=142';
 
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 const WIN = 8; // metres of street per kerb reading

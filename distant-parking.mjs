@@ -1,7 +1,7 @@
 // Parked cars at street and roof height share one record. The far mesh
 // keeps exactly the same contact plane, heading, dimensions and paint.
 import * as T from 'three';
-import {uploadInstances} from './dynamic-buffers.mjs?v=141';
+import {uploadInstances} from './dynamic-buffers.mjs?v=142';
 const CELL=96;
 const cell=(x,y)=>x*100003+y;
 export function parkingBody(running=false){

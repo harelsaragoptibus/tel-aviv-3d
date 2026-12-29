@@ -2,8 +2,8 @@
 // landmarks themselves; how each is lit is typical. Every material made from Lit asks for the few nearest of them (light.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { level } from './level.js?v=141';
-import { SCANS } from './surf.js?v=141';
+import { level } from './level.js?v=142';
+import { SCANS } from './surf.js?v=142';
 const N = 6, WARM = [1, .74, .46], GOLD = [1, .68, .38], WHITE = [.95, .88, .74], COOL = [.62, .78, 1];
 export const floodU = { uFlA: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFlB: { value: Array.from({ length: N }, () => new THREE.Vector4()) }, uFlC: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uFlK: { value: 0 } };
 const HEAD = `uniform vec4 uFlA[${N}], uFlB[${N}]; uniform vec3 uFlC[${N}]; uniform float uFlK;\n`;

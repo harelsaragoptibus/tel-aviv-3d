@@ -1,4 +1,4 @@
-import { packSkin } from './horizon-skin.mjs?v=141';
+import { packSkin } from './horizon-skin.mjs?v=142';
 // Geometry for the 5.2 km shadow and distant skyline. Use separate
 // meshes to share the geometry. A tile can be evicted while the
 // sun can still cast its shadow into a visible street. No facade attributes,

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import {splitPlot, onHill} from './hill.js?v=141';
-import {uploadPrefix} from './dynamic-buffers.mjs?v=141';
+import {splitPlot, onHill} from './hill.js?v=142';
+import {uploadPrefix} from './dynamic-buffers.mjs?v=142';
 
 // Lots retain their triangles between nearby views. Cache the subdivision
 // with the lot, allowing the plot cache to release it on eviction.

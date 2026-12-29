@@ -1,6 +1,6 @@
-import { streetHouses } from './street-homes.js?v=141';
-import {eastHouse,westHouse} from './bridge-frontages.js?v=141';
-import { exteriorEdge } from './exterior-edge.mjs?v=141';
+import { streetHouses } from './street-homes.js?v=142';
+import {eastHouse,westHouse} from './bridge-frontages.js?v=142';
+import { exteriorEdge } from './exterior-edge.mjs?v=142';
 // Municipal footprint IDs. Wall hues from patches of the dated Commons
 // pictures credited in README. Brightness, returns and depths are inferred.
 import * as THREE from 'three';

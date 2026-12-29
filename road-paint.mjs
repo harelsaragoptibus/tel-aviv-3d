@@ -1,4 +1,4 @@
-import { focalLength } from './projected-detail.mjs?v=141';
+import { focalLength } from './projected-detail.mjs?v=142';
 
 // Screen reach of purely decorative strips. Keep the asphalt extensions,
 // pickable kerb faces, junctions and pavement at the full road horizon.

@@ -2,8 +2,8 @@
 // Keep paint separate from rubber and metal even on a dark-coloured scooter.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scooterTrim } from './scooter-trim.mjs?v=141';
-import { part, box, tube } from './rides.js?v=141';
+import { scooterTrim } from './scooter-trim.mjs?v=142';
+import { part, box, tube } from './rides.js?v=142';
 
 export const kits = { moped: 'plainF', bike: 'bike', kick: 'kick' };
 const scales = { moped:[.935,1,.94], bike:[1,1,1], kick:[1,1,.92] };

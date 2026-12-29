@@ -1,4 +1,4 @@
-import {craftAisle, craftSections, length} from './binyamin-row.mjs?v=141';
+import {craftAisle, craftSections, length} from './binyamin-row.mjs?v=142';
 
 // The market's established Tuesday/Friday schedule (Israel time).
 // Pitches, individual sellers and wares are illustrative.

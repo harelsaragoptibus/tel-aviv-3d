@@ -1,7 +1,7 @@
 // Share the actual vehicle footprints, not a distance to the screen centre.
 // Dynamic bodies always have priority over background traffic. Buckets own
 // no state between frames, including after a replay or teleport.
-import {obb} from './traffic.js?v=141';
+import {obb} from './traffic.js?v=142';
 const side=32,hash=(x,y)=>(Math.imul(x,73856093)^Math.imul(y,19349663))&8191;
 export function clearanceGrid(level,capacity=4096){
   const head=new Int32Array(8192),next=new Int32Array(capacity),data=new Float32Array(capacity*5);

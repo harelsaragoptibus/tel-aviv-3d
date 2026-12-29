@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Matrix4, MeshStandardMaterial, Scene } from 'three';
 import { createBeach } from '../beach.js';
-import { level, setLevel } from '../level.js?v=141';
+import { level, setLevel } from '../level.js?v=142';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url));
 setLevel(JSON.parse(read('coast.json')).low);

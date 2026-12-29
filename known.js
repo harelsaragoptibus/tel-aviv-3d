@@ -1,8 +1,8 @@
 // Openings, lettering and paving of known places that stood blank: the hangars of the old port, the wall of Azrieli Mall, the walk
 // along the museum, the court between the opera and the Cameri. Lettering only where the name really stands on the building.
 import * as THREE from 'three';
-import { courtClay, courtShrub } from './arts-court.mjs?v=141';
-import { AZRIELI } from './kirya_data.js?v=141';
+import { courtClay, courtShrub } from './arts-court.mjs?v=142';
+import { AZRIELI } from './kirya_data.js?v=142';
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };
 const hs = (i, k = 0) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
 // walls whose stuff is known: the museum's cast panels, the pale stone of the opera, the cut stone of the synagogue and the mosques, the panels of the mall

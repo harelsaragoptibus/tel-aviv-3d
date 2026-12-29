@@ -1,6 +1,6 @@
-import { readLanes } from './lane-plan.mjs?v=141';
-import { leaveRegion, arrivalBudget } from './road-occupancy.mjs?v=141';
-import { trafficCells } from './traffic-cells.mjs?v=141';
+import { readLanes } from './lane-plan.mjs?v=142';
+import { leaveRegion, arrivalBudget } from './road-occupancy.mjs?v=142';
+import { trafficCells } from './traffic-cells.mjs?v=142';
 // Lanes and turns for moving cars, computed from the road graph as they are needed. Logic only: nothing is drawn here.
 // Map metres, x east, y north. A path is a flat array of samples one metre apart: x, y, yaw, flags.
 export const CAR_CLS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'road']);

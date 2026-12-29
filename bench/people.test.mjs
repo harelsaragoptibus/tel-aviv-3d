@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parties, locate, tangents, PERSON, wear, Manners } from '../passers.js?v=141';
+import { parties, locate, tangents, PERSON, wear, Manners } from '../passers.js?v=142';
 
 // a bending pavement whose free width changes along the way
 function run(id, width, n) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { UNITS } from './shadow-shell.mjs?v=141';
-import { earlyShells, shellOrder } from './ground-pass.mjs?v=141';
+import { UNITS } from './shadow-shell.mjs?v=142';
+import { earlyShells, shellOrder } from './ground-pass.mjs?v=142';
 
 // The compressed district shell is already in surveyed world elevation.
 // Reuse positions and index buffers between the far cascade and the camera.

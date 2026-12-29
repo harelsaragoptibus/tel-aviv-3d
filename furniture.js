@@ -1,29 +1,29 @@
-import { SARONA } from './kirya_data.js?v=141';
-import { timberZones } from './timber-play.mjs?v=141';
-import {parkWalks, seatPadScale, playFootprint, cloreCourts as RUBBER, cloreOutline} from './park-seating.mjs?v=141';
-import {craftFloor, craftLamp, craftYaw} from './binyamin-row.mjs?v=141';
-import { canMark } from './bay-paint.mjs?v=141';
-import { lampChecks } from './tree-plan.mjs?v=141';
-import { fitsWheels } from './wheel-space.mjs?v=141';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
+import { SARONA } from './kirya_data.js?v=142';
+import { timberZones } from './timber-play.mjs?v=142';
+import {parkWalks, seatPadScale, playFootprint, cloreCourts as RUBBER, cloreOutline} from './park-seating.mjs?v=142';
+import {craftFloor, craftLamp, craftYaw} from './binyamin-row.mjs?v=142';
+import { canMark } from './bay-paint.mjs?v=142';
+import { lampChecks } from './tree-plan.mjs?v=142';
+import { fitsWheels } from './wheel-space.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
 // Street furniture for the whole city. The lamp posts are the municipality's own 52,458 poles, by type; hydrants, notice
 // boards, recycling points, drinking fountains, playgrounds, sculptures and the rest stand where the records put them.
 // What no record covers (bollards, most litter bins, utility boxes, name-sign poles) follows a rule, see furniture notes in README.
 // Lamps are placed when the page loads because the light on the ground needs them; everything else is worked out one
 // 48 m cell at a time, only where the viewer is.
-import { LampSum, POOL } from './night.js?v=141';
-import {lampGlass,apertures,lampBase} from './lamp-optics.mjs?v=141';
-import { level } from './level.js?v=141';
+import { LampSum, POOL } from './night.js?v=142';
+import {lampGlass,apertures,lampBase} from './lamp-optics.mjs?v=142';
+import { level } from './level.js?v=142';
 import * as THREE from 'three';
-import { KITS as KITS0, PLAY } from './furniture-kits.js?v=141';
-import { PLAYKITS } from './playkit.js?v=141';
-import { fixtureView, fixtureCells, stageFixtures } from './fixture-view.mjs?v=141';
-import { kits as cycleKits, parkedCycle, seatFixture } from './parked-cycles.mjs?v=141';
-import { fitFixture } from './fixture-finish.mjs?v=141';
-import { TYPICAL, furnishCell, weather, rubber } from './typical.js?v=141';
+import { KITS as KITS0, PLAY } from './furniture-kits.js?v=142';
+import { PLAYKITS } from './playkit.js?v=142';
+import { fixtureView, fixtureCells, stageFixtures } from './fixture-view.mjs?v=142';
+import { kits as cycleKits, parkedCycle, seatFixture } from './parked-cycles.mjs?v=142';
+import { fitFixture } from './fixture-finish.mjs?v=142';
+import { TYPICAL, furnishCell, weather, rubber } from './typical.js?v=142';
 const KITS = { ...KITS0, ...PLAYKITS, ...TYPICAL };
-import { buildSculptures } from './sculptures.js?v=141';
-import { createHuts } from './huts.js?v=141';
+import { buildSculptures } from './sculptures.js?v=142';
+import { createHuts } from './huts.js?v=142';
 const fr = (x) => x - Math.floor(x), h1 = (a, b = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + 74.7) * 43758.5453);
 const K = ['hydrant', 'hydrantT', 'hydrantUnder', 'board', 'glass', 'pack', 'textile', 'solar', 'elec', 'carton', 'blue', 'orange', 'battery', 'sunken', 'fountain', 'moto', 'scooter', 'bikeshare', 'taxi', 'junction', 'loading', 'camera', 'wc', 'repair', 'tennis', 'compost', 'cats', 'charge', 'volley', 'gym', 'play', 'bench', 'bin', 'rack', 'post', 'ticket', 'stop', 'yield', 'picnic', 'flag', 'dogbin', 'bookcase', 'bollard', 'vending', 'dogpark', 'garden', 'pitchT', 'pitchB', 'pitchF', 'toilet', 'column', 'cage', 'kiosk'];
 const SQUARE = 0, DECOR = 1, CONE = 2, WALL = 3, IRON = 4, IWOOD = 5, WOOD = 6, OCT = 7, CONC = 8, HIGH = 9;

@@ -8,7 +8,7 @@
 // What meets nothing sees the sky with its clouds. All of it lies in one picture array, so a material needs a single slot for it.
 // For others: gfMirror(point, direction, roughness) in any lit material made with `mirror: true` in userData (rgb: light, a: 1 where known).
 import * as THREE from 'three';
-import { TRAFFIC_GLSL, vehicleField } from './reflected-traffic.mjs?v=141';
+import { TRAFFIC_GLSL, vehicleField } from './reflected-traffic.mjs?v=142';
 export const fleetMirror=vehicleField();
 const S = 512, FN = 1024, CELL = 3, BLOCK = 16;
 const V4 = () => ({ value: new THREE.Vector4() }), V3 = () => ({ value: new THREE.Vector3() });

@@ -1,7 +1,7 @@
 // The page around the map on phones: menu, language, map buttons, tour, weather text, labels of streets and neighbourhoods, error screen.
 // Everything here works on the elements index.html already has; what the phone edition does not offer is hidden, never left dead.
-import { WORDS, HOODS, ORIGIN, DEGREE, COUNTS } from './phone-words.js?v=141';
-import { placeOf, placeDistance, englishStreet } from './find.js?v=141';
+import { WORDS, HOODS, ORIGIN, DEGREE, COUNTS } from './phone-words.js?v=142';
+import { placeOf, placeDistance, englishStreet } from './find.js?v=142';
 const $ = (id) => document.getElementById(id), PLACE_HE = { Rothschild: 'שדרות רוטשילד', Azrieli: 'עזריאלי', 'Old Jaffa': 'יפו העתיקה', Florentin: 'פלורנטין', 'Dizengoff Sq.': 'כיכר דיזנגוף', 'Old Port': 'נמל תל אביב', 'Yarkon Park': 'פארק הירקון', 'Ramat Aviv': 'רמת אביב', 'Savidor station': 'תחנת סבידור' };
 
 export function firstLanguage(params) { const l = params.get('l'); if (l === 'he' || l === 'en') return l; try { const v = localStorage.getItem('tlv3d-lang'); if (v === 'he' || v === 'en') return v; } catch {} return (navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en'; }

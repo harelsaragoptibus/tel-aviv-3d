@@ -1,4 +1,4 @@
-import { opticalReach } from './local-optics.mjs?v=141';
+import { opticalReach } from './local-optics.mjs?v=142';
 
 // A post can still stand out at 200 m when a bicycle underneath it no
 // longer occupies a pixel. Compare the slant distance with each kit's own

@@ -15,9 +15,9 @@
 //   map metres: x east, y north; three.js: (x, height, -y). Materials of the parts may use the scene's lights, fog and shadow map (castShadow, receiveShadow).
 // The near view tells what it replaces: near.tileSize (metres), near.x0, near.y0 and near.hides('i_j') for square i = floor((x - x0) / tileSize), j likewise with y.
 // A house belongs to the square that holds the middle of its bounding box. hides() is read again a few times a second; call ctx.invalidate() when it changes.
-import { openAtView } from './find.js?v=141';
-import { unpack, readHill } from './phone-hill.js?v=141';
-import { firstLanguage, panels, trouble, calm } from './phone-panel.js?v=141';
+import { openAtView } from './find.js?v=142';
+import { unpack, readHill } from './phone-hill.js?v=142';
+import { firstLanguage, panels, trouble, calm } from './phone-panel.js?v=142';
 
 const params = new URLSearchParams(location.hash.slice(1)), $ = (id) => document.getElementById(id), clamp = (a, b, v) => Math.max(a, Math.min(b, v)), started = performance.now();
 let lang = firstLanguage(params); document.documentElement.lang = lang; document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'; if (lang === 'he' && $('load-msg')) $('load-msg').textContent = 'טוען את תל אביב…';
@@ -36,7 +36,7 @@ const indexSoon = json('preview/index.json?v=1'); indexSoon.catch(() => {});
 async function main() {
   let THREE, MapControls;
   try { [THREE, { MapControls }] = await Promise.all([import('three'), import('three/addons/controls/MapControls.js')]); } catch (e) { console.warn(e); return trouble(lang, 'errNet', () => location.reload()); }
-  const [{ createLight }, { createCity }, { touch }] = await Promise.all([import('./phone-light.js?v=141'), import('./phone-city.js?v=141'), import('./phone-touch.js?v=141')]);
+  const [{ createLight }, { createCity }, { touch }] = await Promise.all([import('./phone-light.js?v=142'), import('./phone-city.js?v=142'), import('./phone-touch.js?v=142')]);
   let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: level < 2, powerPreference: 'high-performance', stencil: false }); } catch (e) { console.warn(e); return trouble(lang, 'errGl', () => location.reload()); }
   const canvas = renderer.domElement, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 2, 30000), controls = new MapControls(camera, canvas); $('scene').append(canvas); renderer.info.autoReset = false;
   Object.assign(controls, { maxPolarAngle: 1.42, minDistance: 22, maxDistance: 11000, zoomToCursor: true, screenSpacePanning: false, enableDamping: true, dampingFactor: .16 });
@@ -149,13 +149,13 @@ async function main() {
     setInterval(() => { if (!document.hidden && light.mode === 'now') relight(); }, 60000); parts();
   }
   let wx = null; const soon = () => new Promise((r) => { const go = () => r(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 400 }); else setTimeout(go, 60); });
-  async function loadNear() { if (near || level > 1) return; try { const m = await again((i) => import('./phone-near.js?v=141' + (i ? '&r=' + i : ''))); near = await m.createNear(ctx); near.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { near = null; console.warn('phone: near view', e?.message || e); } }
-  async function loadMid() { if (mid) return; try { const m = await again((i) => import('./phone-mid.js?v=141' + (i ? '&r=' + i : ''))); mid = await m.createMid(ctx); mid.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { mid = null; console.warn('phone: middle view', e?.message || e); } }
-  async function loadSigns() { if (signs) return; try { const m = await again((i) => import('./phone-signs.js?v=141' + (i ? '&r=' + i : ''))); signs = await m.createSigns(ctx, { fetchBytes: async (f) => { const { r, stop } = await get(f), b = await unpack(r); clearTimeout(stop); return new Uint8Array(b.buffer || b); }, picture: async (f) => { const { r, stop } = await get(f), b = await r.blob(); clearTimeout(stop); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } }); } catch (e) { signs = null; console.warn('phone: signs', e?.message || e); } }
+  async function loadNear() { if (near || level > 1) return; try { const m = await again((i) => import('./phone-near.js?v=142' + (i ? '&r=' + i : ''))); near = await m.createNear(ctx); near.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { near = null; console.warn('phone: near view', e?.message || e); } }
+  async function loadMid() { if (mid) return; try { const m = await again((i) => import('./phone-mid.js?v=142' + (i ? '&r=' + i : ''))); mid = await m.createMid(ctx); mid.update(controls.target.x, -controls.target.z, dist()); dirty = true; } catch (e) { mid = null; console.warn('phone: middle view', e?.message || e); } }
+  async function loadSigns() { if (signs) return; try { const m = await again((i) => import('./phone-signs.js?v=142' + (i ? '&r=' + i : ''))); signs = await m.createSigns(ctx, { fetchBytes: async (f) => { const { r, stop } = await get(f), b = await unpack(r); clearTimeout(stop); return new Uint8Array(b.buffer || b); }, picture: async (f) => { const { r, stop } = await get(f), b = await r.blob(); clearTimeout(stop); return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } }); } catch (e) { signs = null; console.warn('phone: signs', e?.message || e); } }
   async function parts() {
     await soon(); const nearSoon = loadMid().then(loadNear); await Promise.race([nearSoon, wait(4000)]); await soon();
-    (async () => { try { const m = await again((i) => import('./phone-bus.js?v=141' + (i ? '&r=' + i : ''))); buses = await m.createBuses(ctx) || null; } catch (e) { buses = null; console.warn('phone: buses', e?.message || e); $('t-buses').closest('label').hidden = $('t-labels').closest('label').hidden = true; } ui.status(); dirty = true; await soon();
-      try { const m = await again((i) => import('./phone-find.js?v=141' + (i ? '&r=' + i : ''))); find = await m.createFind(ctx, buses); } catch (e) { console.warn('phone: search', e?.message || e); $('search').hidden = true; } })();
+    (async () => { try { const m = await again((i) => import('./phone-bus.js?v=142' + (i ? '&r=' + i : ''))); buses = await m.createBuses(ctx) || null; } catch (e) { buses = null; console.warn('phone: buses', e?.message || e); $('t-buses').closest('label').hidden = $('t-labels').closest('label').hidden = true; } ui.status(); dirty = true; await soon();
+      try { const m = await again((i) => import('./phone-find.js?v=142' + (i ? '&r=' + i : ''))); find = await m.createFind(ctx, buses); } catch (e) { console.warn('phone: search', e?.message || e); $('search').hidden = true; } })();
     // complete: everything the view needs is on the graphics card
     const t0 = performance.now(), nearBusy = () => { try { return [near, mid].some((o) => { const s = o?.stats?.() || {}; return s.ready === false || s.loading || s.pending || s.busy; }); } catch { return false; } };
     while (performance.now() - t0 < 60000 && (city.busy || nearBusy())) await wait(60); performance.mark('phone-complete'); settled = true; loadSigns();

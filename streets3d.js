@@ -1,22 +1,22 @@
-import {treeWells,wellGeometry} from './tree-wells.mjs?v=141';
-import {craftFair} from './artisans.mjs?v=141';
-import {fairOpen} from './fair-layout.mjs?v=141';
-import {understory} from './bed-planting.mjs?v=141';
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
-import { StreetSolids } from './street-solids.mjs?v=141';
-import { tramIsland, tramStation } from './tram-platform.mjs?v=141';
+import {treeWells,wellGeometry} from './tree-wells.mjs?v=142';
+import {craftFair} from './artisans.mjs?v=142';
+import {fairOpen} from './fair-layout.mjs?v=142';
+import {understory} from './bed-planting.mjs?v=142';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { StreetSolids } from './street-solids.mjs?v=142';
+import { tramIsland, tramStation } from './tram-platform.mjs?v=142';
 // Solid things that make particular streets themselves: tram stops, station entrances, market stalls, works on Allenby,
 // fences round building sites, and (only near the viewer) tree pits, covers in the road and low planting in beds.
-import {coveredPermit} from './eshkol-plan.mjs?v=141';
-import {oldBarrier} from './rabin-plan.mjs?v=141';
+import {coveredPermit} from './eshkol-plan.mjs?v=142';
+import {oldBarrier} from './rabin-plan.mjs?v=142';
 import * as THREE from 'three';
-import { level } from './level.js?v=141';
-import { createParks } from './streets_parks.js?v=141';
-import { createMarkets } from './streets_market.js?v=141';
-import { weather } from './typical.js?v=141';
-import { createCarmel } from './carmel.js?v=141';
-import { createAllenby } from './allenby.js?v=141';
-import {allenbySite,panelSpace,walkPanels as walk} from './allenby-site.mjs?v=141';
+import { level } from './level.js?v=142';
+import { createParks } from './streets_parks.js?v=142';
+import { createMarkets } from './streets_market.js?v=142';
+import { weather } from './typical.js?v=142';
+import { createCarmel } from './carmel.js?v=142';
+import { createAllenby } from './allenby.js?v=142';
+import {allenbySite,panelSpace,walkPanels as walk} from './allenby-site.mjs?v=142';
 export {allenbySite};
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const h = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + 7.3) * 43758.5453; return s - Math.floor(s); };

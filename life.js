@@ -1,28 +1,28 @@
-import { seatSurvey } from './seat-survey.mjs?v=141';
-import { cafeShades } from './cafe-shades.mjs?v=141';
-import {level} from './level.js?v=141';
-import {BENCH,SLAB,CHAIR,STOP,TABLE_OFFSET,seatContact,seatRow,feetClear,waitingSpot,placeChair,seatHeight,shoeContact,varySeat} from './seat-contact.mjs?v=141';
-import { inViewer } from './viewer-space.mjs?v=141';
-import { fitsBay } from './wheel-space.mjs?v=141';
-import { signalLenses } from './signal-heads.js?v=141';
-import {contactFrames,pedestrianContact} from './pedestrian-contact.mjs?v=141';
-import { tyreContact, contactMaterial } from './parked-cycles.mjs?v=141';
-import { shadowShape } from './casters.mjs?v=141';
-import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=141';
-import { uploadPrefix } from './dynamic-buffers.mjs?v=141';
-import { parkingLayout } from './vehicle-layout.mjs?v=141';
+import { seatSurvey } from './seat-survey.mjs?v=142';
+import { cafeShades } from './cafe-shades.mjs?v=142';
+import {level} from './level.js?v=142';
+import {BENCH,SLAB,CHAIR,STOP,TABLE_OFFSET,seatContact,seatRow,feetClear,waitingSpot,placeChair,seatHeight,shoeContact,varySeat} from './seat-contact.mjs?v=142';
+import { inViewer } from './viewer-space.mjs?v=142';
+import { fitsBay } from './wheel-space.mjs?v=142';
+import { signalLenses } from './signal-heads.js?v=142';
+import {contactFrames,pedestrianContact} from './pedestrian-contact.mjs?v=142';
+import { tyreContact, contactMaterial } from './parked-cycles.mjs?v=142';
+import { shadowShape } from './casters.mjs?v=142';
+import { uploadChangedInstances as uploadInstances } from './instance-updates.mjs?v=142';
+import { uploadPrefix } from './dynamic-buffers.mjs?v=142';
+import { parkingLayout } from './vehicle-layout.mjs?v=142';
 // Life in the streets: moving cars, taxis and scooters (traffic.js drives them, this file draws them), people who sit, wait
 // and cross, cafe tables, cyclists, scooters in the municipal bays. Everything exists only around the viewer.
 import * as THREE from 'three';
-import { riderSamples } from './cycle-siting.mjs?v=141';
-import { bikePathGrid } from './clearance.mjs?v=141';
+import { riderSamples } from './cycle-siting.mjs?v=142';
+import { bikePathGrid } from './clearance.mjs?v=142';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { arterialTraffic } from './arterial-traffic.mjs?v=141';
-import { createTraffic, activity, obb as obb0 } from './traffic.js?v=141';
-import * as K from './rides.js?v=141';
-import { TINT, PAINT, movingCarGeometry } from './streetlife.js?v=141';
-import { dress, cloth, wear } from './passers.js?v=141';
-import { closeCars } from './car-finish.js?v=141';
+import { arterialTraffic } from './arterial-traffic.mjs?v=142';
+import { createTraffic, activity, obb as obb0 } from './traffic.js?v=142';
+import * as K from './rides.js?v=142';
+import { TINT, PAINT, movingCarGeometry } from './streetlife.js?v=142';
+import { dress, cloth, wear } from './passers.js?v=142';
+import { closeCars } from './car-finish.js?v=142';
 const fr = (x) => x - Math.floor(x), h = (a, b = 0, c = 0) => fr(Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const WHITE = [.88, .88, .87];
 const BIKEP = [[.02, .02, .022], [.80, .80, .79], [.12, .13, .14], [.35, .36, .37], [.32, .03, .03], [.04, .09, .24], [.02, .02, .022]], BOXP = [[.02, .42, .62], [.75, .33, .02], [.03, .03, .03], [.02, .42, .62], [.60, .03, .03]];
@@ -34,9 +34,9 @@ export function loadLifeModels(v) {
   return Promise.all([get('mdl/poses.json', 'json'), get('life.json', 'json')]);
 }
 
-import { hillAt } from './hill.js?v=141';
-import { shellDistance } from './lens-clearance.mjs?v=141';
-import { addStationPlatforms } from './station-platforms.mjs?v=141';
+import { hillAt } from './hill.js?v=142';
+import { shellDistance } from './lens-clearance.mjs?v=142';
+import { addStationPlatforms } from './station-platforms.mjs?v=142';
 export async function createLife(ctx) { // { world, Lit, lowq, v, kit, city, street, shops, stops, benches, crossings, blocked, camera, hour, night }
   const obb = (ax, ay, aw, al, ab, bx, by, bw, bl, bb) => obb0(ax, ay, aw, al, ab, bx, by, bw, bl, bb) && Math.abs(ctx.city.lev(ax, ay, aw) - ctx.city.lev(bx, by, bw)) < 3; // one above the other is no contact
   const X = ctx.city, low = ctx.lowq, [pj, data] = await ctx.assets;

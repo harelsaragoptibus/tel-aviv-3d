@@ -1,5 +1,5 @@
-import { landmarkArrays } from './mesh-arrays.mjs?v=141';
-import { finishBounds } from './geometry-steps.mjs?v=141';
+import { landmarkArrays } from './mesh-arrays.mjs?v=142';
+import { finishBounds } from './geometry-steps.mjs?v=142';
 // Small parts kit for kirya.js: a triangle collector that works in map metres (x east, y north, z up) and the street
 // furniture photographed in the Landmark and Sarona squares, each piece drawn from simple solids.
 import * as THREE from 'three';

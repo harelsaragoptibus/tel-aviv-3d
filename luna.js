@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {ParkKit,Y,mix} from './luna-kit.mjs?v=141';
-import {parkRoutes,parkPaths,parkSupports,sleepers} from './park-rails.mjs?v=141';
-import {rides} from './luna-plan.mjs?v=141';
+import {ParkKit,Y,mix} from './luna-kit.mjs?v=142';
+import {parkRoutes,parkPaths,parkSupports,sleepers} from './park-rails.mjs?v=142';
+import {rides} from './luna-plan.mjs?v=142';
 const white=0xe5e9e8,steel=0x858c91,light=0xffcd78,coal=0x394045;
 const palette=[0xb23c3f,0xeca836,0x278877,0x375d9a,0xdf7535,0x8e588d];
 const P=(x,y,h)=>new T.Vector3(x,h,-y);

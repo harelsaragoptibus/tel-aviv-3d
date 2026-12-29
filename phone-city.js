@@ -1,6 +1,6 @@
 // The far city of the phone edition: the whole-city tiles in preview/, built by phone-tile-worker.js, kept only around the view.
 // Every cell of 667 m is one draw call with its biggest buildings first, so a far cell draws only the beginning of its index.
-import { createTrim, NEVER } from './phone-trim.js?v=141';
+import { createTrim, NEVER } from './phone-trim.js?v=142';
 const TILE = 2000, HALF = 1000;
 
 const MASKED = `uniform sampler2D uMask, uMask2; uniform vec4 uMaskAt, uMaskAt2;
@@ -94,7 +94,7 @@ export function createCity(THREE, { scene, camera, light, index, onTile, onError
   const landTrim = (m, q) => { const R = q.r + 1; return trim.add(m, q.I, netOf(q.P, 2, 1 / q.unit, R, (i) => q.K[2 * i] > 60), 225, netAt(q.x, -q.y, R, -1)); };
 
   // ---- tiles
-  const worker = new Worker(new URL('./phone-tile-worker.js?v=141', import.meta.url), { type: 'module' }), layout = [], tiles = new Map(), waiting = new Map(), queue = []; let bytes = 0, id = 0, showTrees = true, cap = 52e6, gone = false;
+  const worker = new Worker(new URL('./phone-tile-worker.js?v=142', import.meta.url), { type: 'module' }), layout = [], tiles = new Map(), waiting = new Map(), queue = []; let bytes = 0, id = 0, showTrees = true, cap = 52e6, gone = false;
   for (const key of index.keys) { const [i, j] = key.split('_').map(Number); layout.push({ key, x: CX + i * TILE, y: CY + j * TILE, tries: 0, at: 0, box: new THREE.Box3(new THREE.Vector3(CX + i * TILE - HALF, 0, -(CY + j * TILE) - HALF), new THREE.Vector3(CX + i * TILE + HALF, 200, -(CY + j * TILE) + HALF)) }); }
   const free = (g) => { g.onUploadCallback(function () { this.array = null; }); return g; }; // the graphics card has it: the page need not keep a second copy
   function mesh(attrs, idx, mat, x, y, r, top) { // the list of a mesh that gets trimmed is added by trim.add

@@ -1,4 +1,4 @@
-import { fountain } from './ramat-aviv.mjs?v=141';
+import { fountain } from './ramat-aviv.mjs?v=142';
 
 // Planted centre strips visible in the municipal orthophotos. Their edges
 // follow the two surveyed road axes, leaving the crossings and ends open.

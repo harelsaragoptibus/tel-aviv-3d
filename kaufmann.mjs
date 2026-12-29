@@ -2,7 +2,7 @@
 // goes inland, v north along Kaufmann. The origin and angle follow the
 // junction of survey polygons 42728 and 31666. All distances are metres.
 import {Uint8BufferAttribute} from 'three';
-import {terraceFurniture} from './hotel-terrace.mjs?v=141';
+import {terraceFurniture} from './hotel-terrace.mjs?v=142';
 const turn=-19.35,rad=Math.PI/180,c=Math.cos(turn*rad),s=Math.sin(turn*rad);
 export const hotelXY=(u,v)=>[-2895.75+c*u-s*v,-2458.75+s*u+c*v];
 export const hotelUV=([x,y])=>[(x+2895.75)*c+(y+2458.75)*s,(y+2458.75)*c-(x+2895.75)*s];

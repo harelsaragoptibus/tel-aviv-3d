@@ -2,7 +2,7 @@
 // sources are in README. Façade offsets, infill, shutter positions and
 // the value of the render under diffuse daylight are inferred.
 import * as T from 'three';
-import { exteriorEdge } from './exterior-edge.mjs?v=141';
+import { exteriorEdge } from './exterior-edge.mjs?v=142';
 
 const tin=0xb7b9b6,rail=0x555451,ivory=0xe4e3db,slate=0x344350;
 function lintel(t,e,x,z,w,d,y,c){

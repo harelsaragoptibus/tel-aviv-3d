@@ -1,7 +1,7 @@
 // The widths and paint classes are from ways.json. Only replace the
 // short stretches which conflict with a ground-floor outline. Coordinates
 // and source chainage in the correction table are in centimetres.
-import {profiles} from './cycle-profiles.mjs?v=141';
+import {profiles} from './cycle-profiles.mjs?v=142';
 export function bikeLine(idx,way,P,line,table=profiles) {
   const [id,w,f]=way,rule=table[idx];
   if(!rule||rule[0]!==id||rule[1]!==w||rule[2]!==f[0]||rule[3]!==f[1])return P;

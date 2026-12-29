@@ -1,5 +1,5 @@
-import { uploadInstances } from './dynamic-buffers.mjs?v=141';
-import { seatCopies } from './hill.js?v=141';
+import { uploadInstances } from './dynamic-buffers.mjs?v=142';
+import { seatCopies } from './hill.js?v=142';
 // What stands on the ground floor of the shopping streets: which bay of which wall is a shop and of what trade, the rooms
 // seen through the shop windows, the covered walks of Ibn Gabirol, and the main entrances of towers, hospitals and malls.
 // Trades: municipal register of businesses by use, licence register, OpenStreetMap (fronts.json, shops.json). One byte a
@@ -13,7 +13,7 @@ export const TRADE = { R: 2, C: 3, G: 4, W: 5, H: 6, P: 7, B: 8, K: 9, L: 10, F:
 const LEFT = 16, RIGHT = 32; // the shop goes on into the bay before, the bay after
 let DATA = new Uint8Array(0);
 export const bayOf = (b, e, k) => (b.fr && b.fr[e] !== undefined ? DATA[b.fr[e] + k] : 0);
-export { frontAttr } from './geometry.mjs?v=141';
+export { frontAttr } from './geometry.mjs?v=142';
 
 // ---- the covered walks: post-war blocks whose upper floors stand on piers over the pavement
 const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return s / 2; };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { warmModels } from './gpu-warmup.mjs?v=141';
-import { loadPacked } from './packed-assets.mjs?v=141';
+import { warmModels } from './gpu-warmup.mjs?v=142';
+import { loadPacked } from './packed-assets.mjs?v=142';
 
 // The simulation owns the instances, transforms and animation clocks.
 // Only the vertex buffers, animation frames and skins have a residency

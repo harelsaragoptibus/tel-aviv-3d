@@ -1,13 +1,13 @@
 // Driver's compartment. Metres relative to the driver's station, +X forward, +Z to the right.
 // A second local camera shares the driver's lens and gaze. Its short depth range keeps the
 // binnacle stable at arm's length without sacrificing the city's distant depth precision.
-import {cabGlass} from './cab-glass.js?v=141';
-import {lining} from './cab-skin.js?v=141';
-import {passengers} from './cab-passengers.js?v=141';
-import {shortBack,frontEnd,hingeX,saloonPose,seatPlan} from './saloon.mjs?v=141';
+import {cabGlass} from './cab-glass.js?v=142';
+import {lining} from './cab-skin.js?v=142';
+import {passengers} from './cab-passengers.js?v=142';
+import {shortBack,frontEnd,hingeX,saloonPose,seatPlan} from './saloon.mjs?v=142';
 import * as T from 'three';
-import { panelLabels } from './cab-panel.js?v=141';
-import { panelMotion } from './cab-motion.mjs?v=141';
+import { panelLabels } from './cab-panel.js?v=142';
+import { panelMotion } from './cab-motion.mjs?v=142';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 

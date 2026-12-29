@@ -1,5 +1,5 @@
-import {hallRoof,flyFrames,seasonBanners} from './bronfman-roof.mjs?v=141';
-import {plazaMirror, poolDatum} from './plaza-mirror.mjs?v=141';
+import {hallRoof,flyFrames,seasonBanners} from './bronfman-roof.mjs?v=142';
+import {plazaMirror, poolDatum} from './plaza-mirror.mjs?v=142';
 // Habima Square, whole: the paving with its pale bands, the sunken garden, the pool, the theatre, the front of the Bronfman
 // Auditorium, Kadishman's three discs, the portals along Huberman Street, and the people who use the square.
 //
@@ -12,9 +12,9 @@ import {plazaMirror, poolDatum} from './plaza-mirror.mjs?v=141';
 // app.js calls: shape() before the city is built, plant() once the trees stand, create() after the civic buildings, then tick() and night().
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { O, ANG, toMap, toSquare, rnd, inside, Shape, T, FRAME_GLSL, solidMaterial, glassMaterial, pavingMaterial, waterMaterial, plantMaterial } from './habima-kit.js?v=141';
-import { PIT, POOL, MOUND, BINS, CHAIRS, TABLES, ROW as ROW_AT, SIT_AT, STAND, INDOOR, benchAt, planner, crowd, where, touches } from './habima-walks.js?v=141';
-import { theatreRoof, auditoriumRoof, wingRoof, theatreHall, auditoriumHall, foyerLife, flag } from './habima-dress.js?v=141';
+import { O, ANG, toMap, toSquare, rnd, inside, Shape, T, FRAME_GLSL, solidMaterial, glassMaterial, pavingMaterial, waterMaterial, plantMaterial } from './habima-kit.js?v=142';
+import { PIT, POOL, MOUND, BINS, CHAIRS, TABLES, ROW as ROW_AT, SIT_AT, STAND, INDOOR, benchAt, planner, crowd, where, touches } from './habima-walks.js?v=142';
+import { theatreRoof, auditoriumRoof, wingRoof, theatreHall, auditoriumHall, foyerLife, flag } from './habima-dress.js?v=142';
 
 const PI = Math.PI, G = .095; // the paving lies level with the pavements people walk on
 const FLOOR = -1.28;

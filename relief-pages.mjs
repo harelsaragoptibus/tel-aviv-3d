@@ -1,8 +1,8 @@
 import {Box3, Frustum, Matrix4, InstancedMesh, InstancedBufferAttribute, DynamicDrawUsage} from 'three';
-import {uploadSpan} from './dynamic-buffers.mjs?v=141';
-import {geometryBinding} from './instance-bindings.mjs?v=141';
-import {includesBox} from './elevation-range.mjs?v=141';
-import {maxHeight} from './city-field.mjs?v=141';
+import {uploadSpan} from './dynamic-buffers.mjs?v=142';
+import {geometryBinding} from './instance-bindings.mjs?v=142';
+import {includesBox} from './elevation-range.mjs?v=142';
+import {maxHeight} from './city-field.mjs?v=142';
 
 // One page is the immutable run of a particular fixture in one city
 // block. Include the possible fully extended projection AND the retracted

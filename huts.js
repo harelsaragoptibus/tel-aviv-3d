@@ -3,8 +3,8 @@
 // register, OpenStreetMap); where nothing is recorded it is a plain hut with a door. Kiosks replace the survey's block;
 // the others keep it as their body, so that they still stand there from afar, and get doors, louvres and a roof near by.
 import * as THREE from 'three';
-import { hillAt } from './hill.js?v=141';
-import { tone, bx, cy, sp, ln, tor, ext } from './furniture-kits.js?v=141';
+import { hillAt } from './hill.js?v=142';
+import { tone, bx, cy, sp, ln, tor, ext } from './furniture-kits.js?v=142';
 const hs = (i, k = 0) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); }, pick = (a, r) => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 const WALL = { hut: [0xe6e1d4, 0xd8d2c2, 0xc9c6bd, 0xeae7df, 0xb9beb9, 0xd3c6a8], lean: [0xdcd6c8, 0xc9c4b6, 0xe6e2d8, 0xbdbab0], sub: [0xd9d2bf, 0xc8c3b4, 0xe1dccf], guard: [0xeceae4, 0xdfe2e2, 0xe9e4d6], toilet: [0xd6c7a6, 0xe2dccb, 0xb7a988] };

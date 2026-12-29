@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {channelStrip} from './channel-section.mjs?v=141';
-import {swimmingSurface} from './pool-finish.js?v=141';
-import {surfaceWeather} from './daylight.mjs?v=141';
+import {channelStrip} from './channel-section.mjs?v=142';
+import {swimmingSurface} from './pool-finish.js?v=142';
+import {surfaceWeather} from './daylight.mjs?v=142';
 
 // Low flow follows the eastern runnel. Each vertex carries its own
 // displacement toward the top of the wet bed for sustained rain. Water

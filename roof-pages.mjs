@@ -1,5 +1,5 @@
-import {tileFinish} from './projected-detail.mjs?v=141';
-import { flatNormals, finishBounds } from './geometry-steps.mjs?v=141';
+import {tileFinish} from './projected-detail.mjs?v=142';
+import { flatNormals, finishBounds } from './geometry-steps.mjs?v=142';
 import * as THREE from 'three';
 
 // Keep just the roof recipe beside the simulation footprint. Expand a

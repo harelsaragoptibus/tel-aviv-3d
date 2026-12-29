@@ -1,4 +1,4 @@
-import { bayPaint } from './bay-paint.mjs?v=141';
+import { bayPaint } from './bay-paint.mjs?v=142';
 // The shapes of Tel Aviv's street furniture, each a small vertex-coloured solid. Metres, y up, standing on y = 0.
 // Lamps, arms and wires look along +x; everything else has its front on +z.
 import * as THREE from 'three';

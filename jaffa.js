@@ -3,8 +3,8 @@
 // Stairs: ways tagged highway=steps in OpenStreetMap; a footway steeper than 1 : 7 is stepped too, as the alleys there are (typical, not surveyed).
 // Terrace walls follow the contour lines on the steep lawns; their places are typical, not surveyed.
 import * as THREE from 'three';
-import { hillAt, raised, REACH } from './hill.js?v=141';
-import { stoneWall } from './shore.js?v=141';
+import { hillAt, raised, REACH } from './hill.js?v=142';
+import { stoneWall } from './shore.js?v=142';
 
 class Stones { // blocks at true heights: each keeps the lift of its own middle, so that light and shadow count from the ground
   constructor() { this.P = []; this.C = []; this.L = []; }
